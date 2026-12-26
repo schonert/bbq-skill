@@ -59,7 +59,7 @@ With `bbq-with-docs`, Matt’s [`domain-modeling` skill][domain-modeling] helps 
 
 ## How BBQ uses Matt’s skills
 
-Both BBQ modes use the same [`grilling` instructions][grilling] that [`grill-me`][grill-me-source] calls. [`grill-with-docs`][with-docs] and `bbq-with-docs` also use [`domain-modeling`][domain-modeling]. BBQ checks for changes hourly and publishes a new patch release after the tests pass. Run `bbq update` to install the latest tested versions. The [setup guide](docs/setup.md#private-skill-dependencies) explains where the files live.
+Both BBQ modes use the same [`grilling` instructions][grilling] that [`grill-me`][grill-me-source] calls. [`grill-with-docs`][with-docs] and `bbq-with-docs` also use [`domain-modeling`][domain-modeling]. BBQ checks for changes daily and publishes a new patch release after the tests pass. Run `bbq update` to install the latest tested versions. The [setup guide](docs/setup.md#private-skill-dependencies) explains where the files live.
 
 BBQ presents each round one card at a time and adds **prepared follow-ups, editable answers and saved sessions**. While you read, your agent can prepare up to five questions. Choose **Yes** and the next prepared question appears immediately. If you skip, disagree or revise an answer, your agent checks which questions still apply.
 
@@ -134,7 +134,7 @@ The tests rebuild the plugin and exercise the session store, MCP tools, panel, b
 
 [`package.json`](package.json) lists both external skills as `latest` under `bbq.externalSkills`. They follow the `main` branch of [mattpocock/skills](https://github.com/mattpocock/skills). `npm ci` uses the exact Git commit in `package-lock.json`. The build bundles the four unmodified Markdown files, the MIT notice and a manifest with the commit and file checksums.
 
-Run `npm run skills:check` to compare the locked files against the latest upstream revision. The [Update external skills workflow](.github/workflows/skills.yml) runs hourly and on manual dispatch. Changes elsewhere in Matt’s repository have no effect. If a dependency changes, the workflow updates the lockfile, bumps the patch version and runs both browser suites before publishing. It starts from the latest BBQ release. When `main` still points to that release, it also advances `main`. Otherwise the patch ships on its own tag so unreleased work stays on `main`.
+Run `npm run skills:check` to compare the locked files against the latest upstream revision. The [Update external skills workflow](.github/workflows/skills.yml) runs daily at noon Copenhagen time. You can also run it manually. Changes elsewhere in Matt’s repository have no effect. If a dependency changes, the workflow updates the lockfile, bumps the patch version and runs both browser suites before publishing. It starts from the latest BBQ release. When `main` still points to that release, it also advances `main`. Otherwise the patch ships on its own tag so unreleased work stays on `main`.
 
 The Git launcher needs no build or runtime dependencies. Keep the bundle step explicit. npm treats scripts named `build`, `prepare` or `prepack` as a reason to install development dependencies when fetching a Git package.
 

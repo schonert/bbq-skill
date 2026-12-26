@@ -36,7 +36,7 @@ Only `bbq` and `bbq-with-docs` appear in your skills directory. Both read Matt P
 
 Each release bundles the four Markdown files from [mattpocock/skills](https://github.com/mattpocock/skills) unchanged. Setup verifies their checksums before activating the installation. The instructions live in `current/plugin/dist/mattpocock/`, the source commit and checksums in `current/plugin/dist/upstream.json` and the MIT license in `current/plugin/assets/`. Any separate installations of Matt’s skills stay independent.
 
-An hourly check on GitHub detects changes to these files and triggers a new BBQ release once both browser suites pass. Setup and update use the versions in the chosen BBQ release. They make no separate requests to Matt’s repository. If verification fails, the previous installation stays in place.
+A daily check on GitHub detects changes to these files and triggers a new BBQ release once both browser suites pass. Setup and update use the versions in the chosen BBQ release. They make no separate requests to Matt’s repository. If verification fails, the previous installation stays in place.
 
 ## Manual setup
 

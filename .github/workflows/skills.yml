@@ -2,7 +2,8 @@ name: Update external skills
 
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "0 12 * * *"
+      timezone: "Europe/Copenhagen"
   workflow_dispatch:
 
 concurrency: bbq-skill-updates
