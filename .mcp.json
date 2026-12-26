@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "bbq": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/plugin/dist/bbq.cjs"]
+    }
+  }
+}

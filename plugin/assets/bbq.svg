@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-7.36 -7.36 142.72 142.72">
+  <title>BBQ</title>
+  <defs>
+    <linearGradient id="bbq-tile" x2="0" y2="1">
+      <stop stop-color="#222"/>
+      <stop offset="1" stop-color="#0b0b0b"/>
+    </linearGradient>
+    <linearGradient id="bbq-edge" x2="0" y2="1">
+      <stop stop-color="#393939"/>
+      <stop offset="1" stop-color="#1c1c1c"/>
+    </linearGradient>
+    <style>
+      @media (max-width: 32px) {
+        #bbq-mark { transform: translate(-16px, -16px) scale(1.25); }
+      }
+      @media (max-width: 17px) {
+        #bbq-mark { display: none; }
+        #bbq-mark-small { display: inline; }
+      }
+    </style>
+  </defs>
+  <path fill="url(#bbq-tile)" stroke="url(#bbq-edge)" stroke-width=".85" d="
+    M45 7H83C98 7 106 8 113 15S121 30 121 45V83C121 98 120 106 113 113
+    S98 121 83 121H45C30 121 22 120 15 113S7 98 7 83V45C7 30 8 22 15 15S30 7 45 7Z"/>
+  <g id="bbq-mark" fill="#f5f5f5">
+    <path transform="translate(43 29)" d="
+      M2 31 Q0 31 0 29 V17 Q0 15 2 15 H5 Q7 15 7 17
+      V19 Q7 21 9 21 H12 Q14 21 14 19 V10 Q14 8 12 8
+      H10 Q8 8 8 6 V2 Q8 0 10 0 H19 Q21 0 21 2
+      V4 Q21 6 23 6 H26 Q28 6 28 8 V15 Q28 17 30 17
+      H33 Q35 17 35 15 V13 Q35 11 37 11 H40 Q42 11 42 13
+      V29 Q42 31 40 31 H27 Q25 31 25 29 V25 Q25 23 23 23
+      H19 Q17 23 17 25 V29 Q17 31 15 31 Z"/>
+    <path transform="translate(33 66)" d="
+      M0 2 Q0 0 2 0 H60 Q62 0 62 2 V7 Q62 9 60 9
+      H56 Q54 9 54 11 V14 Q54 16 52 16 H49 Q47 16 47 18
+      V19 Q47 21 49 21 H51 Q53 21 53 23 V27 Q53 29 51 29
+      H40 Q38 29 38 27 V19 Q38 17 36 17 H26 Q24 17 24 19
+      V27 Q24 29 22 29 H11 Q9 29 9 27 V23 Q9 21 11 21
+      H13 Q15 21 15 19 V18 Q15 16 13 16 H10 Q8 16 8 14
+      V11 Q8 9 6 9 H2 Q0 9 0 7 Z"/>
+  </g>
+  <!-- Align the smallest mark to the 16-pixel grid. -->
+  <path id="bbq-mark-small" display="none" fill="#f5f5f5" transform="translate(-7.36 -7.36) scale(8.92)"
+        d="M6 3H8V4H9V5H10V4.5H11V7H9V6H7V7H5V5H6V5.75H7V4H6Z M4 8H12V9H11V10H10V11H11V12H9V10H7V12H5V11H6V10H5V9H4Z"/>
+</svg>

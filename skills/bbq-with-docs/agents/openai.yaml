@@ -1,0 +1,5 @@
+interface:
+  display_name: "BBQ with Docs"
+  short_description: "Review a design one question at a time and update docs"
+  icon_small: "./assets/bbq.svg"
+  icon_large: "./assets/bbq.svg"

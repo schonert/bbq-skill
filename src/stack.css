@@ -1,0 +1,226 @@
+main.stack {
+  display: grid;
+  position: relative;
+  overflow: clip;
+  grid-template-columns: minmax(0, 1fr);
+  /* The first row reserves the previous title's space even during chat and review. */
+  grid-template-rows: 54px minmax(0, max-content) max-content;
+  align-content: start;
+  row-gap: 10px;
+  height: 100svh;
+  min-height: 24rem;
+  padding-top: calc(clamp(16px, 9svh - 64px, 36px) + var(--safe-top, env(safe-area-inset-top)));
+  padding-bottom: calc(16px + max(var(--avoid, 0px), var(--safe-bottom, env(safe-area-inset-bottom))));
+}
+main.stack:has(.reviewing) { min-height: 0 }
+:root[data-inline] main.stack { height: 40rem }
+.stack .interview, .stack.interview {
+  grid-row: 2;
+  interpolate-size: allow-keywords;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  box-shadow: 0 2px 4px #00000004, 0 10px 24px -8px #00000010;
+}
+.stack header { flex: none }
+.stack .paper {
+  margin-inline: calc(-1 * var(--pad));
+  padding-inline: var(--pad);
+  overflow-y: auto;
+  scroll-padding-top: 24px;
+  scrollbar-width: thin;
+}
+.stack-row {
+  justify-self: center;
+  align-self: center;
+  width: 92%;
+  min-width: 0;
+  min-height: 54px;
+  gap: 10px;
+  padding-block: 10px;
+  padding-inline: 16px 14px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--paper) 78%, var(--canvas));
+  color: var(--detail);
+  font-weight: 450;
+}
+.stack .neighbor:first-child { grid-row: 1 }
+.stack .interview + .neighbor { grid-row: 3 }
+.stack-row bdi {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stack-row .mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: #fff;
+  background: light-dark(#49785b, #518364);
+}
+.stack-row .mark svg { stroke-width: 3 }
+.stack-row .mark:empty {
+  border: 1.5px solid light-dark(#989793, #929294);
+  background: transparent;
+}
+.stack-row .status { color: var(--subtle); font-size: var(--caption); font-weight: 400; white-space: nowrap }
+.stack-row > svg { color: var(--icon) }
+.stack .neighbor:enabled:active { scale: .99 }
+.stack .preview-back { margin-block-start: 16px; background: var(--secondary-fill); padding-inline: 12px }
+@media (hover: hover) and (pointer: fine) {
+  .stack .neighbor:hover { color: var(--ink); background: var(--paper) }
+}
+@media (max-width: 26rem) {
+  .stack-row { width: 95%; gap: 8px; padding-inline: 10px }
+  .stack-row:not([data-kind=upcoming]) .status { display: none }
+}
+@media (max-width: 20rem) {
+  .stack-row .status { display: none }
+}
+@media (max-height: 36rem) {
+  main.stack { row-gap: 8px; padding-top: calc(8px + var(--safe-top, env(safe-area-inset-top))) }
+}
+
+/* Use the space between the two titles for reading and keep the answer
+   under the thumb. A narrow desktop sidebar still reserves the top row. */
+@media (max-width: 480px), (pointer: coarse) and ((max-width: 600px) or (max-height: 500px)) {
+  :root { --body: 1rem; --heading: clamp(1.1875rem, 5.5vw, 1.375rem); --pad: 16px }
+  main.stack {
+    container: viewport / size;
+    grid-template-rows: minmax(var(--above, 0px), max-content) minmax(0, 1fr) max-content;
+    row-gap: 0;
+    height: var(--visible-height, 100dvh);
+    min-height: 0;
+    padding-top: calc(10px + var(--safe-top, env(safe-area-inset-top)));
+    padding-bottom: calc(10px + max(var(--avoid, 0px), var(--safe-bottom, env(safe-area-inset-bottom))));
+  }
+  @media (pointer: fine) and (min-height: 600px) {
+    main.stack { --above: 56px }
+  }
+  .stack-row { min-height: 48px }
+  .stack .neighbor:first-child { margin-block-end: 8px }
+  .stack .interview + .neighbor { margin-block-start: 8px }
+  .topic { flex-basis: 8rem; flex-flow: column nowrap; align-items: flex-start; gap: 1px }
+  #title { max-block-size: 4lh; overflow-y: auto; overscroll-behavior: contain }
+  .stack .paper { overscroll-behavior: contain }
+  .stack .paper:has(.preview-back) { margin-block: auto }
+  .stack .paper:has(.response) {
+    flex: 1;
+    container: reading / size;
+    padding-block: 18px 0;
+    scroll-padding-block-end: min(var(--response-height), 60%);
+  }
+  #screen:has(.response) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  #screen:has(.response) > * { flex: none }
+  #screen:has(.response)::before { content: ""; margin-block-start: auto }
+  .response {
+    display: block;
+    position: sticky;
+    bottom: 0;
+    margin-block-start: auto;
+    padding-block: 16px 8px;
+    background: var(--paper);
+  }
+  .paper[data-more] .response::before {
+    content: "";
+    position: absolute;
+    inset: -14px 0 100%;
+    background: linear-gradient(transparent, var(--paper));
+    pointer-events: none;
+  }
+  .response .actions, .decision + .response .actions { margin-block-start: 0 }
+  .response .navigation { margin-block-end: 0 }
+  .response .note { margin-block: 10px 6px }
+  .stack .paper:has(.reviewing), .reviewing { flex: 1 }
+  .reviewing .review { margin-block-start: auto }
+  .reviewing :is(.recap, .decisions) { min-height: 2lh }
+  .response textarea { max-block-size: min(5lh + 20px, 35cqh) }
+}
+
+@container reading (height >= 27rem) {
+  .suggestion { margin-block-start: 22px; padding: 16px }
+  .suggestion .muted { font-size: .9375rem }
+  .recommendation-label {
+    display: block;
+    margin-block-end: 6px;
+    font-weight: 550;
+    font-size: var(--caption);
+    color: var(--subtle);
+  }
+}
+
+@container viewport (height < 32rem) {
+  #title { max-block-size: 2lh }
+  /* When typing, give the keyboard space without losing the prompt. */
+  .stack:has(form:focus-within) .neighbor { display: none }
+  .stack .paper:has(.response) { padding-block-start: 10px }
+  .response { padding-block: 8px }
+  .response:has(form:focus-within) :is(.primary, .navigation, .note) { display: none }
+  .review:has(form:focus-within) .primary:disabled { display: none }
+  .review textarea { max-block-size: 24cqh }
+  .stack .paper:has(.reviewing) { padding-block: 10px }
+}
+
+/* On a short landscape screen or with enlarged type, let the controls
+   scroll with the text if pinning them would cover the question. */
+@container reading (height < 15rem) {
+  .response:not(:has(form:focus-within)) { position: static }
+  .paper[data-more] .response::before { display: none }
+}
+
+/* Anchor moving copies to the card's column as the host sidebar changes width. */
+.stack > .stack-surface, .stack > .stack-copy {
+  position: absolute;
+  grid-column: 1 / -1;
+  justify-self: center;
+  pointer-events: none;
+}
+.stack-surface {
+  z-index: 1;
+  overflow: clip;
+  border-radius: 16px;
+  background: var(--paper);
+}
+.stack-details { position: absolute; top: 0; left: 50%; translate: -50% 0 }
+.stack-outgoing { position: absolute; inset: auto var(--pad) 0; overflow: clip; pointer-events: none }
+.stack-surface .stack-copy {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  background: transparent;
+}
+.stack-caption {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  font-size: var(--heading);
+  line-height: 1.42;
+  isolation: isolate;
+}
+.stack-caption bdi {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stack-caption h1, .stack-caption bdi { font: inherit; letter-spacing: inherit; mix-blend-mode: plus-lighter }
+@media (prefers-reduced-motion: reduce) {
+  .stack button, .stack .changed > * { transition: none }
+  .stack .neighbor:enabled:active { scale: none }
+}

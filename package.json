@@ -1,0 +1,29 @@
+{
+  "name": "bbq-skill",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "setup": "npm run build && node setup.mjs",
+    "setup:claude": "npm run build && node setup.mjs claude",
+    "test": "npm run build && node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "6.0.0",
+    "@modelcontextprotocol/ext-apps": "1.7.5",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@openai/mcp-extensions": "0.3.0",
+    "lucide": "1.88.0",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.65.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

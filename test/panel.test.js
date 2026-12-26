@@ -1,0 +1,1776 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { join, resolve } from "node:path"
+import { tmpdir } from "node:os"
+import { execFile, execFileSync } from "node:child_process"
+import { promisify } from "node:util"
+import { chromium, webkit } from "playwright"
+import { Client } from "@modelcontextprotocol/sdk/client/index.js"
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
+import { openStore, action } from "../src/interview.js"
+import { serve } from "../src/browser.js"
+import { identify, identifyShell } from "../src/host.js"
+
+const browserType = { chromium, webkit }[process.env.BBQ_BROWSER ?? "chromium"]
+assert.ok(browserType?.launch, "Use chromium or webkit for BBQ_BROWSER")
+const dist = resolve(process.env.BBQ_PACKAGE || "plugin", "dist")
+const html = readFileSync(join(dist, "panel.html"), "utf8")
+const sample = {
+  title:"Booking changes",
+  questions:[
+    {question:"Should clients be able to cancel after paying a deposit?", recommendation:"Let clients cancel online. Keep the deposit if they cancel less than 48 hours before the appointment.", why:"Short notice makes it harder for the artist to fill the slot. Giving clients a clear deadline helps them decide sooner."},
+    {question:"Should the studio receive a cancellation alert?",recommendation:"Notify the assigned artist immediately."},
+    {question:"Should a cancelled slot reopen automatically?",recommendation:"Let the artist decide."},
+    {question:"Should clients see a refund estimate?",recommendation:"Show the amount before cancellation."},
+    {question:"Should clients receive a receipt?",recommendation:"Send one by email."},
+    {question:"Can the artist waive the fee?",recommendation:"Allow a waiver with an explanation."}
+  ]
+}
+const followUp = {question:"How should clients request a change?", recommendation:"Let them message the studio."}
+
+async function setup(t, locale="en-US", colorScheme="light", options={}) {
+  const browser = await browserType.launch()
+  t.after(() => browser.close())
+  const dir = mkdtempSync(join(tmpdir(), "bbq-panel-"))
+  t.after(() => rmSync(dir, {recursive:true,force:true}))
+  const page = await browser.newPage({viewport:{width:520,height:810}, locale,colorScheme, ...options})
+  const errors = []
+  page.on("pageerror", err => errors.push(err.message))
+  page.setDefaultTimeout(7500)
+  t.after(() => assert.deepEqual(errors, []))
+  return {page,dir}
+}
+
+async function connectClient(t, dir, name = "bbq-test") {
+  const client = new Client({ name, version: "1.0.0" })
+  t.after(() => client.close())
+  await client.connect(new StdioClientTransport({
+    command: process.execPath, args: [join(dist, "bbq.cjs")], env: { BBQ_DATA: dir }
+  }))
+  return client
+}
+
+// Wait for layout and finite transitions, ignoring the looping thinking dots.
+async function waitForLayout(view) {
+  await view.locator(".paper").evaluate(async () => {
+    await document.fonts.ready
+    await Promise.allSettled(document.getAnimations()
+      .filter(animation => animation.effect.getTiming().iterations !== Infinity)
+      .map(animation => animation.finished))
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  })
+}
+
+async function screenshot(page, name) {
+  if (!process.env.BBQ_SHOTS) return
+  const panel = page.frames().at(-1)
+  await waitForLayout(panel)
+  const bounds = await panel.locator(".interview").boundingBox()
+  const {width,height} = page.viewportSize()
+  await page.screenshot({
+    path:join(process.env.BBQ_SHOTS,name + ".png"),
+    clip:{x:0,y:0,width,height:bounds.y < 0 ? height : Math.min(height,Math.ceil(bounds.y * 2 + bounds.height))}
+  })
+}
+
+async function appHost(page, client, shown) {
+  const resource = await client.readResource({uri:"ui://bbq/interview.html"})
+  assert.equal(resource.contents[0].mimeType, "text/html;profile=mcp-app")
+  assert.equal(resource.contents[0].text, html)
+  // Give the outer host the same mobile viewport as the embedded app.
+  await page.setContent('<meta name="viewport" content="width=device-width, initial-scale=1">')
+  const calls = []
+  await page.exposeFunction("panelTool", async params => {
+    calls.push(params.name)
+    return client.callTool(params)
+  })
+  await page.evaluate(({html,shown}) => {
+    const frame = document.createElement("iframe")
+    frame.setAttribute("sandbox","allow-scripts")
+    frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0"
+    addEventListener("message",async ({source,data})=>{
+      if (source !== frame.contentWindow) return
+      const send = msg => source.postMessage({jsonrpc:"2.0", ...msg},"*")
+      if (data.method === "ui/initialize") send({id:data.id,result:{
+        protocolVersion:data.params.protocolVersion, hostInfo:{name:"Desktop Test",version:"26.1201.1222"},
+        hostCapabilities:{serverTools:{}},hostContext:{theme:"light",locale:navigator.language,displayMode:"fullscreen"}
+      }})
+      if (data.method === "ui/notifications/initialized") send({method:"ui/notifications/tool-result",params:shown})
+      if (data.method === "tools/call") send({id:data.id,result:await window.panelTool(data.params)})
+    })
+    document.body.append(frame)
+    frame.srcdoc = html
+  },{html:resource.contents[0].text,shown})
+  const show = params => page.evaluate(params => document.querySelector("iframe").contentWindow.postMessage({
+    jsonrpc:"2.0",method:"ui/notifications/tool-result",params
+  },"*"),params)
+  return {frame:page.frameLocator("iframe"),calls,show}
+}
+
+test("the empty panel offers both skills and a paused panel names only its own skill", async t => {
+  for (const [locale,skill] of [["en-US","bbq"],["da-DK","bbq-with-docs"]]) {
+    const {page} = await setup(t,locale)
+    const client = {
+      readResource: async () => ({contents:[{mimeType:"text/html;profile=mcp-app",text:html}]}),
+      callTool: async () => ({structuredContent:{session:"paused",skill,title:sample.title,answers:[],idle:true,host:identify({name:"codex"})}})
+    }
+    const {frame,show} = await appHost(page,client,{structuredContent:{empty:true,host:identify({name:"codex"})}})
+    await frame.getByText("$bbq-with-docs").waitFor()
+    assert.ok(await frame.getByText(/\$bbq\s/).isVisible())
+    assert.equal(await frame.locator("html").getAttribute("lang"),locale.slice(0,2))
+    await show({structuredContent:{session:"paused"}})
+    await frame.getByRole("alert").waitFor()
+    assert.deepEqual((await frame.getByRole("alert").innerText()).match(/\$[\w-]+/g),["$"+skill])
+  }
+})
+
+test("a reused panel can switch from a stopped interview to a fresh one and back to empty", async t => {
+  const {page,dir} = await setup(t)
+  const client = await connectClient(t, dir, "codex")
+  const start = async data => {
+    const {session} = (await client.callTool({name:"start_interview",arguments:data})).structuredContent
+    return client.callTool({name:"show_interview",arguments:{session}})
+  }
+  const {frame,show} = await appHost(page,client,await start(sample))
+  await frame.getByRole("button",{name:"Stop",exact:true}).click()
+  await frame.getByRole("heading",{name:"Interview stopped"}).waitFor()
+  const next = await start({title:"New project",questions:[followUp,sample.questions[0]]})
+  await show(next)
+  await frame.getByRole("heading",{name:followUp.question}).waitFor()
+  assert.equal(await frame.locator("head title").textContent(),"New project · BBQ")
+  const input = frame.getByRole("textbox")
+  await input.fill("Keep my draft")
+  await show(next)
+  await input.press("Enter")
+  await frame.getByText("Keep my draft",{exact:true}).waitFor()
+  await show(await client.callTool({name:"show_interview",arguments:{}}))
+  await frame.getByText("$bbq-with-docs").waitFor()
+  assert.equal(await frame.locator("#title").innerText(),"BBQ")
+  assert.equal(await frame.getByRole("button").count(),0)
+  assert.equal(await frame.locator("#announcement").textContent(),"")
+})
+
+test("late reads and answers from a previous interview cannot replace the active panel", {timeout:20000}, async t => {
+  const {page,dir} = await setup(t)
+  const store = openStore(dir)
+  t.after(()=>store.close())
+  const first = store.create(sample)
+  const second = store.create({title:"Another interview",questions:[followUp]})
+  const shown = ({session}) => ({structuredContent:{session}})
+  const delayed = new Map()
+  function delayNext({session}) {
+    const started = Promise.withResolvers(), release = Promise.withResolvers()
+    delayed.set(session,{started,release})
+    return {started:started.promise,release:release.resolve}
+  }
+  const client = {
+    readResource: async () => ({contents:[{mimeType:"text/html;profile=mcp-app",text:html}]}),
+    callTool: async ({arguments:args}) => {
+      const state = store.interact(args.session,args.action ?? {kind:"read"})
+      const hold = delayed.get(args.session)
+      if (hold) {
+        delayed.delete(args.session)
+        hold.started.resolve()
+        await hold.release.promise
+      }
+      return {structuredContent:state}
+    }
+  }
+  const {frame,show} = await appHost(page,client,shown(first))
+  await frame.getByRole("heading",{name:sample.questions[0].question}).waitFor()
+  // Wait for the delayed response to reach the iframe before checking the live UI.
+  await frame.locator("body").evaluate(body=>addEventListener("message",({data})=>{
+    if (data.result?.structuredContent) body.dataset.received = data.result.structuredContent.session
+  }))
+  const answer = delayNext(first)
+  await frame.getByRole("button",{name:"Yes",exact:true}).click()
+  await answer.started
+  await show(shown(second))
+  await frame.getByRole("heading",{name:followUp.question}).waitFor()
+  assert.ok(await frame.getByRole("button",{name:"Stop",exact:true}).isEnabled())
+  answer.release()
+  await frame.locator(`body[data-received="${first.session}"]`).waitFor()
+  assert.ok(await frame.getByRole("heading",{name:followUp.question}).isVisible())
+
+  const read = delayNext(second)
+  await frame.locator("body").evaluate(()=>window.dispatchEvent(new Event("online")))
+  await read.started
+  await show({structuredContent:{empty:true}})
+  await frame.getByText("bbq-with-docs").waitFor()
+  read.release()
+  await frame.locator(`body[data-received="${second.session}"]`).waitFor()
+  assert.equal(await frame.getByRole("button").count(),0)
+  assert.equal(await frame.locator(".neighbor").count(),0)
+  assert.ok(await frame.getByText("bbq-with-docs").isVisible())
+})
+
+test("MCP Apps panel delivers rapid clicks, waits for a new plan after Other, then reviews and confirms", async t => {
+  const {page,dir}=await setup(t)
+  const client = await connectClient(t, dir)
+  assert.equal(client.getServerVersion().name,"bbq")
+  const {tools}=await client.listTools()
+  const show = tools.find(t=>t.name==="show_interview")
+  assert.equal(show.title,"BBQ")
+  assert.equal(show._meta.ui.resourceUri,"ui://bbq/interview.html")
+  assert.equal(show._meta["openai/ui"].entrypoints[0].type,"thread")
+  assert.deepEqual(tools.find(t=>t.name==="interview_panel")._meta.ui.visibility,["app"])
+  const call = async (name,args)=>{
+    const reply=await client.callTool({name,arguments:args})
+    assert.ok(!reply.isError,JSON.stringify(reply.content).slice(0,500))
+    return reply.structuredContent
+  }
+  const context = "A client paid a deposit for an appointment next month."
+  const {session}=await call("start_interview",{...sample,skill:"bbq",questions:[{...sample.questions[0],context},...sample.questions.slice(1)]})
+  const shown=await client.callTool({name:"show_interview",arguments:{session}})
+  const {frame,calls,show:reopen}=await appHost(page,client,shown)
+  await frame.getByRole("heading",{name:sample.questions[0].question}).waitFor()
+  assert.equal(await frame.locator("head title").textContent(),sample.title + " · BBQ")
+  assert.ok(await frame.getByText(context,{exact:true}).isVisible())
+  await screenshot(page,"panel")
+  assert.equal(await frame.getByText("5 prepared").count(),1)
+  assert.ok(await frame.getByText("Question 1",{exact:true}).isVisible())
+  assert.equal(await frame.getByRole("progressbar").count(),0)
+  assert.equal(await frame.getByRole("group",{name:"Recommendation"}).locator("svg").count(),0)
+  assert.ok(await frame.getByText(sample.questions[0].recommendation).isVisible())
+  assert.ok(await frame.getByText(sample.questions[0].why).isVisible())
+  const description = sample.questions[0].recommendation + " " + sample.questions[0].why
+  assert.ok(await frame.getByRole("button",{name:"Yes",description,exact:true}).isVisible())
+  assert.equal(await frame.locator("summary").count(),0)
+  const waiting=call("wait_for_answer",{session,after:1})
+  await frame.getByRole("button",{name:"Yes",exact:true}).click()
+  await frame.getByRole("heading",{name:sample.questions[1].question}).waitFor()
+  assert.ok(await frame.getByText("Question 2",{exact:true}).isVisible())
+  assert.ok(await frame.getByText("4 prepared").isVisible())
+  assert.ok(await frame.getByText(sample.questions[1].recommendation).isVisible())
+  assert.equal(await frame.getByText(sample.questions[0].why).count(),0)
+  await screenshot(page,"second")
+  const answer=await waiting
+  assert.equal(answer.skill,"bbq")
+  assert.equal(answer.answers[0].text,sample.questions[0].recommendation)
+  assert.equal(answer.answers[0].context,context)
+  const input = frame.getByRole("textbox")
+  await page.keyboard.press("ArrowUp")
+  assert.ok(await input.evaluate(el => document.activeElement === el))
+  await page.keyboard.insertText("Only the artist should receive it")
+  await input.press("Enter")
+  await frame.getByRole("status").filter({hasText:"Checking what still applies…"}).waitFor()
+  assert.equal(await frame.getByRole("heading",{name:sample.questions[2].question}).count(),0)
+  const pending = await call("wait_for_answer",{session,after:answer.revision})
+  assert.equal(pending.current,null)
+  assert.equal(pending.answers[1].text,"Only the artist should receive it")
+  const updated=await call("plan_questions",{session,revision:pending.revision,questions:[followUp]})
+  await frame.getByRole("heading",{name:followUp.question}).waitFor()
+  await frame.getByRole("button",{name:"Yes",exact:true}).click()
+  const revised=await call("wait_for_answer",{session,after:updated.revision})
+  const review = await call("review_interview",{session,revision:revised.revision,summary:"Clients can message the studio."})
+  await frame.getByRole("heading",{name:"Review your decisions"}).waitFor()
+  await screenshot(page,"review")
+  const finishing = call("wait_for_answer",{session,after:review.revision})
+  const stop = frame.getByRole("button",{name:"Stop",exact:true})
+  await stop.click()
+  await frame.getByRole("heading",{name:"Interview stopped"}).waitFor()
+  const stopped = await finishing
+  assert.equal(stopped.stopped,true)
+  assert.equal(stopped.done,false)
+  assert.equal(await frame.getByRole("button",{name:"Confirm decisions"}).count(),0)
+  const mismatch = await client.callTool({name:"resume_interview",arguments:{session,revision:stopped.revision,skill:"bbq-with-docs"}})
+  assert.equal(mismatch.isError,true)
+  const resumed = await call("resume_interview",{session,revision:stopped.revision,skill:"bbq"})
+  assert.equal(resumed.skill,"bbq")
+  const reopened = await client.callTool({name:"show_interview",arguments:{session}})
+  await reopen(reopened)
+  await frame.getByRole("heading",{name:"Review your decisions"}).waitFor()
+  await frame.getByText("Confirm decisions").click()
+  await frame.getByRole("heading",{name:"Decisions confirmed"}).waitFor()
+  assert.equal(await stop.count(),0)
+  assert.equal((await call("wait_for_answer",{session,after:resumed.revision})).done,true)
+  assert.deepEqual([...new Set(calls)].sort(),["interview_panel","read_panel"])
+})
+
+test("the embedded stack browses past and conditional titles without submitting or losing a draft", async t => {
+  const {page,dir} = await setup(t)
+  const client = await connectClient(t, dir)
+  const start = (await client.listTools()).tools.find(tool=>tool.name==="start_interview")
+  assert.ok(!("layout" in start.inputSchema.properties))
+  const started = await client.callTool({name:"start_interview",arguments:sample})
+  assert.ok(!started.isError)
+  const {session} = started.structuredContent
+  const shown = await client.callTool({name:"show_interview",arguments:{session}})
+  const {frame,calls} = await appHost(page,client,shown)
+  const heading = index => frame.getByRole("heading",{name:sample.questions[index].question,exact:true})
+  const row = index => frame.getByRole("button").filter({hasText:sample.questions[index].question})
+  const input = frame.getByRole("textbox")
+  const previous = frame.getByRole("button",{name:"Previous",exact:true})
+  await heading(0).waitFor()
+  assert.equal(await previous.count(),0)
+  assert.equal(await frame.locator(".neighbor:visible").count(),1)
+  await frame.getByRole("button",{name:"Yes",exact:true}).click()
+  await heading(1).waitFor()
+  assert.ok(await row(0).getByText("Accepted").isVisible())
+  assert.ok(await row(2).getByText("If yes").isVisible())
+  await input.fill("Only after approval")
+  assert.ok(await previous.isVisible())
+  await input.press("ArrowLeft")
+  assert.ok(await heading(1).isVisible())
+  assert.equal(await previous.getAttribute("aria-keyshortcuts"),"ArrowLeft")
+  await previous.click()
+  await heading(0).waitFor()
+  await frame.getByRole("button",{name:"Cancel",exact:true}).click()
+  await heading(1).waitFor()
+  assert.equal(await input.inputValue(),"Only after approval")
+  await page.keyboard.press("ArrowLeft")
+  assert.ok(await heading(0).isVisible())
+  await page.keyboard.down("ArrowRight")
+  assert.ok(await heading(1).isVisible())
+  await page.keyboard.down("ArrowRight")
+  await page.keyboard.up("ArrowRight")
+  assert.equal(await input.inputValue(),"Only after approval")
+  await row(2).click()
+  await heading(2).waitFor()
+  assert.equal(await frame.getByText(sample.questions[2].recommendation).count(),0)
+  assert.equal(await input.count(),0)
+  await row(3).click()
+  await heading(3).waitFor()
+  await page.keyboard.press("ArrowLeft")
+  assert.ok(await heading(2).isVisible())
+  await page.keyboard.press("ArrowRight")
+  assert.ok(await heading(3).isVisible())
+  await page.keyboard.press("Enter")
+  await page.keyboard.press("Escape")
+  await heading(1).waitFor()
+  await row(0).click()
+  await heading(0).waitFor()
+  await frame.getByRole("button",{name:"Cancel",exact:true}).click()
+  await heading(1).waitFor()
+  assert.equal(await input.inputValue(),"Only after approval")
+  assert.equal(calls.filter(name=>name==="interview_panel").length,1)
+  await input.press("Enter")
+  await frame.getByText("Only after approval",{exact:true}).waitFor()
+  assert.equal(await frame.locator(".neighbor").count(),0)
+  const saved = await client.callTool({name:"wait_for_answer",arguments:{session}})
+  assert.deepEqual(saved.structuredContent.answers.map(item=>item.kind),["yes","other"])
+})
+
+async function browserTab(t, dir, data) {
+  const store=openStore(dir)
+  const {session}=store.create(data,identify({name:"codex"}))
+  const {url,server}=await serve({store,session,html,action})
+  t.after(()=>{server.close();store.close()})
+  assert.equal(server.address().address,"127.0.0.1")
+  assert.equal(new URL(url).hostname,"127.0.0.1")
+  return {url,store,session}
+}
+
+const phone = {isMobile:true,hasTouch:true,viewport:{width:375,height:720},reducedMotion:"reduce"}
+
+test("a reused phone forwarding port stays on loopback and requires a fresh link", async t => {
+  const {dir,page} = await setup(t,"en-US","light",phone)
+  const store = openStore(dir)
+  t.after(()=>store.close())
+  const {session} = store.create(sample)
+  const first = await serve({store,session,html,action})
+  const {port} = first.server.address()
+  await new Promise(resolve=>first.server.close(resolve))
+  const {server,url} = await serve({store,session,html,action,port})
+  t.after(()=>server.close())
+  assert.equal(server.address().address,"127.0.0.1")
+  assert.equal(server.address().port,port)
+  await page.goto(first.url)
+  await page.getByRole("alert").waitFor()
+  assert.equal(await page.getByRole("textbox").count(),0)
+  await page.goto(url)
+  await page.getByRole("heading",{name:sample.questions[0].question}).waitFor()
+})
+
+async function reachable(control) {
+  assert.ok(await control.evaluate(el => {
+    const box = el.getBoundingClientRect()
+    return box.width >= 44 && box.height >= 44 && box.left >= 0 && box.right <= innerWidth &&
+      box.top >= 0 && box.bottom <= innerHeight &&
+      el.contains(document.elementFromPoint(box.x + box.width/2, box.y + box.height/2))
+  }),String(control))
+}
+
+test("phone readers can scroll long questions, preview, reply and revisit answers by touch", async t => {
+  const {page,dir} = await setup(t,"en-US","light",phone)
+  const first = {...sample.questions[0],context:"Customers need to understand the deposit terms. ".repeat(20)}
+  const {url,store,session} = await browserTab(t,dir,{...sample,questions:[first,...sample.questions.slice(1)]})
+  await page.goto(url)
+  const yes = page.getByRole("button",{name:"Yes",exact:true})
+  const input = page.getByRole("textbox")
+  const paper = page.locator(".paper")
+  const preview = page.locator(".neighbor[data-kind=upcoming]")
+  await yes.waitFor()
+  await page.evaluate(()=>document.fonts.ready)
+  for (const [width,height] of [[430,932],[375,667],[320,568]]) {
+    await page.setViewportSize({width,height})
+    for (const control of [yes,input,page.locator(".send"),preview,page.locator("#stop"),page.getByText("Skip",{exact:true})]) {
+      await reachable(control)
+    }
+    const position = await yes.boundingBox()
+    assert.ok(position.y > height/2)
+    assert.ok(await paper.evaluate(el=>el.scrollHeight>el.clientHeight))
+    await paper.evaluate(el=>el.scrollTop=el.scrollHeight)
+    assert.ok(Math.abs((await yes.boundingBox()).y-position.y) < 1)
+    const reason = await page.getByText(first.why).boundingBox()
+    assert.ok(reason.y + reason.height <= position.y)
+    await paper.evaluate(el=>el.scrollTop=0)
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight))
+  }
+  await preview.tap()
+  await reachable(page.locator(".preview-back"))
+  await page.locator(".preview-back").tap()
+  assert.equal(store.read(session).answers.length,0)
+  await yes.tap()
+  await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
+  await reachable(page.locator("#history"))
+  await page.locator("#history").tap()
+  const edit = page.getByRole("button",{name:/^Change ·/})
+  await reachable(edit)
+  await edit.tap()
+  await page.getByText("Cancel",{exact:true}).tap()
+  await page.getByText("Back",{exact:true}).tap()
+  await input.tap()
+  // Some keyboards leave the layout viewport unchanged.
+  await page.evaluate(()=>{
+    Object.defineProperty(visualViewport,"height",{value:300,configurable:true})
+    visualViewport.dispatchEvent(new Event("resize"))
+  })
+  assert.ok(await input.evaluate(el=>el.getBoundingClientRect().bottom<=visualViewport.height))
+  await page.evaluate(()=>{
+    delete visualViewport.height
+    visualViewport.dispatchEvent(new Event("resize"))
+  })
+  await page.setViewportSize({width:320,height:284})
+  assert.equal(await input.getAttribute("enterkeyhint"),"send")
+  const text = "Could we discuss who gets the alert?"
+  await page.keyboard.insertText(text)
+  await reachable(input)
+  const send = page.getByRole("button",{name:"Send answer"})
+  await reachable(send)
+  await send.tap()
+  await page.getByText(text,{exact:true}).waitFor()
+  assert.deepEqual(store.read(session).answers.map(a=>a.kind),["yes","other"])
+})
+
+test("a phone tab recovers the right draft and reconnects without replaying a failed answer", async t => {
+  const {page,dir} = await setup(t,"en-US","dark",phone)
+  const {url,store,session} = await browserTab(t,dir,sample)
+  await page.goto(url)
+  const input = page.getByRole("textbox")
+  const idea = "Keep my spot until the train is back online."
+  await input.fill(idea)
+  // Simulate reloading an existing tab after upgrading the panel.
+  await page.evaluate(id=>{
+    const saved = sessionStorage.getItem("bbq:" + id)
+    if (!saved) throw new Error("Missing BBQ draft")
+    sessionStorage.setItem("grill:" + id,saved)
+    sessionStorage.removeItem("bbq:" + id)
+  },session)
+  await page.reload()
+  assert.equal(await input.inputValue(),idea)
+  assert.deepEqual(await page.evaluate(()=>Object.keys(sessionStorage)),["bbq:" + session])
+  await page.context().setOffline(true)
+  await page.getByRole("button",{name:"Send answer"}).tap()
+  await page.getByRole("alert").waitFor()
+  assert.equal(await input.inputValue(),idea)
+  await page.context().setOffline(false)
+  await page.getByRole("alert").waitFor({state:"hidden",timeout:2500})
+  assert.equal(store.read(session).answers.length,0)
+  assert.equal(await input.inputValue(),idea)
+  await page.getByRole("button",{name:"Send answer"}).tap()
+  await page.getByText(idea,{exact:true}).waitFor()
+  assert.equal(store.read(session).answers.length,1)
+  assert.equal(await page.evaluate(()=>sessionStorage.length),0)
+})
+
+async function assertChatAtBottom(view) {
+  await waitForLayout(view)
+  const {height,visible,remaining,pageTop} = await view.locator(".paper").evaluate(el => ({
+    height: el.scrollHeight, visible: el.clientHeight,
+    remaining: el.scrollHeight - el.clientHeight - el.scrollTop, pageTop: window.scrollY
+  }))
+  assert.ok(height>visible,"The test conversation should overflow")
+  assert.ok(Math.abs(remaining)<=1,`Chat stopped ${remaining}px from the bottom`)
+  assert.equal(pageTop,0)
+}
+
+for (const [device,options] of [["desktop",{}],["mobile",phone]]) {
+  test(`the ${device} chat follows long messages, replies and changes in available height`, async t => {
+    const {page,dir} = await setup(t,"en-US","light",options)
+    const {url,store,session} = await browserTab(t,dir,sample)
+    const skipped = store.interact(session,{kind:"skip",id:store.read(session).current.id})
+    // The first chat message can arrive without a prior transcript.
+    const message = "A cancellation can affect the appointment and the deposit. ".repeat(60)
+    store.publish({session,revision:skipped.revision,message})
+    await page.goto(url)
+    const input = page.getByPlaceholder("Reply…")
+    await input.waitFor()
+    await assertChatAtBottom(page)
+    if (options.isMobile) {
+      await input.tap()
+      await page.evaluate(()=>{
+        Object.defineProperty(visualViewport,"height",{value:330,configurable:true})
+        visualViewport.dispatchEvent(new Event("resize"))
+      })
+    } else await page.setViewportSize({width:510,height:420})
+    await assertChatAtBottom(page)
+    await input.fill("How long should the client have to decide?")
+    await input.press("Enter")
+    await page.getByRole("status").filter({hasText:"Thinking"}).waitFor()
+    await assertChatAtBottom(page)
+    store.publish({session,revision:store.read(session).revision,message,choices:["One day","Two days"]})
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")))
+    await page.getByRole("button",{name:"Two days"}).waitFor()
+    await assertChatAtBottom(page)
+  })
+}
+
+test("the embedded phone panel keeps chat and review above the host keyboard and safe areas", async t => {
+  const {page,dir} = await setup(t,"da-DK","dark",phone)
+  const store = openStore(dir)
+  t.after(()=>store.close())
+  const {session,current} = store.create(sample)
+  const reply = store.interact(session,{kind:"other",id:current.id,text:"Hvad foreslår du?"})
+  store.publish({session,revision:reply.revision,answerId:reply.answers[0].id,
+    message:"Jeg ville sende en besked til kunden. ".repeat(24),choices:["Send en besked","Vent på et svar"]})
+  const client = {
+    readResource: async () => ({contents:[{mimeType:"text/html;profile=mcp-app",text:html}]}),
+    callTool: async ({arguments:args}) => ({structuredContent:store.interact(session,args.action ?? {kind:"read"})})
+  }
+  const {frame} = await appHost(page,client,{structuredContent:{session}})
+  const keyboard = async top => {
+    await page.evaluate(top=>document.querySelector("iframe").contentWindow.postMessage({
+      jsonrpc:"2.0",method:"ui/notifications/host-context-changed",params:{
+        safeAreaInsets:{top:34,bottom:24,left:0,right:0},
+        // A host can round its measured height one pixel below the frame's.
+        "openai/occludingRects":top ? [{x:0,y:top,width:innerWidth,height:innerHeight-top-1}] : []
+      }
+    },"*"),top)
+    await page.frames().at(-1).waitForFunction(top=>{
+      const padding = parseFloat(getComputedStyle(document.querySelector("main")).paddingBottom)
+      return top ? padding >= innerHeight-top : padding >= 24 && padding < 100
+    },top)
+  }
+  const choice = frame.getByRole("button",{name:"Send en besked",exact:true})
+  const input = frame.getByRole("textbox")
+  await choice.waitFor()
+  await keyboard(null)
+  await assertChatAtBottom(frame)
+  assert.ok((await frame.locator("header").boundingBox()).y>=34)
+  assert.ok((await frame.locator(".interview").boundingBox()).height<=720-34-24)
+  assert.equal(await frame.locator("kbd:visible").count(),0)
+  await reachable(choice)
+  await input.tap()
+  await keyboard(340)
+  await assertChatAtBottom(frame)
+  await input.fill("Lad os tale lidt mere om det.")
+  const send = frame.getByRole("button",{name:"Send besked"})
+  await reachable(send)
+  const box = await send.boundingBox()
+  assert.ok(box.y + box.height <= 340)
+  await input.fill("")
+  await input.blur()
+  await keyboard(null)
+  await assertChatAtBottom(frame)
+  await choice.tap()
+  await frame.getByRole("listitem").waitFor()
+  store.publish({session,revision:store.read(session).revision,summary:"Kunden får en besked. ".repeat(80)})
+  const feedback = frame.getByPlaceholder("Foreslå en ændring…")
+  await feedback.tap()
+  await keyboard(340)
+  await feedback.fill("Foreslå en anden løsning")
+  const change = frame.getByRole("button",{name:"Send ændringsforslag"})
+  await reachable(change)
+  const changeBox = await change.boundingBox()
+  assert.ok(changeBox.y + changeBox.height <= 340)
+  await change.tap()
+  await frame.getByText("Foreslå en anden løsning",{exact:true}).waitFor()
+  assert.equal(store.read(session).done,false)
+})
+
+test("the stack keeps both moving titles legible as the outer rows slide past in either direction", async t => {
+  const {page,dir} = await setup(t)
+  await page.setViewportSize({width:740,height:400})
+  const {url,store,session} = await browserTab(t,dir,sample)
+  store.interact(session,{kind:"yes",id:store.read(session).current.id})
+  await page.goto(url)
+  await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
+  await page.evaluate(()=>document.fonts.ready)
+  const titles = sample.questions.slice(0,4).map(card=>card.question)
+  for (const forward of [true,false]) {
+    const {frames,duration} = await page.evaluate(({titles,forward})=>{
+      const buttons = document.querySelectorAll("main .neighbor")
+      buttons[forward ? 1 : 0].click()
+      for (const surface of document.querySelectorAll(".stack-surface")) {
+        if (getComputedStyle(surface).borderWidth !== "0px") throw new Error("A border appeared during the fold")
+      }
+      const animations = document.getAnimations().filter(animation=>!(animation instanceof CSSTransition))
+      const duration = Math.max(...animations.map(a=>a.effect.getComputedTiming().endTime))
+      const frames = [0,.15,.35,.55,.75,.9,1].map(fraction=>{
+        for (const animation of animations) {
+          animation.pause()
+          animation.currentTime = fraction * duration
+        }
+        if (document.documentElement.scrollHeight > innerHeight) throw new Error("Folding a question made the page scroll")
+        const visible = Array.from(document.querySelectorAll("bdi,h1")).filter(el=>{
+          if (!el.getClientRects().length) return false
+          for (let node=el; node; node=node.parentElement) {
+            const style = getComputedStyle(node)
+            if (style.visibility==="hidden" || Number(style.opacity)<.45 || style.filter.includes("blur")) return false
+          }
+          return true
+        })
+        return titles.map(title=>visible.find(el=>el.textContent===title)?.getBoundingClientRect().top ?? null)
+      })
+      for (const animation of animations) animation.finish()
+      return {frames,duration}
+    },{titles,forward})
+    assert.ok(duration <= 320, `Question change took ${duration}ms`)
+    assert.ok(frames.every(frame=>frame[1]!==null && frame[2]!==null && frame[1]<frame[2]),JSON.stringify(frames))
+    assert.ok(frames[0][forward ? 0 : 3]!==null)
+    assert.ok(frames[3].every(top=>top!==null),JSON.stringify(frames[3]))
+    assert.ok(frames.at(-1)[forward ? 3 : 0]!==null)
+    for (const index of [1,2]) {
+      const positions = frames.map(frame=>frame[index])
+      assert.ok(Math.min(...positions)<positions[2] && positions[2]<Math.max(...positions))
+    }
+    await page.locator(".stack-surface").first().waitFor({state:"detached"})
+  }
+  assert.equal(store.read(session).answers.length,1)
+})
+
+test("the stack keeps cards borderless, the header divider subtle and status circles distinct", async t => {
+  const {page,dir} = await setup(t)
+  const {url,store,session} = await browserTab(t,dir,sample)
+  store.interact(session,{kind:"yes",id:store.read(session).current.id})
+  await page.goto(url)
+  await page.getByRole("button",{name:"History"}).waitFor()
+  for (const colorScheme of ["light","dark"]) {
+    await page.emulateMedia({colorScheme})
+    const borders = await page.locator(".interview, .neighbor").evaluateAll(cards=>cards.map(el=>getComputedStyle(el).borderWidth))
+    assert.deepEqual(borders,["0px","0px","0px"])
+    const divider = await page.locator("header").evaluate(el=>getComputedStyle(el).borderBottomColor)
+    assert.equal(divider,colorScheme==="dark" ? "rgb(44, 44, 46)" : "rgb(246, 245, 243)")
+    const [answered,pending] = await page.locator(".neighbor .mark").evaluateAll(marks=>marks.map(mark=>{
+      const style = getComputedStyle(mark)
+      const check = mark.querySelector("path")
+      return {radius:style.borderRadius,fill:style.backgroundColor,outline:parseFloat(style.borderWidth),check:check && getComputedStyle(check).stroke}
+    }))
+    assert.equal(answered.radius,"50%")
+    assert.notEqual(answered.fill,"rgba(0, 0, 0, 0)")
+    assert.equal(answered.check,"rgb(255, 255, 255)")
+    assert.equal(pending.radius,"50%")
+    assert.equal(pending.fill,"rgba(0, 0, 0, 0)")
+    assert.ok(pending.outline>0)
+    assert.equal(pending.check,null)
+  }
+})
+
+test("the stack stays anchored as both neighbors move inward and fade, even on a quick return", async t => {
+  const {page,dir} = await setup(t)
+  const {url,store,session} = await browserTab(t,dir,sample)
+  store.interact(session,{kind:"yes",id:store.read(session).current.id})
+  await page.goto(url)
+  await page.getByRole("button",{name:"History"}).waitFor()
+  await page.evaluate(()=>document.fonts.ready)
+  const frames = await page.evaluate(()=>{
+    const panel = document.querySelector(".interview")
+    const frame = () => {
+      const {top,height} = panel.getBoundingClientRect()
+      const rows = [...document.querySelectorAll(".stack-row")].map(el=>({
+        top:el.getBoundingClientRect().top,opacity:Number(getComputedStyle(el).opacity)
+      }))
+      return {top,height,rows}
+    }
+    const step = ms => {
+      for (const animation of document.getAnimations()) {
+        animation.pause()
+        animation.currentTime = ms
+      }
+      return frame()
+    }
+    const question = frame()
+    document.querySelector("#history").click()
+    const start = step(0)
+    const middle = step(60)
+    document.querySelector("#history").click()
+    const reverse = step(0)
+    const end = step(500)
+    return {question,start,middle,reverse,end}
+  })
+  const {question,start,middle,reverse,end} = frames
+  for (const box of Object.values(frames)) assert.equal(box.top,question.top)
+  assert.equal(start.height,question.height)
+  assert.ok(middle.height < start.height && middle.height > 0)
+  assert.equal(middle.rows.length,2)
+  assert.ok(middle.rows.every(row=>row.opacity>0 && row.opacity<1))
+  const down = middle.rows[0].top - start.rows[0].top
+  const up = start.rows[1].top - middle.rows[1].top
+  assert.ok(down>0 && down<12)
+  assert.ok(up>0 && up<12)
+  assert.ok(Math.abs(reverse.height-middle.height)<1)
+  assert.equal(end.height,question.height)
+})
+
+test("chat opens without a temporary scrollbar and follows the host width during the morph", async t => {
+  const {page,dir} = await setup(t)
+  const {url,store,session} = await browserTab(t,dir,sample)
+  const other = store.interact(session,{kind:"other",id:store.read(session).current.id,text:"What if they cancel the day before?"})
+  const chat = store.publish({session,revision:other.revision,answerId:other.answers[0].id,
+    message:"Let clients cancel until the appointment. Keep the deposit if they cancel the day before.",
+    choices:["Keep the deposit","Refund in full"]})
+  const choice = store.interact(session,{kind:"choice",id:chat.current.id,index:0})
+  store.publish({session,revision:choice.revision,questions:sample.questions.slice(1)})
+  await page.setViewportSize({width:760,height:760})
+  await page.goto(url)
+  const reopen = page.getByRole("button",{name:"Change · Keep the deposit"})
+  await reopen.waitFor()
+  await page.evaluate(()=>document.fonts.ready)
+  const duration = await reopen.evaluate(el=>{
+    el.click()
+    const animations = document.getAnimations()
+    for (const animation of animations) animation.pause()
+    return Math.max(...animations.map(a=>a.effect.getComputedTiming().endTime))
+  })
+  assert.ok(duration <= 250, `Chat transition took ${duration}ms`)
+  const snapshot = ms => page.evaluate(ms=>{
+    for (const a of document.getAnimations()) a.currentTime = ms
+    const body = document.querySelector(".paper")
+    const card = document.querySelector(".interview").getBoundingClientRect()
+    const rows = [...document.querySelectorAll(".stack-row")].map(el=>{
+      const {x,width} = el.getBoundingClientRect()
+      return x + width/2
+    })
+    return {height:card.height,center:card.x + card.width/2,rows,overflow:body.scrollHeight-body.clientHeight}
+  },ms)
+  const start = await snapshot(0)
+  await page.setViewportSize({width:490,height:760})
+  const middle = await snapshot(duration / 3)
+  const last = await snapshot(duration - 1)
+  const end = await snapshot(duration + 10)
+  assert.ok(start.height < middle.height && middle.height < end.height)
+  assert.equal(end.overflow,0)
+  assert.equal(middle.overflow,0)
+  assert.equal(middle.rows.length,2)
+  assert.ok(middle.rows.every(center=>Math.abs(center-middle.center)<1))
+  assert.ok(Math.abs(last.height-end.height)<1)
+  await page.getByRole("button",{name:"Cancel",exact:true}).click()
+  await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
+  assert.equal(store.read(session).revision,choice.revision+1)
+})
+
+test("the stack keeps the card in place through replanning, chat, the next question and review", async t => {
+  const {page,dir} = await setup(t)
+  await page.setViewportSize({width:375,height:680})
+  const {url,store,session} = await browserTab(t,dir,{...sample,title:"Inquiries and bookings"})
+  const publish = async data => {
+    store.publish({session,revision:store.read(session).revision,...data})
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")))
+  }
+  await page.goto(url)
+  const input = page.getByRole("textbox")
+  await input.waitFor()
+  const box = () => page.locator(".interview").boundingBox()
+  const initial = await box()
+  const stop = page.getByRole("button",{name:"Stop",exact:true})
+  const stopTop = (await stop.boundingBox()).y
+  const check = async target => {
+    await target.waitFor()
+    await waitForLayout(page)
+    const {x,y,width} = await box()
+    assert.deepEqual([x,y,width],[initial.x,initial.y,initial.width])
+    if (await stop.isVisible()) assert.equal((await stop.boundingBox()).y,stopTop)
+  }
+  const checking = page.getByRole("status").filter({hasText:"Checking what still applies"})
+  await input.fill("Could we talk through the alternatives?")
+  await input.press("Enter")
+  await check(checking)
+  const answerId = store.read(session).answers[0].id
+  await publish({answerId,message:"Does the deposit cover setup time?"})
+  await check(page.getByPlaceholder("Reply…"))
+  await input.fill("Yes. " + "The artist needs time to prepare. ".repeat(45))
+  await input.press("Enter")
+  await check(page.getByRole("status").filter({hasText:"Thinking"}))
+  await publish({message:"We could refund the balance.",choices:["Keep the deposit","Give a full refund"]})
+  const choice = page.getByRole("button",{name:"Keep the deposit",exact:true})
+  await check(choice)
+  assert.ok((await choice.boundingBox()).y < page.viewportSize().height)
+  await choice.click()
+  await check(checking)
+  await publish({questions:[followUp]})
+  await check(page.getByRole("heading",{name:followUp.question}))
+  assert.ok(await page.getByRole("button",{name:"Change · Keep the deposit"}).isVisible())
+  await page.getByRole("button",{name:"Yes",exact:true}).click()
+  await check(page.getByRole("status").filter({hasText:"Preparing"}))
+  await publish({summary:"Keep the deposit and refund the balance."})
+  const confirm = page.getByRole("button",{name:"Confirm decisions"})
+  await check(confirm)
+  await confirm.click()
+  await check(page.getByRole("heading",{name:"Decisions confirmed"}))
+})
+
+test("quick keyboard answers can interrupt a fold and leave one active card", async t => {
+  const {page,dir} = await setup(t)
+  const {url,store,session} = await browserTab(t,dir,sample)
+  await page.goto(url)
+  for (const card of sample.questions.slice(0,3)) {
+    await page.getByRole("heading",{name:card.question}).waitFor()
+    await page.keyboard.press("Enter")
+  }
+  await page.getByRole("heading",{name:sample.questions[3].question}).waitFor()
+  await page.keyboard.press("ArrowUp")
+  await page.keyboard.insertText("Only after the artist approves")
+  await page.locator(".stack-surface").first().waitFor({state:"detached"})
+  assert.equal(await page.getByRole("textbox").inputValue(),"Only after the artist approves")
+  assert.deepEqual(await page.locator(".neighbor:visible bdi").allTextContents(),[sample.questions[2].question,sample.questions[4].question])
+  assert.deepEqual(store.read(session).answers.map(item=>item.question),sample.questions.slice(0,3).map(item=>item.question))
+})
+
+test("the compact stack truncates titles and drops obsolete previews when Codex replaces the queue", async t => {
+  const {page,dir} = await setup(t,"da-DK","dark")
+  await page.setViewportSize({width:320,height:680})
+  await page.emulateMedia({reducedMotion:"reduce"})
+  const {url,store,session} = await browserTab(t,dir,{...sample,questions:sample.questions.slice(0,2)})
+  await page.goto(url)
+  const input = page.getByRole("textbox")
+  await input.fill("Keep the deposit")
+  const replace = async card => {
+    store.publish({session,revision:store.read(session).revision,questions:[card]})
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")))
+  }
+  const long = {...followUp,question:followUp.question.repeat(5)}
+  await replace(long)
+  const preview = page.getByRole("button",{name:"Forhåndsvisning · " + long.question})
+  await preview.waitFor()
+  assert.ok(await input.evaluate(el=>document.activeElement===el))
+  assert.ok(await preview.locator("bdi").evaluate(el=>el.scrollWidth>el.clientWidth && getComputedStyle(el).textOverflow==="ellipsis"))
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
+  await preview.click()
+  await page.getByRole("heading",{name:long.question}).waitFor()
+  assert.equal(await page.locator(".neighbor:visible").count(),1)
+  assert.ok(await page.evaluate(()=>document.getAnimations().length===0))
+  await replace(followUp)
+  await page.getByRole("heading",{name:sample.questions[0].question}).waitFor()
+  assert.equal(await input.inputValue(),"Keep the deposit")
+  assert.ok(await page.getByRole("button",{name:"Forhåndsvisning · "+followUp.question}).isVisible())
+  assert.equal(store.read(session).answers.length,0)
+  await input.press("Enter")
+  await page.getByText("Keep the deposit",{exact:true}).waitFor()
+  assert.ok(await page.evaluate(()=>document.getAnimations().length===0))
+})
+
+test("ArrowRight skips once and horizontal arrows leave text editing and modified keys alone", async t => {
+  const {page,dir} = await setup(t,"da-DK")
+  const {url,store,session} = await browserTab(t,dir,sample)
+  await page.goto(url)
+  const input = page.getByRole("textbox")
+  await input.fill("Et svar")
+  await input.press("ArrowLeft")
+  assert.equal(await input.evaluate(el => el.selectionStart),6)
+  await input.press("ArrowRight")
+  assert.equal(await input.evaluate(el => el.selectionStart),7)
+  await input.fill("")
+  await input.press("ArrowRight")
+  await page.getByRole("button",{name:"Ja",exact:true}).focus()
+  assert.equal(await page.getByRole("button",{name:"Spring over"}).getAttribute("aria-keyshortcuts"),"ArrowRight")
+  await page.keyboard.press("ArrowLeft")
+  await page.keyboard.press("Shift+ArrowRight")
+  await page.keyboard.press("Control+ArrowRight")
+  assert.equal(store.read(session).answers.length,0)
+  await page.keyboard.press("ArrowRight")
+  await page.getByText("Sprunget over",{exact:true}).waitFor()
+  assert.deepEqual(store.read(session).answers.map(item => item.kind),["skip"])
+  assert.equal(store.read(session).current,null)
+})
+
+test("ArrowUp focuses Other without taking over multiline editing or submitting a draft", async t => {
+  const {page,dir} = await setup(t)
+  const {url,store,session} = await browserTab(t,dir,sample)
+  await page.goto(url)
+  const input = page.getByRole("textbox")
+  await input.waitFor()
+  await page.keyboard.press("Shift+ArrowUp")
+  assert.equal(await input.evaluate(el => document.activeElement === el),false)
+  await page.keyboard.press("ArrowUp")
+  assert.ok(await input.evaluate(el => document.activeElement === el))
+  await page.keyboard.insertText("One")
+  await page.keyboard.press("Shift+Enter")
+  await page.keyboard.insertText("Two")
+  await page.keyboard.press("ArrowUp")
+  assert.ok(await input.evaluate(el => el.selectionStart <= 3))
+  await page.getByRole("button",{name:"Yes",exact:true}).focus()
+  await page.keyboard.press("ArrowUp")
+  assert.ok(await input.evaluate(el => document.activeElement === el))
+  assert.equal(await input.inputValue(),"One\nTwo")
+  assert.equal(store.read(session).answers.length,0)
+})
+
+test("the arrow in Other focuses a blank field and sends only a written answer", async t => {
+  const {page,dir} = await setup(t)
+  const {url,store,session} = await browserTab(t,dir,sample)
+  await page.goto(url)
+  const input = page.getByRole("textbox")
+  await input.waitFor()
+  const arrow = page.getByRole("button",{name:"Give a different answer"})
+  assert.ok(await arrow.isVisible())
+  await arrow.click()
+  assert.ok(await input.evaluate(el => document.activeElement === el))
+  await page.keyboard.insertText("   ")
+  await arrow.click()
+  assert.ok(await input.evaluate(el => document.activeElement === el))
+  assert.equal(store.read(session).answers.length,0)
+  await page.keyboard.insertText("Keep the deposit")
+  await page.getByRole("button",{name:"Send answer"}).click()
+  await page.getByText("Keep the deposit",{exact:true}).waitFor()
+  assert.deepEqual(store.read(session).answers.map(item => item.text),["Keep the deposit"])
+})
+
+test("fallback keeps drafts and active cards stable across refills, history, reloads and corrections", async t=>{
+  const {page,dir}=await setup(t)
+  const {url,store,session}=await browserTab(t,dir,{...sample,questions:sample.questions.slice(0,2)})
+  const {origin,hash}=new URL(url)
+  const endpoint=origin+"/action"
+  assert.equal((await fetch(endpoint,{method:"POST"})).status,403)
+  const headers={authorization:"Bearer "+hash.slice(1),origin:"https://another.invalid"}
+  assert.equal((await fetch(endpoint,{method:"POST",headers})).status,403)
+  assert.equal((await fetch(endpoint,{method:"POST",headers:{...headers,origin},body:'{"kind":"confirm"}'})).status,400)
+  await page.goto(url)
+  await page.getByRole("heading",{name:sample.questions[0].question}).waitFor()
+  assert.ok(await page.evaluate(async () => {
+    await document.fonts.ready
+    return Array.from(document.fonts).some(font => font.family === "Inter" && font.status === "loaded")
+  }))
+  await page.keyboard.press("Enter")
+  await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
+  assert.equal(await page.getByRole("progressbar").count(),0)
+  const input=page.getByRole("textbox")
+  await input.fill("Still deciding")
+  const plan=JSON.stringify({session,revision:2,questions:[{...followUp,context:"The client wants a different date."}]})
+  execFileSync(process.execPath,[join(dist,"bbq.cjs"),"plan_questions"],{input:plan,env:{BBQ_DATA:dir,CODEX_THREAD_ID:"test"}})
+  await page.getByText("1 prepared").waitFor()
+  assert.ok(await page.getByText("Question 2",{exact:true}).isVisible())
+  assert.equal(await page.getByRole("progressbar").count(),0)
+  assert.equal(await input.inputValue(),"Still deciding")
+  assert.equal(await input.evaluate(e=>document.activeElement===e),true)
+  await page.getByRole("button",{name:"History"}).click()
+  await page.getByRole("heading",{name:"Your answers"}).waitFor()
+  await screenshot(page,"history")
+  await page.getByText("Back").click()
+  assert.equal(await input.inputValue(),"Still deciding")
+  await page.reload()
+  await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
+  await page.getByRole("button",{name:"Previous"}).click()
+  await page.getByRole("heading",{name:sample.questions[0].question}).waitFor()
+  assert.ok(await page.getByText(sample.questions[0].why).isVisible())
+  await input.fill("Artists only")
+  await page.getByLabel("Send answer").click()
+  await page.getByRole("status").filter({hasText:"Checking what still applies…"}).waitFor()
+  assert.equal(store.read(session).answers[0].text,"Artists only")
+  assert.equal(store.read(session).current,null)
+  await screenshot(page,"waiting")
+})
+
+test("Stop matches the header padding and History pencils stay aligned with the answer list", async t => {
+  const {page,dir} = await setup(t,"en-US","dark")
+  const {url,store,session} = await browserTab(t,dir,sample)
+  const first = store.interact(session,{kind:"yes",id:store.read(session).current.id})
+  store.interact(session,{kind:"other",id:first.current.id,text:"Could the whole team get an alert?"})
+  await page.goto(url)
+  await page.getByRole("button",{name:"History"}).click()
+  const edits = page.getByRole("button",{name:/^Change ·/})
+  assert.equal(await edits.count(),2)
+  await edits.last().hover()
+  for (const width of [720,320]) {
+    await page.setViewportSize({width,height:760})
+    for (const dir of ["ltr","rtl"]) {
+      await page.evaluate(dir=>document.documentElement.dir=dir,dir)
+      const end = box => dir === "rtl" ? box.x : box.x + box.width
+      const header = await page.locator("header").boundingBox()
+      const stop = await page.getByRole("button",{name:"Stop",exact:true}).boundingBox()
+      const inset = Math.abs(end(header) - end(stop))
+      assert.equal(inset,header.y + header.height - 1 - (stop.y + stop.height))
+      if (width === 720) assert.equal(inset,stop.y - header.y)
+      const list = await page.getByRole("list").boundingBox()
+      for (const edit of await edits.all()) assert.equal(end(await edit.boundingBox()),end(list))
+    }
+  }
+})
+
+test("History → Change → Send opens a discussion for the original answer, while Cancel leaves it intact", async t => {
+  const {page,dir} = await setup(t,"en-US","dark")
+  const {url,store,session} = await browserTab(t,dir,{...sample,skill:"bbq-with-docs"})
+  const first = store.interact(session,{kind:"yes",id:store.read(session).current.id})
+  const text = "Could the client choose who gets an alert? Let's explore that."
+  const saved = store.interact(session,{kind:"other",id:first.current.id,text})
+  await page.goto(url)
+  await page.getByRole("button",{name:"History"}).click()
+  const edit = page.getByRole("button",{name:"Change · " + first.current.question})
+  await edit.click()
+  await page.getByRole("button",{name:"Cancel"}).click()
+  assert.equal(store.read(session).revision,saved.revision)
+  await edit.click()
+  assert.equal(await page.getByRole("textbox").inputValue(),text)
+  await page.getByRole("button",{name:"Send answer"}).click()
+  await page.getByRole("status").filter({hasText:"Thinking…"}).waitFor()
+  assert.equal(await page.getByRole("heading",{name:"Your answers"}).count(),0)
+  assert.ok(await page.getByText("Discussion",{exact:true}).isVisible())
+  assert.equal(await page.getByText(text,{exact:true}).count(),1)
+  const pending = store.read(session)
+  assert.deepEqual(pending.answers,first.answers)
+  assert.equal(pending.discussion[0].reply,text)
+  const prompt = store.publish({session,revision:pending.revision,question:"Who could they choose?"})
+  await page.getByRole("group",{name:"Codex"}).getByText(prompt.current.question).waitFor()
+  const reply = page.getByPlaceholder("Reply…")
+  await reply.fill("Anyone on the studio team.")
+  await reply.press("Enter")
+  await page.getByText("Anyone on the studio team.").waitFor()
+  assert.deepEqual(store.read(session).discussion.map(turn=>turn.reply),[text,"Anyone on the studio team."])
+})
+
+test("Danish keyboard and mobile layouts, dark theme and safe rendering of free text", async t=>{
+  const {page,dir}=await setup(t,"da-DK","dark")
+  const {url}=await browserTab(t,dir,{...sample,skill:"bbq-with-docs"})
+  await page.goto(url)
+  await page.getByRole("button",{name:"Ja",exact:true}).waitFor()
+  for (const [width,height] of [[320,630],[375,812],[768,1024],[1440,900]]) {
+    await page.setViewportSize({width,height})
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    assert.ok(await page.getByText(sample.questions[0].why).isVisible())
+    await screenshot(page,"da-"+width)
+  }
+  const input=page.getByRole("textbox")
+  await input.fill("   ")
+  await input.press("Enter")
+  assert.ok(await page.getByRole("heading",{name:sample.questions[0].question}).isVisible())
+  const text='<img src=no onerror=alert(1)>'
+  await input.fill(text)
+  await input.press("Enter")
+  await page.getByText(text).waitFor()
+  assert.equal(await page.locator("img").count(),0)
+  await page.getByRole("button",{name:"Stop",exact:true}).click()
+  await page.getByRole("heading",{name:"Interviewet er stoppet"}).waitFor()
+  assert.ok(await page.getByText("$bbq-with-docs").isVisible())
+})
+
+test("a narrow panel keeps the topic readable and lets you return from history when the review arrives", async t => {
+  const {page,dir} = await setup(t)
+  const title = "Changes to the studio cancellation policy for clients who paid a deposit"
+  const {url,store,session} = await browserTab(t,dir,{...sample,title})
+  await page.setViewportSize({width:320,height:640})
+  await page.goto(url)
+  await page.getByRole("button",{name:"Yes",exact:true}).click()
+  await page.getByRole("button",{name:"History"}).waitFor()
+  const topic = await page.getByText(title).boundingBox()
+  const status = await page.getByText("Question 2").boundingBox()
+  assert.ok(topic.y + topic.height <= status.y, "A long title should have its own line")
+  assert.equal(await page.getByRole("progressbar").count(),0)
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth))
+  await screenshot(page,"narrow")
+  await page.getByRole("button",{name:"Skip"}).click()
+  await page.getByText("Skipped",{exact:true}).waitFor()
+  await page.getByRole("button",{name:"History"}).click()
+  await page.getByRole("heading",{name:"Your answers"}).waitFor()
+  store.publish({session,revision:store.read(session).revision,summary:"Review the outstanding cancellation alert."})
+  await page.waitForResponse(response => response.url().endsWith("/action"))
+  await page.getByRole("button",{name:"Back"}).click()
+  await page.getByRole("heading",{name:"Review your decisions"}).waitFor()
+  assert.ok(await page.getByRole("button",{name:"Confirm decisions"}).isVisible())
+})
+
+test("a long review keeps actions in reach and makes the full answer history searchable and editable", async t => {
+  const {page,dir} = await setup(t,"en-US","dark")
+  const {url,store,session} = await browserTab(t,dir,sample)
+  let state = store.read(session)
+  for (let batch=0; batch<6; batch++) {
+    if (batch) {
+      const questions = sample.questions.map((card,index)=>({...card,question:"Session "+(batch*6+index+1)+" · "+card.question}))
+      state = store.publish({session,revision:state.revision,questions})
+    }
+    while (state.current) state = store.interact(session,{kind:"yes",id:state.current.id})
+  }
+  const summary = "## Booking changes\nKeep payments with the booking.\n\n" +
+    "The artist can move a session without changing the others.\n\n".repeat(18) +
+    "## Open questions\nKeep <draft> visible."
+  store.publish({session,revision:state.revision,summary})
+  await page.goto(url)
+  await page.getByRole("heading",{name:"Review your decisions"}).waitFor()
+  assert.equal(await page.getByRole("listitem").count(),0)
+  assert.ok(await page.getByRole("heading",{name:"Booking changes"}).isVisible())
+  const recap = page.getByRole("region",{name:"Review your decisions"})
+  const confirm = page.getByRole("button",{name:"Confirm decisions"})
+  const feedback = page.getByPlaceholder("Request a change…")
+  for (const [width,scale] of [[320,2],[320,1],[740,1]]) {
+    await page.setViewportSize({width,height:620})
+    await page.evaluate(scale => document.documentElement.style.fontSize = scale*100+"%",scale)
+    assert.ok(await recap.evaluate(el => el.clientHeight >= 2*parseFloat(getComputedStyle(el).lineHeight)))
+    for (const control of [feedback,confirm]) {
+      const {x,y,width:w,height:h} = await control.boundingBox()
+      assert.ok(x>=0 && x+w<=width && y>=0 && y+h<=620)
+    }
+  }
+  const last = page.getByText("Keep <draft> visible.",{exact:true})
+  await last.scrollIntoViewIfNeeded()
+  const bottom = await last.boundingBox()
+  assert.ok(bottom.y+bottom.height <= (await feedback.boundingBox()).y)
+  const position = await recap.evaluate(el=>el.scrollTop)
+  assert.ok(position>0)
+  await feedback.fill("Change the refund deadline")
+  assert.ok(await confirm.isDisabled())
+  const history = page.getByRole("button",{name:"History (36)"})
+  await history.click()
+  await page.getByRole("listitem").last().getByRole("button").click()
+  await page.getByRole("button",{name:"Cancel",exact:true}).click()
+  assert.ok((await page.getByRole("listitem").last().boundingBox()).y<620)
+  const search = page.getByRole("searchbox")
+  await search.fill("unknown")
+  await page.getByText("No matching answers").waitFor()
+  await search.fill("SESSION 35")
+  const item = page.getByRole("listitem")
+  assert.equal(await item.count(),1)
+  await item.getByRole("button",{name:/^Change/}).click()
+  await page.getByText("Revisiting question 35").waitFor()
+  await page.getByRole("button",{name:"Cancel",exact:true}).click()
+  assert.equal(await search.inputValue(),"SESSION 35")
+  await search.fill("Send one by email")
+  assert.equal(await item.count(),6)
+  await page.getByRole("button",{name:"Back"}).click()
+  assert.equal(await feedback.inputValue(),"Change the refund deadline")
+  assert.equal(await recap.evaluate(el=>el.scrollTop),position)
+  await feedback.fill("")
+  await confirm.click()
+  await page.getByRole("heading",{name:"Decisions confirmed"}).waitFor()
+  await history.click()
+  assert.equal(await item.count(),36)
+  assert.equal(await page.getByRole("button",{name:/^Change/}).count(),0)
+})
+
+async function reviewTab(t) {
+  const {page,dir} = await setup(t)
+  const {url,store,session} = await browserTab(t,dir,sample)
+  const skipped = store.interact(session,{kind:"skip",id:store.read(session).current.id})
+  const review = store.publish({session,revision:skipped.revision,summary:"The deadline is open."})
+  await page.goto(url)
+  await page.getByRole("heading",{name:"Review your decisions"}).waitFor()
+  return {page,store,session,review}
+}
+
+test("confirming a review elsewhere closes an open history editor", async t => {
+  const {page,store,session,review} = await reviewTab(t)
+  await page.getByRole("button",{name:"History (1)"}).click()
+  await page.getByRole("button",{name:/^Change ·/}).click()
+  await page.getByRole("textbox").fill("An unfinished edit")
+  store.interact(session,{kind:"confirm",revision:review.revision})
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")))
+  await page.getByRole("heading",{name:"Your answers"}).waitFor()
+  assert.equal(await page.getByRole("textbox").count(),0)
+  assert.equal(await page.getByRole("button",{name:/^Change ·/}).count(),0)
+  assert.equal(await page.evaluate(()=>sessionStorage.length),0)
+  await page.getByRole("button",{name:"Back"}).click()
+  await page.getByRole("heading",{name:"Decisions confirmed"}).waitFor()
+})
+
+test("a review with identical wording accepts feedback on its new revision", async t => {
+  const {page,store,session,review} = await reviewTab(t)
+  const input = page.getByPlaceholder("Request a change…")
+  await input.fill("Earlier draft")
+  const feedback = store.interact(session,{kind:"feedback",revision:review.revision,text:"Double check the deadline."})
+  store.publish({session,revision:feedback.revision,summary:review.summary})
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")))
+  await page.waitForFunction(()=>sessionStorage.length===0)
+  await input.fill("Revisit the deadline")
+  await input.press("Enter")
+  await page.getByText("Revisit the deadline",{exact:true}).waitFor()
+  assert.deepEqual(store.read(session).feedback,["Double check the deadline.","Revisit the deadline"])
+})
+
+test("skip, review feedback and a second review require fresh confirmation", async t => {
+  const {page, dir} = await setup(t)
+  const {url,store,session}=await browserTab(t,dir,sample)
+  await page.goto(url)
+  await page.getByRole("button",{name:"Skip"}).click()
+  await page.getByRole("listitem").filter({hasText:"1 · Skipped"}).getByText("Skipped",{exact:true}).waitFor()
+  const snapshot = store.read(session)
+  assert.equal(snapshot.current,null)
+  assert.equal(snapshot.ahead.length,0)
+  store.publish({session,revision:snapshot.revision,summary:"Cancellation is still open."})
+  await page.getByRole("heading",{name:"Review your decisions"}).waitFor()
+  const changes = page.getByRole("textbox",{name:"Request a change…"})
+  await page.keyboard.press("ArrowUp")
+  assert.ok(await changes.evaluate(el => document.activeElement === el))
+  assert.equal(await changes.getAttribute("aria-keyshortcuts"),"ArrowUp")
+  await page.keyboard.insertText("Revisit the deadline")
+  await page.getByLabel("Send change request").click()
+  await page.getByText("Revisit the deadline").waitFor()
+  assert.equal(await page.getByRole("listitem").count(),0)
+  const feedback=store.read(session)
+  assert.equal(feedback.done,false)
+  assert.equal(feedback.summary,null)
+  store.publish({session,revision:feedback.revision,questions:[followUp]})
+  await page.getByRole("heading",{name:followUp.question}).waitFor()
+  await page.getByRole("button",{name:"Yes",exact:true}).click()
+  await page.getByRole("listitem").filter({hasText:"2 · Accepted"}).getByText(followUp.recommendation).waitFor()
+  assert.equal(await page.getByText("Revisit the deadline").count(),0)
+  store.publish({session,revision:store.read(session).revision,summary:"Timelines still open."})
+  await page.getByText("Timelines still open.").waitFor()
+  await page.keyboard.press("Enter")
+  assert.equal(store.read(session).done,false)
+  await page.getByText("Confirm decisions").click()
+  await page.getByRole("heading",{name:"Decisions confirmed"}).waitFor()
+  assert.equal(store.read(session).done,true)
+})
+
+test("long questions and answers share a bounded column and Stop preserves the interview across reloads", async t => {
+  const {page,dir} = await setup(t)
+  const first = {
+    question:"A client requests a two-day workshop. The organizer creates a proposal for a half-day introduction instead. Should the inquiry still show the full workshop?",
+    recommendation:"Yes. Prefill the offer from the inquiry. Edits to the offer change only what the organizer proposes. Keep the original request available for later sessions.",
+    why:"Both parties may want to plan the remaining sessions later."
+  }
+  const {url,store,session} = await browserTab(t,dir,{title:"Inquiries and bookings", questions:[first,...sample.questions.slice(1)]})
+  await page.setViewportSize({width:620,height:460})
+  await page.goto(url)
+  const question = page.getByRole("heading",{name:first.question})
+  const stop = page.getByRole("button",{name:"Stop",exact:true})
+  await question.waitFor()
+  await screenshot(page,"inquiries")
+  const compact = await question.boundingBox()
+  assert.ok(compact.width >= 530)
+  assert.ok(await page.evaluate(()=>document.querySelector(".interview").getBoundingClientRect().bottom <= innerHeight))
+  assert.ok(await question.evaluate(el => parseFloat(getComputedStyle(el).fontSize) <= 18))
+  assert.ok(await page.locator("#title").evaluate(el => parseFloat(getComputedStyle(el).fontSize) < 15))
+  await page.setViewportSize({width:1024,height:770})
+  const panel = await page.locator(".interview").boundingBox()
+  const wide = await question.boundingBox()
+  assert.ok(panel.width <= 608 && wide.width >= compact.width)
+  assert.equal(panel.x * 2 + panel.width,1024)
+  const advice = await page.getByRole("group",{name:"Recommendation"}).boundingBox()
+  const answer = await page.getByText(first.recommendation).boundingBox()
+  const reason = await page.getByText(first.why).boundingBox()
+  assert.equal(answer.x - advice.x,advice.x + advice.width - answer.x - answer.width)
+  assert.equal(answer.width,reason.width)
+  assert.equal(wide.width,advice.width)
+  assert.equal((await page.locator(".actions").boundingBox()).width,wide.width)
+  await screenshot(page,"wide")
+  await page.getByRole("button",{name:"Yes",exact:true}).click()
+  await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
+  await page.getByRole("textbox").fill("Unsent idea")
+  const active = store.read(session)
+  await stop.click()
+  await page.getByRole("heading",{name:"Interview stopped"}).waitFor()
+  assert.ok(await page.getByText(/\$bbq\s/).isVisible())
+  await screenshot(page,"stopped")
+  await page.keyboard.press("Enter")
+  await page.reload()
+  await page.getByRole("heading",{name:"Interview stopped"}).waitFor()
+  assert.equal(await page.getByRole("button").count(),0)
+  const saved = store.read(session)
+  assert.equal(saved.stopped,true)
+  assert.equal(saved.done,false)
+  assert.deepEqual(saved.answers,active.answers)
+  assert.deepEqual(saved.current,active.current)
+  execFileSync(process.execPath,[join(dist,"bbq.cjs"),"resume_interview"],{
+    input:JSON.stringify({session,revision:saved.revision}),env:{BBQ_DATA:dir,CODEX_THREAD_ID:"test"}
+  })
+  await page.reload()
+  await page.getByRole("heading",{name:active.current.question}).waitFor()
+  await page.getByRole("button",{name:"History"}).click()
+  await stop.click()
+  await page.getByRole("heading",{name:"Interview stopped"}).waitFor()
+  assert.equal(store.read(session).stopped,true)
+})
+
+test("Inter, readable wrapping and reduced motion persist across steps and theme changes",async t=>{
+  const {page,dir} = await setup(t)
+  const {url} = await browserTab(t,dir,sample)
+  await page.emulateMedia({reducedMotion:"reduce"})
+  await page.setViewportSize({width:375,height:720})
+  await page.goto(url)
+  const yes=page.getByRole("button",{name:"Yes",exact:true})
+  const recommendation=page.getByRole("group",{name:"Recommendation"})
+  await yes.waitFor()
+  assert.ok(await recommendation.getByText(sample.questions[0].why).isVisible())
+  assert.ok(await page.evaluate(async () => {
+    await document.fonts.ready
+    return Array.from(document.querySelectorAll("h1, #title, p, button, textarea")).every(el => {
+      const css = getComputedStyle(el)
+      return css.fontFamily.startsWith("Inter") && Number(css.fontWeight) >= 400 &&
+        parseFloat(css.lineHeight) / parseFloat(css.fontSize) >= 1.39
+    })
+  }))
+  const input = page.getByRole("textbox")
+  assert.ok(await input.evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16))
+  await input.fill("Keep my draft")
+  await page.emulateMedia({colorScheme:"dark"})
+  await page.waitForFunction(()=>matchMedia("(prefers-color-scheme: dark)").matches)
+  assert.equal(await input.inputValue(),"Keep my draft")
+  await yes.hover()
+  await page.mouse.down()
+  assert.equal(await yes.evaluate(el => getComputedStyle(el).scale),"none")
+  await page.mouse.up()
+  await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
+  assert.ok(await recommendation.getByText(sample.questions[1].recommendation).isVisible())
+  await page.getByRole("button",{name:"Skip"}).click()
+  await page.getByText("Skipped",{exact:true}).waitFor()
+  assert.deepEqual(await page.locator(".loading").evaluate(el=>el.getAnimations({subtree:true})
+    .filter(animation=>animation.effect.getTiming().iterations === Infinity)),[])
+})
+
+test("the light panel uses the reference colors and primary actions invert in dark mode", async t => {
+  const {page,dir} = await setup(t)
+  const {url} = await browserTab(t,dir,sample)
+  await page.goto(url)
+  const yes = page.getByRole("button",{name:"Yes",exact:true})
+  const stop = page.getByRole("button",{name:"Stop"})
+  const other = page.getByRole("textbox")
+  const color = locator => locator.evaluate(el=>getComputedStyle(el).backgroundColor)
+  await yes.waitFor()
+  assert.equal(await color(page.locator("body")), "rgb(239, 237, 233)")
+  assert.equal(await color(page.locator(".interview")), "rgb(255, 255, 255)")
+  assert.equal(await color(page.getByRole("group",{name:"Recommendation"})), "rgb(246, 245, 243)")
+  assert.equal(await color(yes), "rgb(44, 44, 46)")
+  assert.equal(await color(stop), "rgb(242, 241, 239)")
+  assert.equal(await color(page.locator("form")), await color(stop))
+  const header = await page.locator("header").boundingBox()
+  const panel = await page.locator(".interview").boundingBox()
+  assert.equal(header.x,panel.x)
+  assert.equal(header.width,panel.width)
+  await other.fill("Another approach")
+  const send = page.getByRole("button",{name:"Send answer"})
+  assert.equal(await color(send),await color(yes))
+  await page.emulateMedia({colorScheme:"dark"})
+  for (const action of [yes,send]) {
+    assert.equal(await color(action),"rgb(242, 242, 242)")
+    assert.equal(await action.evaluate(el=>getComputedStyle(el).color),"rgb(33, 33, 35)")
+    await action.hover()
+    assert.equal(await color(action),"rgb(255, 255, 255)")
+  }
+})
+
+test("the decision leads, with the scenario separate and the full recommendation below", async t => {
+  const {page,dir} = await setup(t)
+  const first = {
+    question:"Should the inquiry still show the full workshop?",
+    context:"A client requests a two-day workshop. The organizer creates a proposal for a half-day introduction instead.",
+    recommendation:"Yes. Prefill the offer from the inquiry. Edits to the offer change only what the organizer proposes. Keep the original request available for later sessions.",
+    why:"Both parties may want to plan the remaining sessions later."
+  }
+  const {url} = await browserTab(t,dir,{title:"Inquiries and bookings", questions:[first,...sample.questions.slice(1)]})
+  await page.setViewportSize({width:620,height:460})
+  await page.goto(url)
+  const heading = page.getByRole("heading",{level:1,name:first.question,exact:true})
+  const context = page.getByText(first.context,{exact:true})
+  await heading.waitFor()
+  assert.ok(await context.isVisible())
+  const box = await heading.boundingBox()
+  const paragraph = await context.boundingBox()
+  const advice = await page.getByRole("group",{name:"Recommendation"}).boundingBox()
+  assert.ok(box.y + box.height <= paragraph.y && paragraph.y + paragraph.height < advice.y)
+  assert.equal(box.x,paragraph.x)
+  assert.equal(advice.x,box.x)
+  assert.ok(await page.getByText(first.why).isVisible())
+  assert.ok(await page.evaluate(()=>document.querySelector(".interview").getBoundingClientRect().bottom <= innerHeight))
+  await screenshot(page,"decision")
+  await page.getByRole("button",{name:"Yes",exact:true}).click()
+  await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
+  assert.equal(await context.count(),0)
+  await page.getByRole("button",{name:"Previous"}).click()
+  await heading.waitFor()
+  assert.ok(await context.isVisible())
+})
+
+test("enlarged text keeps the answer field readable and navigation together in either direction", async t => {
+  const {page,dir} = await setup(t)
+  const {url} = await browserTab(t,dir,sample)
+  await page.setViewportSize({width:320,height:900})
+  await page.goto(url)
+  await page.getByRole("button",{name:"Yes",exact:true}).click()
+  await page.getByRole("button",{name:"Previous"}).waitFor()
+  await page.locator(".stack-surface").first().waitFor({state:"detached"})
+  await page.evaluate(() => document.documentElement.style.fontSize = "200%")
+  await page.evaluate(() => document.fonts.ready)
+  for (const dir of ["ltr","rtl"]) {
+    await page.evaluate(dir => document.documentElement.dir = dir,dir)
+    const input = page.getByRole("textbox")
+    assert.ok(await input.evaluate(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth))
+    const previousButton = page.getByRole("button",{name:"Previous"})
+    await previousButton.scrollIntoViewIfNeeded()
+    const previous = await previousButton.boundingBox()
+    const skip = await page.getByRole("button",{name:"Skip"}).boundingBox()
+    assert.ok(previous.y >= 0 && previous.y + previous.height <= page.viewportSize().height)
+    assert.equal(previous.y,skip.y)
+    assert.ok(dir === "ltr" ? previous.x + previous.width < skip.x : skip.x + skip.width < previous.x)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+})
+
+test("one to three compact decisions have numbered shortcuts that leave typing alone", async t => {
+  const {page,dir} = await setup(t)
+  await page.setViewportSize({width:720,height:760})
+  for (const count of [1,2,3]) {
+    const {url,store,session} = await browserTab(t,dir,sample)
+    const other = store.interact(session,{kind:"other",id:store.read(session).current.id,text:"Can we discuss it?"})
+    const choices = ["Use a draft","Keep the request","Link both"].slice(0,count)
+    const context = count > 1 ? "A draft keeps the original request available." : undefined
+    const offer = store.publish({session,revision:other.revision,answerId:other.answers[0].id,question:"Which approach?",context,choices})
+    await page.goto(url)
+    const group = page.getByRole("group",{name:"Choose a direction"})
+    await group.waitFor()
+    await page.evaluate(()=>document.fonts.ready)
+    assert.equal(await group.evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(246, 245, 243)")
+    const box = await group.boundingBox()
+    const message = await group.getByText(offer.current.question,{exact:true}).boundingBox()
+    assert.equal(await group.getByRole("heading").count(),0)
+    const form = await page.locator("form").boundingBox()
+    assert.ok(message.x > box.x && message.y > box.y)
+    if (context) assert.equal((await group.getByText(context).boundingBox()).x,message.x)
+    assert.equal(form.x,box.x)
+    assert.equal(form.width,box.width)
+    assert.ok(form.y - (box.y + box.height) >= 16)
+    const textStart = await page.getByRole("textbox").evaluate(el=>el.getBoundingClientRect().x + parseFloat(getComputedStyle(el).paddingInlineStart))
+    assert.equal(textStart,message.x)
+    const buttons = group.getByRole("button")
+    assert.equal(await buttons.count(),count)
+    for (const [index,label] of choices.entries()) {
+      const option = group.getByRole("button",{name:label,exact:true})
+      assert.equal(await option.getAttribute("aria-keyshortcuts"),String(index + 1))
+      assert.ok(await option.getByText(String(index + 1),{exact:true}).isVisible())
+      const style = await option.evaluate(el=>{
+        const css = getComputedStyle(el)
+        const box = el.getBoundingClientRect()
+        return {fill:css.backgroundColor,align:css.textAlign,x:box.x,width:box.width,height:box.height}
+      })
+      assert.equal(style.fill,index ? "rgb(242, 241, 239)" : "rgb(44, 44, 46)")
+      assert.ok(["left","start"].includes(style.align))
+      assert.equal(style.height,44)
+      assert.ok(style.width < message.width / 2)
+      if (!index) assert.equal(style.x,message.x)
+    }
+    if (count === 3) {
+      await screenshot(page,"three-choices")
+      await page.setViewportSize({width:320,height:320})
+    }
+    await page.keyboard.press("Control+1")
+    await page.keyboard.press(String(count + 1))
+    await page.keyboard.press("ArrowUp")
+    await page.keyboard.type("123")
+    const input = page.getByRole("textbox")
+    assert.equal(await input.inputValue(),"123")
+    assert.equal(store.read(session).revision,offer.revision)
+    await input.fill("")
+    if (count === 3) {
+      for (let index = count - 1; index >= 0; index--) {
+        await page.keyboard.press("Shift+Tab")
+        const option = buttons.nth(index)
+        assert.ok(await option.evaluate(el=>document.activeElement===el))
+        const header = await page.locator("header").boundingBox()
+        assert.ok((await option.boundingBox()).y >= header.y + header.height)
+      }
+    }
+    await input.blur()
+    await page.keyboard.press(String(count))
+    await page.getByRole("listitem").waitFor()
+    assert.equal(store.read(session).answers[0].text,choices.at(-1))
+  }
+})
+
+test("the panel shows a plain recommendation, keeps chat open and acknowledges typed agreement without another vote", async t => {
+  const {page,dir} = await setup(t,"en-US","dark")
+  const {url,store,session} = await browserTab(t,dir,sample)
+  const cli = (name, data) => JSON.parse(execFileSync(process.execPath,[join(dist,"bbq.cjs"),name],{
+    env:{BBQ_DATA:dir,CODEX_THREAD_ID:"test"}, input:JSON.stringify({session,revision:store.read(session).revision,...data})
+  }))
+  const other = store.interact(session,{kind:"other",id:store.read(session).current.id,text:"What do you suggest?"})
+  const message = "I’d keep the request and save the draft there.\n\nThat way the artist can come back to it without sending anything."
+  cli("discuss_question",{answerId:other.answers[0].id,message,choices:["Keep the request","Create a draft"]})
+  await page.goto(url)
+  const options = page.getByRole("group",{name:"Choose a direction"})
+  await options.getByRole("button",{name:"Keep the request",exact:true}).waitFor()
+  assert.equal(await page.getByRole("heading").count(),0)
+  assert.equal(await options.getByRole("button").count(),2)
+  const input = page.getByRole("textbox")
+  await input.fill("So when is the offer created?")
+  await input.press("Enter")
+  await page.getByRole("status").filter({hasText:"Thinking"}).waitFor()
+  const reply = "Create booking makes a separate offer. The original request stays available."
+  cli("discuss_question",{message:reply})
+  const active = page.getByRole("group",{name:"Codex"}).getByText(reply,{exact:true})
+  await active.waitFor()
+  assert.equal(await active.evaluate(el=>getComputedStyle(el).fontWeight),"400")
+  assert.equal(await page.getByRole("heading").count(),0)
+  assert.equal(await options.count(),0)
+  assert.equal(store.read(session).answers.length,0)
+  await input.fill("OK, I agree.")
+  await input.press("Enter")
+  await page.getByRole("status").filter({hasText:"Thinking"}).waitFor()
+  const decision = "Keep the draft on the request. Create booking makes a linked offer."
+  cli("record_agreement",{decision,reply:"OK, I agree."})
+  const recap = page.getByRole("group",{name:"Agreed",exact:true})
+  await recap.getByText(decision,{exact:true}).waitFor()
+  assert.ok(await page.getByText("OK, I agree.",{exact:true}).isVisible())
+  assert.equal(await page.getByRole("textbox").count(),0)
+  assert.equal(await page.getByRole("heading").count(),0)
+  cli("plan_questions",{questions:[followUp]})
+  await page.getByRole("heading",{name:followUp.question}).waitFor()
+  assert.ok(await recap.getByText(decision,{exact:true}).isVisible())
+  assert.equal(await recap.getByRole("button").count(),0)
+  assert.equal(await options.count(),0)
+  await page.getByRole("button",{name:"History"}).click()
+  assert.ok(await page.getByRole("listitem").getByText(decision,{exact:true}).isVisible())
+  assert.equal(await page.getByText("OK, I agree.",{exact:true}).count(),0)
+  assert.equal(await page.getByText(reply,{exact:true}).count(),0)
+  await page.getByRole("button",{name:"Change · "+decision,exact:true}).click()
+  await page.getByPlaceholder("Keep discussing…").waitFor()
+  assert.ok(await page.getByText("OK, I agree.",{exact:true}).isVisible())
+  assert.ok(await page.getByText(reply,{exact:true}).isVisible())
+  assert.ok(await recap.getByText(decision,{exact:true}).isVisible())
+  await input.fill("Can we still revise an offer?")
+  await input.press("Enter")
+  await page.getByRole("status").filter({hasText:"Thinking"}).waitFor()
+  assert.equal(store.read(session).discussion.at(-1).reply,"Can we still revise an offer?")
+})
+
+test("Codex and the user can keep discussing after choices appear, then follow the selected direction", async t => {
+  const {page,dir} = await setup(t)
+  const client = await connectClient(t, dir, "codex-mcp-client")
+  const call = async (name,args) => {
+    const reply = await client.callTool({name,arguments:args})
+    assert.ok(!reply.isError,JSON.stringify(reply.content).slice(0,250))
+    return reply.structuredContent
+  }
+  const {session} = await call("start_interview",{...sample,skill:"bbq"})
+  const shown = await client.callTool({name:"show_interview",arguments:{session}})
+  const {frame} = await appHost(page,client,shown)
+  const input = frame.getByRole("textbox")
+  const reply = async text => {
+    await input.fill(text)
+    await input.press("Enter")
+  }
+  const ask = async (revision,turn) => {
+    const state = await call("discuss_question",{session,revision,...turn})
+    await frame.getByRole("group",{name:"Codex"}).getByText(turn.message ?? turn.question,{exact:true}).waitFor()
+    assert.equal(await frame.getByRole("heading").count(),0)
+    return state
+  }
+  const wait = after => call("wait_for_answer",{session,after})
+  await reply("Could we treat a request as a draft? Let's think it through.")
+  const other = await wait(1)
+  assert.ok((await client.listTools()).tools.some(tool => tool.name === "discuss_question"))
+  const first = await ask(other.revision,{answerId:other.answers[0].id,message:"Who should be able to start a draft?"})
+  assert.equal(await frame.getByRole("group",{name:"Choose a direction"}).count(),0)
+  assert.equal(await frame.getByRole("button",{name:"Yes",exact:true}).count(),0)
+  assert.equal(await frame.getByText("5 prepared").count(),0)
+  await reply("Both the customer and the team.")
+  const second = await ask((await wait(first.revision)).revision,{
+    context:"A draft could change after a request arrives.",question:"Would you need the original wording later?"
+  })
+  await reply("Yes, I want to see what the customer asked for.")
+  const offer = {question:"Which approach should we take?",choices:["Use a draft","Keep the request"]}
+  const options = await ask((await wait(second.revision)).revision,offer)
+  const choose = frame.getByRole("button",{name:offer.choices[1]})
+  assert.ok(await choose.isVisible())
+  await page.keyboard.press("Enter")
+  assert.equal((await call("wait_for_answer",{session})).revision,options.revision)
+  await reply("Could we link the two records instead?")
+  const more = await wait(options.revision)
+  assert.equal(more.answers.length,0)
+  assert.equal(more.discussion.at(-1).reply,"Could we link the two records instead?")
+  await frame.getByRole("status").filter({hasText:"Thinking…"}).waitFor()
+  const delays = await frame.locator(".loading").evaluate(el=>el.getAnimations({subtree:true})
+    .filter(animation=>animation.effect.getTiming().iterations === Infinity)
+    .map(animation=>animation.effect.getTiming().delay))
+  assert.equal(new Set(delays).size,3)
+  await screenshot(page,"thinking")
+  assert.equal(await choose.count(),0)
+  const final = await ask(more.revision,{
+    question:"What should the team edit?", context:"We can keep the original request intact and link a separate draft to it.",
+    choices:["Edit the request","Edit a linked draft"]
+  })
+  await page.setViewportSize({width:320,height:760})
+  assert.ok(await frame.locator("html").evaluate(el=>el.scrollWidth <= el.clientWidth))
+  assert.ok(await frame.getByText("Both the customer and the team.").isVisible())
+  assert.ok(await frame.getByText(first.current.question).isVisible())
+  assert.equal(await frame.locator("details").count(),0)
+  await input.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  const replyBox = await input.boundingBox()
+  const decision = await frame.getByRole("group",{name:"Choose a direction"}).boundingBox()
+  assert.ok(replyBox.y - (decision.y + decision.height) >= 16)
+  assert.ok(replyBox.y >= 0 && replyBox.y + replyBox.height <= 760)
+  await screenshot(page,"discussion-mobile")
+  await page.setViewportSize({width:720,height:760})
+  await screenshot(page,"discussion")
+  assert.ok(await frame.getByText("Could we link the two records instead?").isVisible())
+  await frame.getByRole("button",{name:"Edit a linked draft"}).click()
+  const chosen = await wait(final.revision)
+  assert.equal(chosen.answers.length,1)
+  assert.equal(chosen.answers[0].text,"Edit a linked draft")
+  assert.equal(chosen.answers[0].discussion.length,4)
+  assert.equal(chosen.current,null)
+  await call("plan_questions",{session,revision:chosen.revision,questions:[followUp]})
+  await frame.getByRole("heading",{name:followUp.question}).waitFor()
+  await frame.getByRole("button",{name:"History"}).click()
+  const saved = frame.getByRole("listitem")
+  assert.ok(await saved.getByText("Edit a linked draft",{exact:true}).isVisible())
+  assert.equal(await saved.getByRole("group").count(),0)
+  assert.equal(await saved.getByText("What should the team edit?").count(),0)
+  await saved.getByRole("button",{name:"Change · Edit a linked draft"}).click()
+  assert.ok(await frame.getByText("Both the customer and the team.").isVisible())
+  assert.ok(await frame.getByText("Could we link the two records instead?").isVisible())
+  assert.ok(await frame.getByPlaceholder("Keep discussing…").isVisible())
+  assert.equal(await frame.getByRole("button",{name:"Edit a linked draft"}).getAttribute("aria-current"),"true")
+  await frame.getByRole("button",{name:"Cancel",exact:true}).click()
+  assert.ok(await saved.getByText("Edit a linked draft",{exact:true}).isVisible())
+  assert.equal(await frame.getByText("Both the customer and the team.").count(),0)
+  await frame.getByRole("button",{name:"Back"}).click()
+  await frame.getByRole("button",{name:"Previous"}).click()
+  await frame.getByRole("button",{name:"Edit the request"}).click()
+  const revised = await call("wait_for_answer",{session,after:chosen.revision+1})
+  assert.equal(revised.answers.at(-1).text,"Edit the request")
+  await call("review_interview",{session,revision:revised.revision,summary:"The team edits the request."})
+  await frame.getByRole("heading",{name:"Review your decisions"}).waitFor()
+  assert.equal(await frame.getByRole("listitem").count(),0)
+  assert.ok(await frame.getByText("The team edits the request.",{exact:true}).isVisible())
+  await frame.getByRole("button",{name:"History (1)"}).click()
+  assert.equal(await frame.getByRole("listitem").count(),1)
+  assert.ok(await frame.getByText("Edit the request",{exact:true}).isVisible())
+  assert.equal(await saved.getByText("What should the team edit?").count(),0)
+  assert.equal(await frame.getByText("Could we link the two records instead?").count(),0)
+  await saved.getByRole("button",{name:"Change · Edit the request"}).click()
+  assert.ok(await frame.getByText("Could we link the two records instead?").isVisible())
+  await frame.getByRole("button",{name:"Cancel",exact:true}).click()
+  await frame.getByRole("button",{name:"Back"}).click()
+  assert.ok(await frame.getByRole("button",{name:"Confirm decisions"}).isVisible())
+})
+
+test("the Danish fallback restores an open conversation and lets the user keep talking", async t => {
+  const {page,dir} = await setup(t,"da-DK","dark")
+  const {url,store,session} = await browserTab(t,dir,{...sample,skill:"bbq-with-docs"})
+  const cli = (name, data) => JSON.parse(execFileSync(process.execPath,[join(dist,"bbq.cjs"),name],{
+    env:{BBQ_DATA:dir,CODEX_THREAD_ID:"test"}, input:JSON.stringify({session,...data})
+  }))
+  await page.setViewportSize({width:375,height:720})
+  await page.goto(url)
+  const input = page.getByRole("textbox")
+  const idea = "Kan vi tale om det? " + "En længere forklaring. ".repeat(60).trim()
+  await input.fill(idea)
+  await input.press("Enter")
+  await page.getByRole("button",{name:"Historik"}).click()
+  const pending = store.read(session)
+  const chat = cli("discuss_question",{
+    revision:pending.revision,answerId:pending.answers[0].id,
+    question:"Hvilken løsning passer bedst?",choices:["Gem et udkast","Behold forespørgslen"]
+  })
+  await page.getByRole("group",{name:"Codex"}).getByText(chat.current.question).waitFor()
+  assert.ok(await page.getByText(idea).isVisible())
+  assert.ok(await page.getByPlaceholder("Fortsæt samtalen…").isVisible())
+  await page.getByRole("button",{name:"Stop",exact:true}).click()
+  await page.getByRole("heading",{name:"Interviewet er stoppet"}).waitFor()
+  const stopped = store.read(session)
+  cli("resume_interview",{skill:"bbq-with-docs",revision:stopped.revision})
+  await page.reload()
+  await page.getByRole("group",{name:"Codex"}).getByText(chat.current.question).waitFor()
+  assert.ok(await page.getByText(idea).isVisible())
+  await page.keyboard.press("ArrowUp")
+  assert.ok(await input.evaluate(el=>document.activeElement===el))
+  const paper = page.locator(".paper")
+  const atBottom = () => paper.evaluate(el=>el.scrollTop > 0 && Math.abs(el.scrollTop + el.clientHeight - el.scrollHeight) <= 1)
+  const header = page.locator("header")
+  const top = (await header.boundingBox()).y
+  await paper.evaluate(el=>el.scrollTo(0,0))
+  await page.keyboard.insertText("En linje\n".repeat(8))
+  assert.ok(await atBottom())
+  assert.equal((await header.boundingBox()).y,top)
+  assert.equal(await page.evaluate(()=>window.scrollY),0)
+  assert.ok(await header.evaluate(el=>{
+    const fade = getComputedStyle(el,"::after")
+    return fade.backgroundImage.includes("gradient") && fade.pointerEvents === "none"
+  }))
+  await input.fill("")
+  const text = "Hvad sker der med <b>originalen</b>?"
+  await page.keyboard.insertText(text)
+  assert.ok(await atBottom())
+  await page.getByRole("button",{name:"Send besked"}).click()
+  await page.getByText(text).waitFor()
+  const next = store.read(session)
+  assert.equal(next.answers.length,0)
+  assert.equal(next.discussion.at(-1).reply,text)
+  assert.equal(await page.locator("b").count(),0)
+  await paper.evaluate(el=>el.scrollTo(0,0))
+  assert.ok(await paper.evaluate(el=>el.scrollTop === 0 && el.scrollHeight > el.clientHeight))
+  cli("discuss_question",{revision:next.revision,question:"Skal originalen altid kunne findes?"})
+  await page.getByPlaceholder("Svar…").waitFor()
+  assert.equal(await paper.evaluate(el=>el.scrollTop),0)
+  assert.ok(await page.getByText(idea).isVisible())
+  assert.equal(await page.getByRole("button",{name:"Gem et udkast"}).count(),0)
+  await page.getByRole("button",{name:"Spring over"}).click()
+  await page.getByText("Sprunget over",{exact:true}).waitFor()
+  assert.ok(await page.getByRole("listitem").getByText(sample.questions[0].question,{exact:true}).isVisible())
+  assert.equal(await page.getByText(idea).count(),0)
+  assert.equal(store.read(session).answers[0].kind,"skip")
+})
+
+test("Claude sessions name Claude and its slash commands, fit an inline host and stay neutral in an unknown harness", async t => {
+  const {page,dir} = await setup(t)
+  const claude = await connectClient(t, dir, "claude-code")
+  const empty = await claude.callTool({name:"show_interview",arguments:{}})
+  assert.deepEqual(empty.structuredContent,{empty:true,host:{name:"Claude",sign:"/"}})
+  const {session} = (await claude.callTool({name:"start_interview",arguments:sample})).structuredContent
+  const shown = await claude.callTool({name:"show_interview",arguments:{session}})
+  const {frame} = await appHost(page,claude,shown)
+  await frame.getByRole("heading",{name:sample.questions[0].question}).waitFor()
+  await page.evaluate(() => {
+    const frame = document.querySelector("iframe")
+    frame.style.height = "200px"
+    frame.contentWindow.postMessage({jsonrpc:"2.0",method:"ui/notifications/host-context-changed",params:{displayMode:"inline"}},"*")
+  })
+  await frame.locator(":root[data-inline]").waitFor()
+  assert.equal(await frame.locator("main").evaluate(node => node.offsetHeight),640)
+  await frame.getByRole("button",{name:"Stop"}).click()
+  await frame.getByText("/bbq in this thread").waitFor()
+  assert.equal(await frame.getByText(/Codex|\$bbq/).count(),0)
+  const other = await connectClient(t, dir, "some-mcp-client")
+  const {revision} = (await other.callTool({name:"wait_for_answer",arguments:{session}})).structuredContent
+  const resumed = await other.callTool({name:"resume_interview",arguments:{session,revision}})
+  assert.equal("host" in resumed.structuredContent,false)
+  // The new interviewer is unnamed, so the reopened panel uses neutral wording.
+  const reopened = await other.callTool({name:"show_interview",arguments:{session}})
+  assert.equal("host" in reopened.structuredContent,false)
+  await page.evaluate(() => document.querySelector("iframe").remove())
+  const again = await page.context().browser().newPage()
+  const {frame:neutral} = await appHost(again,other,reopened)
+  await neutral.getByRole("button",{name:"Stop"}).click()
+  await neutral.getByText("Use bbq in this thread").waitFor()
+  assert.equal(await neutral.getByText(/Codex|Claude/).count(),0)
+})
+
+test("watch stays quiet until the interview changes", async t => {
+  const dir = mkdtempSync(join(tmpdir(),"bbq-watch-"))
+  const store = openStore(dir)
+  t.after(() => { store.close(); rmSync(dir,{recursive:true,force:true}) })
+  const {session,revision,current} = store.create(sample)
+  const run = after => promisify(execFile)(process.execPath,[join(dist,"bbq.cjs"),"watch",session,...after],{env:{BBQ_DATA:dir}})
+  await assert.rejects(run([]))
+  const watching = run([String(revision)])
+  let finished = false
+  watching.then(() => { finished = true })
+  // Outlast the 4.5 seconds after which a single wait reports an unopened panel.
+  await new Promise(resolve => setTimeout(resolve,5500))
+  assert.equal(finished,false)
+  store.interact(session,{kind:"yes",id:current.id})
+  const state = JSON.parse((await watching).stdout)
+  assert.equal(state.revision,revision + 1)
+  assert.equal(state.answers.length,1)
+})
+
+test("the harness is named from its own details and never from an identifier", () => {
+  assert.deepEqual(identify({name:"claude-code",title:"Claude Code"}),{name:"Claude",sign:"/"})
+  assert.deepEqual(identify({name:"codex-mcp-client"}),{name:"Codex",sign:"$"})
+  assert.deepEqual(identify({name:"zed-client",title:"Zed"}),{name:"Zed",sign:""})
+  assert.deepEqual(identify({name:"Visual Studio Code"}),{name:"Visual Studio Code",sign:""})
+  for (const client of [undefined,{},{name:"some-mcp-client"}]) assert.equal(identify(client),undefined)
+  assert.equal(identifyShell({CODEX_THREAD_ID:"1"}).name,"Codex")
+  assert.equal(identifyShell({CLAUDECODE:"1"}).name,"Claude")
+  assert.equal(identifyShell({AI_AGENT:"claude-code_agent"}).name,"Claude")
+  assert.equal(identifyShell({}),undefined)
+})

@@ -1,0 +1,5 @@
+interface:
+  display_name: "BBQ panel"
+  short_description: "Work through a design in the BBQ panel"
+policy:
+  allow_implicit_invocation: false

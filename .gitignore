@@ -1,0 +1,16 @@
+node_modules/
+plugin/dist/
+*.sqlite
+*.sqlite-*
+*.log
+.DS_Store
+
+# Local settings and working files
+.env
+.env.*
+.codex/
+.claude/settings.local.json
+.claude/worktrees/
+
+# Keep local screenshots out of Git. Published images live in docs/.
+/*.png
