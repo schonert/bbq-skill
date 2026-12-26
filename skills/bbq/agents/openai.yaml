@@ -1,5 +1,5 @@
 interface:
   display_name: "BBQ"
-  short_description: "Stress-test a plan without editing project files"
+  short_description: "Stress-test an idea, plan or decision without editing files"
   icon_small: "./assets/bbq.svg"
   icon_large: "./assets/bbq.svg"

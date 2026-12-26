@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdtempSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { DatabaseSync } from "node:sqlite"
@@ -16,6 +16,23 @@ function setup(t) {
 }
 const q = n => ({ question: "Question " + n, recommendation: "Accept " + n, why: "Reason " + n })
 const sample = { title: "Booking changes", questions: [1, 2, 3, 4, 5, 6].map(q) }
+
+test("a BBQ interview can start in an empty folder and saves its session separately", t => {
+  const { dir, store } = setup(t)
+  const cwd = mkdtempSync(join(dir, "empty-"))
+  const cli = join(import.meta.dirname, "../plugin/dist/bbq.cjs")
+  const idea = {
+    title: "Neighborhood supper club",
+    questions: [{ question: "Should the first dinner be a potluck?", recommendation: "Ask each household to bring a dish." }]
+  }
+  const { session } = JSON.parse(execFileSync(process.execPath, [cli, "start_interview"], {
+    cwd, env: { HOME: dir, BBQ_DATA: dir }, input: JSON.stringify(idea)
+  }))
+  const saved = store.read(session)
+  assert.equal(saved.skill, "bbq")
+  assert.equal(saved.current.question, idea.questions[0].question)
+  assert.deepEqual(readdirSync(cwd), [])
+})
 
 test("the BBQ CLI keeps earlier interviews accessible and honors an explicit data directory", t => {
   const home = mkdtempSync(join(tmpdir(), "bbq-home-"))

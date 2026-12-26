@@ -1,5 +1,5 @@
 interface:
   display_name: "BBQ panel"
-  short_description: "Work through a design in the BBQ panel"
+  short_description: "Think through an idea or decision one question at a time"
 policy:
   allow_implicit_invocation: false

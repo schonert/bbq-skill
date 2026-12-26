@@ -16,7 +16,7 @@ const question = z.object({
 }).strict()
 const session = z.string().uuid()
 const revision = z.number().int().nonnegative()
-const skill = z.enum(["bbq", "bbq-with-docs"]).describe("The skill invoked by the user. Only bbq-with-docs includes project documentation changes.")
+const skill = z.enum(["bbq", "bbq-with-docs"]).describe("The skill invoked by the user. Only bbq-with-docs includes documentation edits.")
 const branch = z.array(question).min(1).max(6).describe(
   "Ordered path. Every later question must be valid if Yes accepts EVERY earlier recommendation. Stop before any uncertain step."
 )

@@ -1,15 +1,19 @@
 ---
 name: interview
-description: Run an interview in the BBQ panel. Ask one question at a time, adapt the remaining questions and review the decisions.
+description: Help the user think through an idea, plan or decision in the BBQ panel. Ask one question at a time, challenge assumptions and review the decisions.
 ---
 
 # BBQ panel
 
-The invoking skill supplies the mode, either `bbq` or `bbq-with-docs`. If the user invokes this workflow directly, use `bbq` unless they explicitly request documentation. Keep project files read-only for `bbq`. Only `bbq-with-docs` updates the glossary and writes individually approved decision records.
+The invoking skill supplies the mode, either `bbq` or `bbq-with-docs`. If the user invokes this workflow directly, use `bbq` unless they explicitly request documentation. Leave the user's files untouched for `bbq`. Only `bbq-with-docs` updates the glossary and writes individually approved decision records.
 
-Conduct the interview in the current conversation. [Adapt to the tools available](#work-with-your-harness). Use the panel for every question, clarification and final review. Never answer on the user's behalf. Do not start implementation.
+Conduct the interview in the current conversation. [Adapt to the tools available](#work-with-your-harness). Use the panel for every question, clarification and final review. Never answer on the user's behalf or carry out the plan.
 
-Read the project's instructions. Resolve facts from the code and existing docs yourself. Map the decisions, prerequisites, conflicting terms, exceptions and concrete edge cases. Keep track of branches that still need a decision. An empty queue alone doesn't mean you're finished.
+Start with the user's idea, however rough. An interview can be about a personal choice, a piece of writing, a business decision, a product or anything else. No repository, files or finished plan are required. If the goal is unclear, make the first question about what the user wants to achieve.
+
+Use the conversation and relevant material to establish facts yourself. A draft might answer a question about an essay. For a software change, read applicable project instructions, code and docs. Leave unrelated files alone.
+
+Challenge assumptions and let the user decide the trade-offs. Map which choices depend on earlier answers, look for exceptions and keep track of unresolved branches even when the queue is empty. If a choice needs evidence that isn't available yet, note what would settle it and leave it open.
 
 ## Open once
 
@@ -40,7 +44,7 @@ If the user is exploring an idea, challenges the premise or asks to talk it thro
 - When `current` is null, send `discuss_question` with `session`, the latest `revision` and one plain-text `message`. Use the user's language and their names for things. Omit the legacy `question` and `context` fields.
 - Lead with the answer to the last message. If asked for a recommendation, say exactly what you would do and why. Name what changes, what stays and when. If the user asks for an example, give the rule first and one short example afterward. Skip headings, labels, recaps and generic agreement checks.
 - Aim for one or two short paragraphs. Ask at most one follow-up, at the end, only when the answer could change your advice. A reply can be a statement. If the user is confused, explain the distinction in simpler words.
-- For example, after “What do you suggest?”, say “I’d replace the old invitation when you send a new one. That gives each person one working link.” Offer **Replace the old link** and **Keep both links** in the same turn if both are viable.
+- For example, if the user wants to host a potluck but some guests can't cook, say “I’d let people bring a dish or help with setup and cleanup. Everyone has a way to pitch in.” Offer **Let guests choose a role** and **Make contributions optional** if both are viable.
 
 ### Offer a direction as soon as it is clear
 
@@ -52,7 +56,7 @@ If the user is exploring an idea, challenges the premise or asks to talk it thro
 ### Recognize a decision once
 
 - A button records a `choice` immediately. A `skip` leaves the decision open. Neither needs another confirmation.
-- If the latest typed reply explicitly chooses an outcome or accepts one clear proposal, call `record_agreement` with `session`, the latest `revision`, the full verbatim `reply` and a brief declarative `decision`. The panel displays that statement with a check mark. For “OK, I agree” after one clear recommendation, write “Sending a new invitation replaces the old link.” Do not ask how to record it, repeat the choices or request another click.
+- If the latest typed reply explicitly chooses an outcome or accepts one clear proposal, call `record_agreement` with `session`, the latest `revision`, the full verbatim `reply` and a brief declarative `decision`. The panel displays that statement with a check mark. For “Yes, let people pick a role,” write “Guests can bring a dish or help with setup and cleanup.” Do not ask how to record it, repeat the choices or request another click.
 - Resolve meaning from the conversation. Acknowledging an explanation, agreeing with only part of a proposal, asking a follow-up or saying “yes” when several directions are equally plausible leaves the decision open. Continue with `discuss_question` and clarify only the missing point. Never match keywords alone.
 - After a choice or recorded agreement, recheck dependent decisions and immediately call `plan_questions` or `review_interview` with the returned revision. Preserve corrections using `retain` as appropriate. Agreement covers just this decision. It does not confirm the whole review or grant unrelated approvals.
 

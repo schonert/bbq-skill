@@ -2,7 +2,7 @@
 
 BBQ has two [skills](../README.md#start-an-interview) and a local server that saves interviews and serves the panel. Your agent runs the interview. You can use the panel in an app that supports MCP Apps or in a browser on the same machine.
 
-Install Node.js 24 or newer and npm. Keep the checkout in a stable location because the skills and server use files in it.
+You’ll need Node.js 24 or newer and npm to install BBQ. Keep the checkout in a stable location because the skills and server use files in it. Once installed, you can start an interview with just an idea. You don’t need a separate project or any files of your own.
 
 ```sh
 git clone https://github.com/schonert/bbq-skill.git
@@ -51,7 +51,7 @@ Start a new conversation and invoke `bbq` or `bbq-with-docs` using your agent’
 
 If your agent can run shell commands, it can follow the [local fallback](../plugin/skills/interview/SKILL.md#local-fallback) without registering an MCP server. Replace `/path/to/bbq-skill` in this prompt with the absolute path to your checkout.
 
-> Read and follow `/path/to/bbq-skill/skills/bbq/SKILL.md`. Help me decide how team invitations should work. Open the interview in a browser.
+> Read and follow `/path/to/bbq-skill/skills/bbq/SKILL.md`. Help me plan a neighborhood supper club. Open the interview in a browser.
 
 The agent runs the bundled CLI and keeps the local server running while you answer. Open the private link on the machine running BBQ.
 
@@ -70,8 +70,8 @@ To try BBQ in this checkout only, skip the installer, run `npm run build`, open 
 Start a new session and use `/bbq` or `/bbq-with-docs` with your topic.
 
 ```text
-/bbq How should team invitations work?
-/bbq-with-docs Define and document our invite rules.
+/bbq I’m writing an essay about remote work. Challenge my argument.
+/bbq-with-docs Help our cooperative define membership and record the decisions in our handbook.
 ```
 
 To continue a saved interview, use `/bbq resume SESSION_ID` or `/bbq-with-docs resume SESSION_ID` with the original skill and ID.
@@ -89,8 +89,8 @@ It builds BBQ, registers this checkout as the local `bbq-skill` marketplace and 
 Open a new thread and use `$bbq` or `$bbq-with-docs` with your topic.
 
 ```text
-$bbq How should team invitations work?
-$bbq-with-docs Define and document our invite rules.
+$bbq Should I start selling my pottery to local shops?
+$bbq-with-docs Help our cooperative define membership and record the decisions in our handbook.
 ```
 
 To continue a saved interview, use `$bbq resume SESSION_ID` or `$bbq-with-docs resume SESSION_ID` with the original skill and ID.

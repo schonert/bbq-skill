@@ -5,14 +5,28 @@
 
 # bbq-skill
 
-BBQ brings [Matt Pocock’s `grill-me` workflow][grill-me] to an interactive panel. Your coding agent reads your code and docs, then helps you work through a design one decision at a time. Each question comes with a recommendation and the reasoning behind it.
+BBQ brings [Matt Pocock’s `grill-me` workflow][grill-me] to an interactive panel. Start with a rough idea, a plan you want challenged or a decision you’re stuck on. Your agent asks one question at a time, recommends an answer and explains why.
 
-> Use the `bbq` skill to help me decide how team invitations should work.
+**One sentence is enough to start.** You don’t need a project, a repository or a written plan.
 
-In this [example interview](docs/interview.png), you decide whether a new invitation should cancel the previous link. Your answer shapes the next question.
+> Use `bbq` to help me start a neighborhood supper club without leaving all the work to the host.
 
-- **Only the newest link works.** What should someone see when they open an old email? [See this question on mobile](docs/mobile.png).
-- **Both links work.** What happens if the invitations grant different roles?
+Your agent might ask **“Should the first dinner be a potluck?”** and recommend it to spread the cost and effort. Your answer changes what comes next.
+
+- If everyone brings a dish, how do you avoid ending up with six desserts?
+- If one person cooks, how will the others share the cost and cleanup?
+
+## What can I use it for?
+
+| Topic | Try asking |
+| --- | --- |
+| Personal decision | I’m thinking of moving closer to family. What trade-offs am I overlooking? |
+| Writing | I want to write an essay about why we stopped commuting. Help me find the argument. |
+| Business | A shop wants to stock my pottery. Should I sell wholesale or keep selling directly? |
+| Product strategy | Should we focus on newcomers or the people who use our product every day? |
+| Software | Should a new team invitation cancel the previous link? |
+
+If you have relevant notes, drafts, data or code, point your agent to them. You can push back on a recommendation, change direction or leave a question open when you need more evidence.
 
 ## Install
 
@@ -22,16 +36,16 @@ If your agent supports MCP Apps, the panel opens in your conversation. Otherwise
 
 ## Start an interview
 
-Open a new conversation in your project. Choose a skill using your agent’s usual syntax and give it a topic. Both skills end with a design review and leave implementation to you.
+Choose a skill using your agent’s usual syntax and tell it what you’re thinking about. Both skills end with a review of what you decided and what’s still open.
 
 | Skill | What you get |
 | --- | --- |
-| [`bbq`](skills/bbq/SKILL.md) | A summary of decisions, trade-offs and open questions. Your agent leaves project files untouched. |
-| [`bbq-with-docs`](skills/bbq-with-docs/SKILL.md) | The same interview, plus glossary updates as terms settle. Your agent asks before writing each architecture decision record (ADR). |
+| [`bbq`](skills/bbq/SKILL.md) | Talk through an idea and get a summary of decisions and trade-offs. Your agent leaves your files untouched. |
+| [`bbq-with-docs`](skills/bbq-with-docs/SKILL.md) | Get the same interview and summary. Your agent also updates a glossary and asks before writing each decision record. |
 
-> Use `bbq-with-docs` to define our invite rules and document the decisions.
+> Use `bbq-with-docs` to decide how our cooperative admits new members. Record the rules we agree on in our handbook.
 
-The documentation workflow builds on Matt’s [`grill-with-docs`][with-docs]. The `bbq-with-docs` skill consults [`domain-modeling`][domain-modeling] if installed and follows your project’s conventions, defaulting to `GLOSSARY.md` and `docs/adr/`.
+The optional documentation workflow builds on Matt’s [`grill-with-docs`][with-docs]. It follows your documentation conventions, including architecture decision records (ADRs) where applicable. It consults [`domain-modeling`][domain-modeling] if installed and defaults to `GLOSSARY.md` and `docs/adr/` when no convention exists.
 
 ## How `bbq-skill` builds on `grill-me`
 
@@ -39,15 +53,17 @@ The [`grill-me` skill][grill-me-source] calls [`grilling`][grilling] to run inte
 
 BBQ adds **prepared follow-ups, editable answers and saved sessions**. While you read, your agent can prepare up to five questions that assume you’ll accept each recommendation. Choose **Yes** and the next prepared question appears immediately. If you skip, disagree or revise an answer, your agent checks which questions still apply.
 
+For a product example, follow the team invitation question through the [interview](docs/interview.png), [discussion](docs/discussion.png) and [next question on mobile](docs/mobile.png).
+
 The [panel instructions](plugin/skills/interview/SKILL.md) are self-contained. You don’t need to install `grill-me` or `grilling` separately.
 
 ## Talk through a decision
 
-Use **Other** to give your own answer or ask a question. The interview pauses while you explore the trade-offs.
+Use **Other** to give your own answer or ask a question. For the supper club, you might like the idea of a potluck but worry about excluding neighbors who can’t cook.
 
-<img src="docs/discussion.png" width="560" alt="The agent recommends replacing the old invitation link. You can choose Replace the old link or Keep both links.">
+<img src="docs/supper-club.png" width="560" alt="The agent suggests letting guests bring a dish or help with setup and cleanup. You can let guests choose a role or make contributions optional.">
 
-Pick an option or type your decision to continue. A clear written decision appears with a check mark. If you’re unsure, ask another question in **Keep discussing** or choose **Skip** to leave the decision open. Only settled decisions go into project docs.
+Pick an option or type your decision to continue. A clear written decision appears with a check mark. If you’re unsure, ask another question in **Keep discussing** or choose **Skip** to leave the decision open.
 
 <details>
 <summary>Keyboard shortcuts and navigation</summary>
@@ -68,9 +84,9 @@ Select the title above the question to revisit an answer, or the title below to 
 
 Open **History** and select the pencil beside an answer to change it. To discuss an earlier written answer, send it again unchanged. **Cancel** leaves the saved answer intact.
 
-The final review lists open questions and summarizes what you decided. Here’s how the invitation rule might read.
+The final review lists open questions and summarizes what you decided. Here’s how the supper club review might read.
 
-> Only the newest invitation works. If someone opens an older link, show when the replacement was sent and let them request a fresh link.
+> The first supper will be a potluck. Each household can bring a dish or help with setup or cleanup. We still need to choose a date.
 
 Use **Request a change** to correct the summary or **Confirm decisions** to finish. You can still read your answers in **History** after confirming.
 
@@ -82,7 +98,7 @@ To resume, use the same skill and the same [session data](#session-data). Invoke
 
 If your browser allows tab storage, unsent drafts survive a reload in the same tab. Stopping the interview or confirming your decisions clears those drafts.
 
-Both skills save questions, answers, discussion transcripts and reviews in `~/.local/state/bbq/sessions.sqlite` by default. Set `BBQ_DATA` to choose another directory. The read-only instruction in `bbq` applies to project files and leaves your agent’s filesystem permissions unchanged.
+Both skills save questions, answers, discussion transcripts and reviews in `~/.local/state/bbq/sessions.sqlite` by default. Set `BBQ_DATA` to choose another directory. The `bbq` skill instructs your agent to leave your files alone. Your agent’s filesystem permissions stay unchanged.
 
 If you already have `~/.local/state/grill/sessions.sqlite` and no database in the new location, BBQ keeps using the existing file so you can resume interviews. If you set `GRILL_DATA` previously, you can rename it to `BBQ_DATA` and keep the same path. `BBQ_DATA` takes precedence.
 

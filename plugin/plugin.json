@@ -2,16 +2,16 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "bbq",
   "version": "0.7.2",
-  "description": "Work through a design one decision at a time. Choose BBQ for a read-only interview or BBQ with Docs to record decisions in your project.",
+  "description": "Stress-test an idea, plan or decision one question at a time. Review your choices, the trade-offs and what’s still open.",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "BBQ",
-        "shortDescription": "Adaptive design interviews",
-        "longDescription": "Review a recommendation, discuss the trade-offs and decide what to do. Each answer shapes the next question. Choose BBQ with Docs to update your glossary and record approved decisions.",
-        "category": "Developer Tools",
+        "shortDescription": "Stress-test an idea or decision",
+        "longDescription": "Explore a business decision, sharpen an argument or plan an event. BBQ challenges your assumptions and adapts each question to your answers. Choose BBQ with Docs to update a glossary and record approved decisions.",
+        "category": "Productivity",
         "capabilities": ["Interactive", "Read", "Write"],
-        "defaultPrompt": "Use $bbq:interview to stress-test my plan in the BBQ panel.",
+        "defaultPrompt": "Use $bbq:interview to help me think through an idea, one question at a time.",
         "logo": "./assets/bbq.svg",
         "composerIcon": "./assets/bbq.svg"
       }

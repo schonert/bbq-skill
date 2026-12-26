@@ -15,7 +15,7 @@ const uri = "ui://bbq/interview.html"
 const html = () => readFileSync(join(__dirname, "panel.html"), "utf8")
 const operations = {
   start_interview: {
-    description: "Start a private BBQ interview with the requested skill (default bbq). Prepare the first question and up to five follow-ups valid along the Yes path. Call show_interview next.",
+    description: "Start a private interview about any idea, plan or decision with the requested skill (default bbq). Prepare the first question and up to five follow-ups valid along the Yes path. Call show_interview next.",
     schema: start, run: (data, host) => store.create(data, host)
   },
   resume_interview: {
@@ -50,7 +50,7 @@ function result(value) {
 
 async function connect() {
   const server = new McpServer({ name: pkg.name, version: pkg.version }, {
-    instructions: "Follow the interview skill. Keep project files read-only for bbq. Only bbq-with-docs includes documentation edits. Use plain chat replies in discuss_question. Offer choices as soon as the alternatives are clear. A button or explicit typed decision settles a discussion. Use record_agreement for the latter and continue without asking again. Keep checking wait_for_answer until the user confirms or stops. A stopped interview stays saved until explicitly resumed."
+    instructions: "Follow the interview skill. A rough idea is enough to start. No project or repository is required. Leave the user's files untouched for bbq. Only bbq-with-docs includes documentation edits. Use plain chat replies in discuss_question. Offer choices as soon as the alternatives are clear. A button or explicit typed decision settles a discussion. Use record_agreement for the latter and continue without asking again. Keep checking wait_for_answer until the user confirms or stops. A stopped interview stays saved until explicitly resumed."
   })
   const host = () => identify(server.server.getClientVersion())
   for (const [name, op] of Object.entries(operations)) {

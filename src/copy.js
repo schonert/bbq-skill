@@ -22,7 +22,7 @@ const en = ({ name, use }) => ({
   completed: "Decisions confirmed", conflict: "This step has changed. Check the latest answer before continuing.",
   failed: "Couldn’t reach BBQ. Reconnect or resume this interview in the original conversation.", retry: "Retry",
   paused: skill => (name ?? "The agent") + " hasn’t checked in recently. Resume with " + use(skill) + " in the original conversation.",
-  empty: "Start with " + use("bbq") + " and a topic. Use " + use("bbq-with-docs") + " to update project documentation too.",
+  empty: "Start with " + use("bbq") + " and an idea or decision. Use " + use("bbq-with-docs") + " to document your decisions too.",
   update: "Update the desktop app to use the BBQ panel.",
 })
 const da = ({ name, use }) => ({
@@ -47,7 +47,7 @@ const da = ({ name, use }) => ({
   completed: "Beslutninger bekræftet", conflict: "Dette trin er ændret. Tjek det seneste svar, før du fortsætter.",
   failed: "Kunne ikke få forbindelse til BBQ. Prøv igen, eller genoptag interviewet i den oprindelige samtale.", retry: "Prøv igen",
   paused: skill => (name ?? "Agenten") + " har ikke været aktiv i et stykke tid. Brug " + use(skill) + " i den oprindelige samtale for at fortsætte.",
-  empty: "Start med " + use("bbq") + " og et emne. Brug " + use("bbq-with-docs") + ", hvis du også vil opdatere projektdokumentationen.",
+  empty: "Start med " + use("bbq") + " og en idé eller et valg, du står over for. Brug " + use("bbq-with-docs") + ", hvis du også vil dokumentere dine beslutninger.",
   update: "Opdater appen for at bruge BBQ-panelet.",
 })
 export function localize(locale, host) {
