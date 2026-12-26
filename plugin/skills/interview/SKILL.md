@@ -5,6 +5,14 @@ description: Help the user think through an idea, plan or decision in the BBQ pa
 
 # BBQ panel
 
+## Package updates
+
+If the user explicitly invokes `bbq update` or `bbq-with-docs update` in the host's syntax, handle that as a maintenance command. Run `npx github:schonert/bbq-skill update` on the machine with the package installation, then report the result. If you lack shell access, give the user that command. After a successful update, tell them to restart the BBQ server and open a new conversation. Do not start an interview for this command.
+
+If an active interview ends with an `update` field, add one short line after the summary or resume command. Mention `update.latest` and give `bbq update` in the host’s syntax. Do not interrupt an interview, check GitHub yourself or install an update without an explicit request.
+
+## Run an interview
+
 The invoking skill supplies the mode, either `bbq` or `bbq-with-docs`. If the user invokes this workflow directly, use `bbq` unless they explicitly request documentation. Leave the user's files untouched for `bbq`. Only `bbq-with-docs` updates the glossary and writes individually approved decision records.
 
 Conduct the interview in the current conversation. [Adapt to the tools available](#work-with-your-harness). Use the panel for every question, clarification and final review. Never answer on the user's behalf or carry out the plan.
@@ -77,7 +85,7 @@ If the user is exploring an idea, challenges the premise or asks to talk it thro
 
 ## Local fallback
 
-The build creates the CLI at `../../dist/bbq.cjs` relative to this file. Resolve the real path if linked. Set `BBQ_CLI` to that file's absolute path. Use the same session data directory for the CLI and the MCP server, including any `BBQ_DATA` override.
+The bundled CLI is at `../../dist/bbq.cjs` relative to this file. Resolve the real path if linked. Set `BBQ_CLI` to that file's absolute path. Use the same session data directory for the CLI and the MCP server, including any `BBQ_DATA` override.
 
 For a missing interview tool, run `node "$BBQ_CLI" TOOL_NAME` with a single JSON object on standard input. Pass the JSON literally so the shell cannot expand its contents. Use the same names and fields as above. Include the invoking `skill` on start and resume. Read a session with `{"session":"…"}` or wait with `{"session":"…","after":1}`. Let each wait finish before starting another.
 

@@ -483,6 +483,7 @@ function review() {
     recap.append(element("h2", first.slice(3)))
     if (rest.length) recap.append(element("p", rest.join("\n")))
   }
+  if (state.done && state.update) recap.append(element("p", t.release(state.update.latest), "note"))
   screen.append(recap)
   if (!state.done) {
     answerForm(null, button(t.confirm, () => submit({ kind: "confirm", revision: state.revision }), "primary"))
@@ -547,6 +548,7 @@ function renderPanel(readingPosition) {
   if (state.stopped) {
     heading(t.stopped)
     screen.append(element("p", t.saved(state.skill), "summary"))
+    if (state.update) screen.append(element("p", t.release(state.update.latest), "note"))
   } else if (previewOffset) {
     heading(state.upcoming[previewOffset - 1])
     screen.append(element("p", t.conditional, "context"))

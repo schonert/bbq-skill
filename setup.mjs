@@ -2,49 +2,74 @@ import { execFileSync, spawnSync } from "node:child_process"
 import { lstatSync, mkdirSync, readlinkSync, symlinkSync } from "node:fs"
 import { homedir } from "node:os"
 import { join, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 
-const root = import.meta.dirname
-const claude = process.argv[2] === "claude"
-const home = claude
-  ? process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude")
-  : process.env.CODEX_HOME || join(homedir(), ".codex")
-const skills = join(home, "skills")
-const pending = []
+export const skillNames = ["bbq", "bbq-with-docs"]
 
-// Check both names before registering anything or creating either link.
-for (const name of ["bbq", "bbq-with-docs"]) {
-  const source = join(root, "skills", name)
-  const target = join(skills, name)
-  const existing = lstatSync(target, { throwIfNoEntry: false })
-  if (!existing) {
-    pending.push({ source, target })
-    continue
-  }
-  if (existing.isSymbolicLink() && resolve(skills, readlinkSync(target)) === source) continue
-  throw new Error("An existing skill already uses " + target + ". It was left unchanged.")
+export function profile(agent) {
+  if (agent === "codex") return resolve(process.env.CODEX_HOME || join(homedir(), ".codex"))
+  if (agent === "claude") return resolve(process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude"))
+  return join(homedir(), ".agents")
 }
 
-if (claude) {
+function claudeRegistration(root) {
   const server = join(root, "plugin", "dist", "bbq.cjs")
   // Ignore project and local servers. Keep the same cwd for relative CLAUDE_CONFIG_DIR paths.
   const found = spawnSync("claude", ["--setting-sources", "user", "mcp", "get", "bbq"], { encoding: "utf8" })
   if (found.error) throw found.error
   if (found.status === 1 && found.stderr.includes('No MCP server named "bbq"')) {
-    execFileSync("claude", ["mcp", "add", "--scope", "user", "bbq", "--", "node", server], { stdio: "inherit" })
-  } else if (found.status !== 0) {
-    throw new Error("Unable to check Claude's user MCP servers. " + found.stderr.trim())
-  } else {
-    const lines = found.stdout.split("\n").map(line => line.trim())
-    if (!lines.includes("Command: node") || !lines.includes("Args: " + server)) {
-      throw new Error("Claude already has another MCP server named bbq. It was left unchanged.")
+    return () => execFileSync("claude", ["mcp", "add", "--scope", "user", "bbq", "--", "node", server], { stdio: "inherit" })
+  }
+  if (found.status !== 0) throw new Error("Unable to check Claude's user MCP servers. " + found.stderr.trim())
+  const lines = found.stdout.split("\n").map(line => line.trim())
+  if (!lines.includes("Command: node") || !lines.includes("Args: " + server)) {
+    throw new Error("Claude already has another MCP server named bbq. It was left unchanged.")
+  }
+}
+
+export function refreshCodex(home, root) {
+  const options = { cwd: root, env: { ...process.env, CODEX_HOME: home } }
+  // A user may have since disconnected, disabled or replaced this plugin.
+  if (root) {
+    const list = execFileSync("codex", ["plugin", "list", "--marketplace", "bbq-skill", "--json"], options)
+    if (!JSON.parse(list).installed.some(plugin => plugin.pluginId === "bbq@bbq-skill" &&
+        plugin.enabled && plugin.source?.path === join(root, "plugin"))) return
+  }
+  execFileSync("codex", ["plugin", "add", "bbq@bbq-skill"], {
+    ...options, stdio: "inherit"
+  })
+}
+
+// Check both skills and any existing server before installing or replacing files.
+export function prepareSetup(root, agent, skills = join(profile(agent), "skills")) {
+  const pending = []
+  for (const name of skills ? skillNames : []) {
+    const source = join(root, "skills", name)
+    const target = join(skills, name)
+    const existing = lstatSync(target, { throwIfNoEntry: false })
+    if (!existing) pending.push({ source, target })
+    else if (!existing.isSymbolicLink() || resolve(skills, readlinkSync(target)) !== source) {
+      throw new Error("An existing skill already uses " + target + ". It was left unchanged.")
     }
   }
-} else {
-  execFileSync("codex", ["plugin", "marketplace", "add", root], { stdio: "inherit" })
-  execFileSync("codex", ["plugin", "add", "bbq@bbq-skill"], { stdio: "inherit" })
+
+  const register = agent === "claude" ? claudeRegistration(root) : undefined
+  return () => {
+    if (agent === "codex") {
+      execFileSync("codex", ["plugin", "marketplace", "add", root], { stdio: "inherit", cwd: root })
+      refreshCodex(profile("codex"))
+    }
+    register?.()
+    if (pending.length) mkdirSync(skills, { recursive: true })
+    for (const { source, target } of pending) symlinkSync(source, target, process.platform === "win32" ? "junction" : "dir")
+  }
 }
-mkdirSync(skills, { recursive: true })
-for (const { source, target } of pending) symlinkSync(source, target, "dir")
-console.log(claude
-  ? "Open a new Claude Code session and use /bbq or /bbq-with-docs with your topic."
-  : "Open a new Codex thread and use $bbq or $bbq-with-docs with your topic.")
+
+// Development installs deliberately link the checkout. The npm CLI uses a persistent copy.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const agent = process.argv[2] || "codex"
+  prepareSetup(import.meta.dirname, agent)()
+  console.log(agent === "claude"
+    ? "Open a new Claude Code session and use /bbq or /bbq-with-docs with your topic."
+    : "Open a new Codex thread and use $bbq or $bbq-with-docs with your topic.")
+}

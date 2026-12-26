@@ -175,7 +175,7 @@ function applyAnswer(state, input) {
   return true
 }
 
-function sessionDirectory() {
+export function sessionDirectory() {
   if (process.env.BBQ_DATA) return process.env.BBQ_DATA
   // Keep older installs on one database while existing interviews are live.
   if (process.env.GRILL_DATA) return process.env.GRILL_DATA

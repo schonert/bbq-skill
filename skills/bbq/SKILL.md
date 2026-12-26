@@ -1,6 +1,6 @@
 ---
 name: bbq
-description: Stress-test an idea, plan or decision one question at a time in the BBQ panel. Start or resume an interview on any topic, from a personal choice or an essay to a business or technical decision. No repository required.
+description: Stress-test an idea, plan or decision one question at a time in the BBQ panel. Start or resume an interview on any topic, from a personal choice or an essay to a business or technical decision. Use bbq update to update the installed package. No repository required.
 allowed-tools: mcp__bbq__*
 ---
 

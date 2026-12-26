@@ -30,7 +30,15 @@ If you have relevant notes, drafts, data or code, point your agent to them. You 
 
 ## Install
 
-You’ll need Node.js 24 or newer and npm. Follow the [setup guide](docs/setup.md) to use an installer or [connect your agent manually](docs/setup.md#manual-setup).
+Install the latest stable [GitHub release](https://github.com/schonert/bbq-skill/releases) with Node.js 24 or newer, npm, Git and `tar`. No account or API key is required.
+
+```sh
+npx github:schonert/bbq-skill setup
+```
+
+Setup links the skills into `~/.agents/skills` and prints the local MCP configuration. Use `--skills-dir PATH` for another skill directory or `--no-links` to get the file paths without creating links.
+
+See the [setup guide](docs/setup.md) for [any harness](docs/setup.md#manual-setup), including the optional [Claude Code](docs/setup.md#claude-code) and [Codex](docs/setup.md#codex) installers.
 
 If your agent supports MCP Apps, the panel opens in your conversation. Otherwise, your agent can give you a private link to open in a browser on the machine running BBQ.
 
@@ -106,7 +114,13 @@ BBQ’s local server passes your answers to your agent. You don’t need a separ
 
 ## Update or remove
 
-Follow the [update and removal instructions](docs/setup.md#update-or-remove) for your installation. Saved sessions stay on disk.
+Ask your agent to run `bbq update` or run this command yourself. One update refreshes the files shared by all your harnesses.
+
+```sh
+npx github:schonert/bbq-skill update
+```
+
+BBQ checks GitHub Releases in the background at most once a day when you start or resume an interview. It mentions a new version when the interview ends and waits for you to request the update. Set `BBQ_NO_UPDATE_CHECK=1` to disable checks. [Updating or removing BBQ](docs/setup.md#update-or-remove) leaves saved sessions on disk.
 
 ## Development
 
@@ -116,7 +130,9 @@ npx playwright install chromium
 npm test
 ```
 
-The tests rebuild the plugin and exercise the session store, MCP tools, panel, browser fallback and setup using temporary data. Use `npm run build` to rebuild without installing.
+The tests rebuild the plugin and exercise the session store, MCP tools, panel, browser fallback and setup using temporary data. Use `npm run bundle` to rebuild without installing. Run `npm run pack:release` to build a standalone archive. You can [try it locally](docs/setup.md#install-the-package) before publishing.
+
+The Git launcher needs no build or runtime dependencies. Keep the bundle step explicit. npm treats scripts named `build`, `prepare` or `prepack` as a reason to install development dependencies when fetching a Git package.
 
 The default browser is Chromium. CI also runs the suite in WebKit. To run that check locally, use the following commands.
 
@@ -124,6 +140,18 @@ The default browser is Chromium. CI also runs the suite in WebKit. To run that c
 npx playwright install webkit
 BBQ_BROWSER=webkit npm test
 ```
+
+### Publish a release
+
+Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. On the tested commit on `main`, create and push a stable version tag such as `v0.8.0`.
+
+```sh
+tag="v$(node -p "require('./package.json').version")"
+git tag "$tag"
+git push origin "$tag"
+```
+
+The [GitHub Actions workflow](.github/workflows/test.yml) runs both browser suites, checks the tag against the package version and publishes `bbq-skill-VERSION.tgz` as a GitHub Release asset. Only a version tag triggers publication. Neither an npm account nor a publishing token is needed.
 
 ## Credits and licenses
 

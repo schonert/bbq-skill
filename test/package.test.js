@@ -1,0 +1,146 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { execFileSync, spawnSync } from "node:child_process"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { delimiter, dirname, join } from "node:path"
+import { setTimeout as sleep } from "node:timers/promises"
+import { pathToFileURL } from "node:url"
+import { Client } from "@modelcontextprotocol/sdk/client/index.js"
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
+import pkg from "../package.json" with { type: "json" }
+import { openStore } from "../src/interview.js"
+import { updateCache } from "../src/updates.js"
+import { release } from "./release-fixture.js"
+
+const json = path => JSON.parse(readFileSync(path,"utf8"))
+const sample = {title:"Test", questions:[{question:"Continue?",recommendation:"Continue."}]}
+
+test("the npm archive installs offline and updates multiple harnesses after npx cache removal", async t => {
+  const home = mkdtempSync(join(tmpdir(),"bbq-package-"))
+  t.after(() => rmSync(home,{recursive:true,force:true}))
+  const cache = join(home,"npm-cache")
+  const env = {
+    PATH:[dirname(process.execPath),process.env.PATH].join(delimiter),
+    HOME:home, npm_config_cache:cache, npm_config_offline:"true", npm_config_audit:"false", npm_config_update_notifier:"false"
+  }
+  const [pack] = JSON.parse(execFileSync("npm",["pack","--json","--ignore-scripts","--pack-destination",home],{env}))
+  const files = pack.files.map(entry=>entry.path)
+  for (const file of ["cli.mjs","release.mjs",".agents/plugins/marketplace.json","plugin/dist/bbq.cjs","plugin/dist/panel.html",
+    "plugin/skills/interview/SKILL.md","skills/bbq/SKILL.md","skills/bbq-with-docs/SKILL.md"]) {
+    assert.ok(files.includes(file),file)
+  }
+  assert.ok(!files.some(path=>/^(node_modules|src|test|\.codex)\/|\.sqlite$/.test(path)))
+  assert.equal(pack.version,pkg.version)
+  const run = (...args) => execFileSync("npx",["--yes","./"+pack.filename,...args],{env,cwd:home,encoding:"utf8"})
+  const root = join(home,".local/share/bbq/current")
+  const first = join(home,".agents/skills")
+  const custom = join(home,"another harness/skills")
+  run("setup","--no-links")
+  assert.equal(existsSync(first),false)
+  run("setup")
+  run("setup","--skills-dir",custom)
+  const {bbq} = json(join(root,"mcp.json")).mcpServers
+  const [server] = bbq.args
+  assert.equal(server,join(root,"plugin/dist/bbq.cjs"))
+  const data = join(home,"interviews")
+  const call = (tool,input) => JSON.parse(execFileSync(process.execPath,[server,tool],{
+    env:{HOME:home,BBQ_DATA:data,BBQ_NO_UPDATE_CHECK:"1"},input:JSON.stringify(input)
+  }))
+  const interview = call("start_interview",sample)
+  assert.equal(existsSync(join(data,"updates.sqlite")),false)
+  const stale = join(root,"plugin/dist/old-file")
+  writeFileSync(stale,"remove on update")
+  writeFileSync(server,"old version")
+  rmSync(cache,{recursive:true})
+  run("update")
+  rmSync(cache,{recursive:true})
+  assert.equal(existsSync(stale),false)
+  for (const directory of [first,custom]) {
+    for (const name of ["bbq","bbq-with-docs"]) {
+      const link = realpathSync(join(directory,name))
+      assert.equal(link,join(root,"skills",name))
+      assert.ok(existsSync(join(link,"assets/bbq.svg")))
+      assert.ok(existsSync(join(link,"../../plugin/skills/interview/SKILL.md")))
+    }
+  }
+  assert.equal(call("wait_for_answer",{session:interview.session}).title,sample.title)
+
+  // A generic MCP client runs only the installed bundle, with no npm cache or checkout.
+  const updates = updateCache(data,pkg.version)
+  updates.due()
+  await updates.refresh(() => Response.json(release("99.0.0")))
+  updates.close()
+  const client = new Client({name:"test-host",version:"1.0.0"})
+  await client.connect(new StdioClientTransport({...bbq,cwd:home,env:{...env,BBQ_DATA:data}}))
+  try {
+    assert.deepEqual(client.getServerVersion(),{name:"bbq",version:pkg.version})
+    const start = await client.callTool({name:"start_interview",arguments:sample})
+    const {session,revision} = start.structuredContent
+    assert.equal(start.structuredContent.update,undefined)
+    const stop = await client.callTool({name:"interview_panel",arguments:{session,action:{kind:"stop"}}})
+    const end = await client.callTool({name:"wait_for_answer",arguments:{session,after:revision}})
+    assert.deepEqual(end.structuredContent.update,{installed:pkg.version,latest:"99.0.0"})
+    assert.deepEqual(stop.structuredContent.update,end.structuredContent.update)
+    assert.deepEqual(JSON.parse(end.content[0].text).update,end.structuredContent.update)
+  } finally { await client.close() }
+})
+
+test("failed adapter setup restores the previous package and conflicting paths are preserved", t => {
+  const home = mkdtempSync(join(tmpdir(),"bbq-rollback-"))
+  t.after(() => rmSync(home,{recursive:true,force:true}))
+  const env = {HOME:home, BBQ_HOME:join(home,"bbq"), PATH:""}
+  const run = (...args) => spawnSync(process.execPath,["cli.mjs",...args],{env,encoding:"utf8"})
+  const current = join(env.BBQ_HOME,"current")
+  assert.equal(run("update").status,1)
+  assert.equal(run("setup").status,0)
+  const file = join(current,"plugin/dist/panel.html")
+  writeFileSync(file,"previous build")
+  assert.equal(run("setup","codex").status,1)
+  assert.equal(readFileSync(file,"utf8"),"previous build")
+  const dir = join(home,"custom")
+  mkdirSync(join(dir,"bbq-with-docs"),{recursive:true})
+  assert.equal(run("setup","--skills-dir",dir).status,1)
+  assert.equal(existsSync(join(dir,"bbq")),false)
+  assert.equal(readFileSync(file,"utf8"),"previous build")
+  writeFileSync(join(current,"install.json"),"{}")
+  assert.equal(run("setup").status,1)
+  assert.equal(readFileSync(file,"utf8"),"previous build")
+})
+
+test("a shell-only harness gets the notice through watch without waiting for GitHub on startup", async t => {
+  const home = mkdtempSync(join(tmpdir(),"bbq-shell-"))
+  t.after(() => rmSync(home,{recursive:true,force:true}))
+  const data = join(home,"sessions")
+  const env = { HOME:home, BBQ_DATA:data }
+  execFileSync(process.execPath, ["cli.mjs","setup","--no-links"], {env})
+  const server = join(home,".local/share/bbq/current/plugin/dist/bbq.cjs")
+  // Only release the stubbed GitHub response after the start command exits.
+  const preload = join(home,"github.mjs")
+  writeFileSync(preload, `
+    import { existsSync } from "node:fs"
+    import { setTimeout as sleep } from "node:timers/promises"
+    globalThis.fetch = async (url, {signal}) => {
+      if (url !== "https://api.github.com/repos/schonert/bbq-skill/releases/latest") throw Error("Unexpected request")
+      while (!existsSync(${JSON.stringify(join(home,"ready"))})) await sleep(20, null, {signal})
+      return Response.json(${JSON.stringify(release("98.0.0"))})
+    }
+  `)
+  env.NODE_OPTIONS = "--import=" + pathToFileURL(preload)
+  const {session,revision} = JSON.parse(execFileSync(process.execPath,[server,"start_interview"],{
+    env, input:JSON.stringify(sample),timeout:5000
+  }))
+  writeFileSync(join(home,"ready"),"")
+  const store = openStore(data)
+  const cache = updateCache(data,pkg.version)
+  t.after(() => { cache.close(); store.close() })
+  const panel = store.interact(session,{kind:"stop"})
+  let notice
+  for (let i=0; i<100 && !notice; i++) {
+    notice = cache.notify(panel,"panel").update
+    if (!notice) await sleep(30)
+  }
+  assert.equal(notice?.latest,"98.0.0")
+  const result = JSON.parse(execFileSync(process.execPath,[server,"watch",session,String(revision)],{env,timeout:5000}))
+  assert.deepEqual(result.update,{installed:pkg.version,latest:"98.0.0"})
+})

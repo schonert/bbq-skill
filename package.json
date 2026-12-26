@@ -1,27 +1,46 @@
 {
   "name": "bbq-skill",
+  "version": "0.8.0",
   "private": true,
+  "description": "Two interview skills, a local MCP server and an interactive panel for thinking through decisions.",
+  "repository": "github:schonert/bbq-skill",
   "type": "module",
+  "bin": {
+    "bbq-skill": "cli.mjs"
+  },
+  "files": [
+    "cli.mjs",
+    "release.mjs",
+    "setup.mjs",
+    ".agents/plugins/marketplace.json",
+    "skills",
+    "plugin/plugin.json",
+    "plugin/mcp.json",
+    "plugin/skills",
+    "plugin/assets",
+    "plugin/dist/bbq.cjs",
+    "plugin/dist/panel.html",
+    "docs/setup.md"
+  ],
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "build": "node build.mjs",
-    "setup": "npm run build && node setup.mjs",
-    "setup:claude": "npm run build && node setup.mjs claude",
-    "test": "npm run build && node --test test/*.test.js"
+    "bundle": "node build.mjs",
+    "pack:release": "npm run bundle && npm pack",
+    "setup": "npm run bundle && node setup.mjs",
+    "setup:claude": "npm run bundle && node setup.mjs claude",
+    "test": "npm run bundle && node --test test/*.test.js"
   },
-  "dependencies": {
+  "devDependencies": {
     "@fontsource-variable/inter": "6.0.0",
     "@modelcontextprotocol/ext-apps": "1.7.5",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@openai/mcp-extensions": "0.3.0",
     "lucide": "1.88.0",
-    "zod": "4.6.6"
-  },
-  "devDependencies": {
     "esbuild": "0.28.2",
-    "playwright": "1.65.2"
+    "playwright": "1.65.2",
+    "zod": "4.6.6"
   },
   "allowScripts": {
     "esbuild@0.28.2": true

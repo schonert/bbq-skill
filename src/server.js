@@ -1,16 +1,30 @@
-import { readFileSync } from "node:fs"
+import { spawn } from "node:child_process"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { z } from "zod"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server"
-import { openStore, action, start, plan, discuss, agreement, review, resume, watch } from "./interview.js"
+import { openStore, sessionDirectory, action, start, plan, discuss, agreement, review, resume, watch } from "./interview.js"
+import { updateCache, withUpdates } from "./updates.js"
 import { serve } from "./browser.js"
 import { identify, identifyShell } from "./host.js"
 import pkg from "../plugin/plugin.json"
 
-const store = openStore()
+const directory = sessionDirectory()
+const interviews = openStore(directory)
+let updates
+if (!process.env.BBQ_NO_UPDATE_CHECK && existsSync(join(__dirname, "release.json"))) {
+  try { updates = updateCache(directory, pkg.version) } catch { /* Optional cache. */ }
+}
+const store = withUpdates(interviews, updates, () => {
+  const child = spawn(process.execPath, [__filename, "refresh-update-cache"], {
+    stdio: "ignore", detached: true, windowsHide: true
+  })
+  child.on("error", () => {})
+  child.unref()
+})
 const uri = "ui://bbq/interview.html"
 const html = () => readFileSync(join(__dirname, "panel.html"), "utf8")
 const operations = {
@@ -113,6 +127,10 @@ async function watchInterview(input) {
 async function main() {
   const [command, session, argument] = process.argv.slice(2)
   if (!command) return connect()
+  if (command === "refresh-update-cache") {
+    await updates?.refresh().catch(() => {})
+    return
+  }
   if (command === "serve") {
     const port = z.coerce.number().int().min(1).max(65535).optional().parse(argument)
     const { url } = await serve({ store, session, html: html(), action, port })

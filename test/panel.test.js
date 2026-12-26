@@ -108,6 +108,24 @@ async function appHost(page, client, shown) {
   return {frame:page.frameLocator("iframe"),calls,show}
 }
 
+test("the end-of-interview update notice works with or without a known harness", async t => {
+  for (const [locale, host, command] of [["en-US", undefined, "bbq update"], ["da-DK", identify({name:"Claude"}), "/bbq update"]]) {
+    const {page} = await setup(t,locale)
+    const client = {
+      readResource: async () => ({contents:[{mimeType:"text/html;profile=mcp-app",text:html}]}),
+      callTool: async () => ({structuredContent:{
+        session:"test", skill:"bbq", revision:5, title:"Test", answers:[], host,
+        ...(host ? {stopped:true} : {done:true, summary:"Ready."}),
+        update:{installed:"0.8.0", latest:"0.9.0"}
+      }})
+    }
+    const {frame} = await appHost(page,client,{structuredContent:{session:"test"}})
+    const notice = frame.getByText(/BBQ 0\.9\.0/)
+    await notice.waitFor()
+    assert.ok((await notice.textContent()).includes(command))
+  }
+})
+
 test("the empty panel offers both skills and a paused panel names only its own skill", async t => {
   for (const [locale,skill] of [["en-US","bbq"],["da-DK","bbq-with-docs"]]) {
     const {page} = await setup(t,locale)

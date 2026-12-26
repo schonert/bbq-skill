@@ -1,71 +1,69 @@
 # Set up BBQ
 
-BBQ has two [skills](../README.md#start-an-interview) and a local server that saves interviews and serves the panel. Your agent runs the interview. You can use the panel in an app that supports MCP Apps or in a browser on the same machine.
+BBQ ships two skills, the shared interview instructions, a local MCP server and the panel in one npm package. You need Node.js 24 or newer and npm. You can use any harness that can read the skill instructions and either call local MCP tools or run shell commands.
 
-You’ll need Node.js 24 or newer and npm to install BBQ. Keep the checkout in a stable location because the skills and server use files in it. Once installed, you can start an interview with just an idea. You don’t need a separate project or any files of your own.
+## Install the package
+
+With Git and `tar` on your `PATH`, run this from any directory.
 
 ```sh
-git clone https://github.com/schonert/bbq-skill.git
-cd bbq-skill
-npm ci
+npx github:schonert/bbq-skill setup
 ```
 
-Choose one setup for each agent you use. Run the commands from the repository root.
+npm fetches the launcher from the public GitHub repository. The launcher downloads the latest stable [BBQ release](https://github.com/schonert/bbq-skill/releases), checks its SHA-256 digest against GitHub’s release metadata and runs the installer from that archive. You don’t need a GitHub or npm account.
 
-| Setup | When to use it |
+For an offline install or a specific version, use the prebuilt `.tgz` attached to the release. You can also build one locally with `npm ci` and `npm run pack:release` in the checkout. In the examples below, replace `github:schonert/bbq-skill` with the archive path, for example `npx ./bbq-skill-0.8.0.tgz setup`. A local archive only needs Node.js and npm.
+
+If you prefer a global command, run `npm install -g github:schonert/bbq-skill` once, then `bbq-skill setup`. The global command fetches the latest stable package each time you run `bbq-skill setup` or `bbq-skill update`.
+
+Setup installs a persistent copy in `~/.local/share/bbq/current`. Clearing the npm cache or deleting the archive won’t break your installation. Set `BBQ_HOME` to change the parent directory and use the same setting for future updates. Keep your notes and session data outside `current`, which is replaced on update.
+
+Choose the setup that suits your harness. You can run setup for multiple harnesses on the same machine.
+
+| Harness | Command |
 | --- | --- |
-| [Manual setup](#manual-setup) | Your agent can read skill files and launch a local MCP server or run shell commands. |
-| [Claude Code](#claude-code) | Install both skills and the server for your account, or try them in this checkout. |
-| [Codex](#codex) | Install the local plugin and link both skills into your profile. |
+| Reads `~/.agents/skills` | `npx github:schonert/bbq-skill setup` |
+| Reads a different skills directory | `npx github:schonert/bbq-skill setup --skills-dir "/path/to/skills"` |
+| Accepts explicit paths or can read files | `npx github:schonert/bbq-skill setup --no-links` |
+| [Claude Code](#claude-code) with automatic server registration | `npx github:schonert/bbq-skill setup claude` |
+| [Codex](#codex) with plugin registration | `npx github:schonert/bbq-skill setup codex` |
+
+Setup leaves conflicting skill directories and links untouched. If your skills already point at a development checkout, see [Switch from a checkout](#switch-from-a-checkout).
 
 ## Manual setup
 
-Build the panel and server.
+The general installer prints the absolute paths to both `SKILL.md` files and the MCP configuration. You choose which settings your agent uses. If your agent needs paths, give it the printed paths or point it at the installed `skills` directory. Keep both skills linked to the installation so they can find the shared workflow and pick up updates.
 
-```sh
-npm run build
-```
-
-Link [`skills/bbq`](../skills/bbq/SKILL.md) and [`skills/bbq-with-docs`](../skills/bbq-with-docs/SKILL.md) into your agent’s skill directory. If your agent doesn’t discover skills, point it at the original `SKILL.md` file in your prompt. Both skills read the [shared workflow](../plugin/skills/interview/SKILL.md) relative to their location in this checkout.
-
-Choose [MCP](#connect-over-mcp) or the [command line](#use-the-command-line) to let your agent run BBQ. If you set `BBQ_DATA`, use the same directory for the MCP server and shell commands so both see the same [sessions](../README.md#session-data).
+Choose [MCP](#connect-over-mcp) or the [command line](#use-the-command-line). If you set `BBQ_DATA`, use the same directory for the MCP server and shell commands so both see the same [sessions](../README.md#session-data).
 
 ### Connect over MCP
 
-Register a local server named `bbq` using the `stdio` transport. Set the command to `node` and give it the absolute path to `plugin/dist/bbq.cjs` as its only argument. If your client uses an `mcpServers` object, merge the following entry into its configuration and replace `/path/to/bbq-skill` with your checkout path.
+If your harness accepts a configuration file, use the installed `mcp.json`. Otherwise, register a local server named `bbq` using the `stdio` transport. Set the command to `node` and use the printed absolute server path as its only argument. If your client uses an `mcpServers` object, merge the printed entry into its existing configuration.
 
 ```json
 {
   "mcpServers": {
     "bbq": {
       "command": "node",
-      "args": ["/path/to/bbq-skill/plugin/dist/bbq.cjs"]
+      "args": ["/home/you/.local/share/bbq/current/plugin/dist/bbq.cjs"]
     }
   }
 }
 ```
 
-Start a new conversation and invoke `bbq` or `bbq-with-docs` using your agent’s skill syntax. If the client can call MCP tools but can’t display the panel, your agent needs shell access to start the browser fallback.
+Start a new conversation and invoke `bbq` or `bbq-with-docs` using your agent’s skill syntax. A client with MCP Apps support displays the panel in the conversation. Other clients need shell access for the browser fallback.
 
 ### Use the command line
 
-If your agent can run shell commands, it can follow the [local fallback](../plugin/skills/interview/SKILL.md#local-fallback) without registering an MCP server. Replace `/path/to/bbq-skill` in this prompt with the absolute path to your checkout.
+If your agent can run shell commands, it can follow the [local fallback](../plugin/skills/interview/SKILL.md#local-fallback) without an MCP registration. You can also name the installed skill file in your prompt. Replace the example path with the one printed by setup.
 
-> Read and follow `/path/to/bbq-skill/skills/bbq/SKILL.md`. Help me plan a neighborhood supper club. Open the interview in a browser.
+> Read and follow `/home/you/.local/share/bbq/current/skills/bbq/SKILL.md`. Help me plan a neighborhood supper club. Open the interview in a browser.
 
 The agent runs the bundled CLI and keeps the local server running while you answer. Open the private link on the machine running BBQ.
 
 ## Claude Code
 
-With `node` and `claude` on your `PATH`, run the installer.
-
-```sh
-npm run setup:claude
-```
-
-It builds BBQ, links both skills into `~/.claude/skills` (or `$CLAUDE_CONFIG_DIR/skills`) and registers the `bbq` MCP server for your user account. It leaves conflicting skills or servers untouched. The skills allow Claude to use BBQ tools during the interview. Claude may still ask before running the server.
-
-To try BBQ in this checkout only, skip the installer, run `npm run build`, open Claude Code here and approve the `bbq` server from [`.mcp.json`](../.mcp.json).
+With `node` and `claude` on your `PATH`, run `npx github:schonert/bbq-skill setup claude`. This links both skills into `~/.claude/skills` (or `$CLAUDE_CONFIG_DIR/skills`) and registers the `bbq` MCP server for your account. The skills allow Claude to use BBQ tools during the interview. Claude may still ask before running the server.
 
 Start a new session and use `/bbq` or `/bbq-with-docs` with your topic.
 
@@ -78,13 +76,7 @@ To continue a saved interview, use `/bbq resume SESSION_ID` or `/bbq-with-docs r
 
 ## Codex
 
-Use the Codex CLI with [local plugin support](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli). With `node` and `codex` on your `PATH`, run the Codex installer.
-
-```sh
-npm run setup
-```
-
-It builds BBQ, registers this checkout as the local `bbq-skill` marketplace and installs `bbq@bbq-skill`. It links both skills into `$CODEX_HOME/skills` (usually `~/.codex/skills`). If another skill already uses either name, setup stops and leaves it untouched.
+With `node` and the Codex CLI with [local plugin support](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli) on your `PATH`, run `npx github:schonert/bbq-skill setup codex`. This registers the installed directory as the local `bbq-skill` marketplace, installs `bbq@bbq-skill` and links both skills into `$CODEX_HOME/skills` (usually `~/.codex/skills`).
 
 Open a new thread and use `$bbq` or `$bbq-with-docs` with your topic.
 
@@ -97,9 +89,19 @@ To continue a saved interview, use `$bbq resume SESSION_ID` or `$bbq-with-docs r
 
 ## Update or remove
 
-To update, pull the latest changes, run `npm ci` and repeat the build or installer command for your setup. Open a new conversation to load the changes.
+Run the following command on the machine where you installed BBQ. To update offline, use `npx ./bbq-skill-0.8.0.tgz update` with the new archive’s filename.
 
-To uninstall, remove only the skill links that point to this checkout and the registration for the setup you used. Saved interviews stay on disk.
+```sh
+npx github:schonert/bbq-skill update
+```
+
+You can also invoke `bbq update` in your harness’s usual syntax. The skill asks your agent to run the GitHub command. If the harness can’t run shell commands, it gives you the command to run on the machine where BBQ is installed.
+
+One update replaces both skills, the shared workflow, the panel and the server for every harness using this installation. The updater also refreshes cached plugins in Codex profiles registered by the package. Restart running BBQ servers and open a fresh conversation. Your interviews stay in the separate [session directory](../README.md#session-data).
+
+Package installations check GitHub Releases for the latest stable `bbq-skill` package in the background when starting or resuming an interview, at most once every 24 hours per session directory. The request sends no interview content. When a newer version is available, the panel and the agent can each mention it once when an interview ends. Updates require your explicit request. Set `BBQ_NO_UPDATE_CHECK=1` in your harness’s MCP and shell environments to disable the checks. Interviews work offline.
+
+To disconnect a harness, remove only the skill links that point to this installation, then remove its server registration.
 
 | Setup | Remove the registration |
 | --- | --- |
@@ -107,10 +109,18 @@ To uninstall, remove only the skill links that point to this checkout and the re
 | Claude Code | Run `claude mcp remove bbq -s user` if you installed it for your account. |
 | Codex | Run `codex plugin remove bbq@bbq-skill`, then `codex plugin marketplace remove bbq-skill`. |
 
+When no harness needs the installation, you can delete the managed `current` directory. If you also installed the global launcher, remove it with `npm uninstall -g bbq-skill`.
+
+### Switch from a checkout
+
+If you installed an earlier version from a clone, stop its server, remove only the two skill links pointing to that clone and disconnect its registration using the table above. Run the package setup for your harness. If you have a custom MCP configuration, switch it to the printed server path. Keep your existing `BBQ_DATA` setting.
+
+For development, a checkout is still supported. In the repository root, run `npm ci`, then `npm run bundle`. Use the files there directly, or run `npm run setup` for Codex or `npm run setup:claude` for Claude Code to link your working tree. Claude Code can also use this checkout’s [project configuration](../.mcp.json). These development installs follow the checkout and skip package update checks.
+
 ### Upgrading from `grill`
 
-Earlier versions used the name `grill`. After installing BBQ, remove any old registration for this checkout.
+Earlier versions used the name `grill`. Remove only registrations that belong to this project.
 
-- **Manual setup** — Point the server at `plugin/dist/bbq.cjs` and use the name `bbq`.
-- **Claude Code** — Check `claude mcp get grill` first. Only run `claude mcp remove grill -s user` if it points to this checkout’s `plugin/dist/grill.cjs`.
-- **Codex** — For `grill@bbq-skill`, run `codex plugin remove grill@bbq-skill` and keep the `bbq-skill` marketplace. For `grill@bbq`, run `codex plugin remove grill@bbq` and then `codex plugin marketplace remove bbq`.
+- For manual setup, register the new server as `bbq` with the path printed by the package installer.
+- For Claude Code, check `claude mcp get grill` first. Only run `claude mcp remove grill -s user` if it points to this checkout’s `plugin/dist/grill.cjs`.
+- For Codex, remove the old plugin with `codex plugin remove grill@bbq-skill` or `codex plugin remove grill@bbq`, then remove its old marketplace before installing the package.
