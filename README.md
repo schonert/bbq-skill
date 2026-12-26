@@ -59,7 +59,7 @@ With `bbq-with-docs`, Matt’s [`domain-modeling` skill][domain-modeling] helps 
 
 ## How BBQ uses Matt’s skills
 
-Both BBQ modes use the same [`grilling` instructions][grilling] that [`grill-me`][grill-me-source] calls. [`grill-with-docs`][with-docs] and `bbq-with-docs` also use [`domain-modeling`][domain-modeling]. BBQ checks for changes daily and publishes a new patch release after the tests pass. Run `bbq update` to install the latest tested versions. The [setup guide](docs/setup.md#private-skill-dependencies) explains where the files live.
+Both BBQ modes use the same [`grilling` instructions][grilling] that [`grill-me`][grill-me-source] calls. [`grill-with-docs`][with-docs] and `bbq-with-docs` also use [`domain-modeling`][domain-modeling]. GitHub Actions checks those files daily and publishes a new BBQ patch release after changes pass both browser suites. Each release includes the [tested skill files](docs/setup.md#private-skill-dependencies).
 
 BBQ presents each round one card at a time and adds **prepared follow-ups, editable answers and saved sessions**. While you read, your agent can prepare up to five questions. Choose **Yes** and the next prepared question appears immediately. If you skip, disagree or revise an answer, your agent checks which questions still apply.
 
@@ -114,13 +114,13 @@ BBQ’s local server passes your answers to your agent. You don’t need a separ
 
 ## Update or remove
 
-Ask your agent to run `bbq update` or run this command yourself. One update refreshes the files shared by all your harnesses.
+Ask your agent to run `bbq update`. For a [development checkout](docs/setup.md#switch-from-a-checkout), your agent explains how to rebuild and refresh the plugin. For a package installation, one command updates the files shared by all your harnesses.
 
 ```sh
 npx github:schonert/bbq-skill update
 ```
 
-BBQ checks GitHub Releases in the background at most once a day when you start or resume an interview. It mentions a new version when the interview ends and waits for you to request the update. Set `BBQ_NO_UPDATE_CHECK=1` to disable checks. [Updating or removing BBQ](docs/setup.md#update-or-remove) leaves saved sessions on disk.
+When you start or resume a BBQ session, your harness checks GitHub’s latest BBQ release once and offers to update if it’s newer. BBQ runs no periodic checks, downloads or installs on your machine. Set `BBQ_NO_UPDATE_CHECK=1` to skip the startup check. [Updating or removing BBQ](docs/setup.md#update-or-remove) leaves saved sessions on disk.
 
 ## Development
 
@@ -144,6 +144,8 @@ The default browser is Chromium. CI also runs the suite in WebKit. To run that c
 npx playwright install webkit
 BBQ_BROWSER=webkit npm test
 ```
+
+If Playwright reports missing system libraries on Linux, `npx playwright install --with-deps webkit` installs WebKit and its dependencies as in CI.
 
 ### Publish a release
 

@@ -7,7 +7,35 @@ import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import pkg from "../package.json" with { type: "json" }
+import { latestRelease } from "../release.mjs"
 import { release } from "./release-fixture.js"
+
+test("the installer only accepts stable releases with a matching uploaded archive", async () => {
+  const valid = release("0.9.0")
+  for (const info of [
+    release("0.9.0-beta.1"), release("99.0.0\nrun something"), release("0.09.0"),
+    { ...valid, tag_name: null }, { ...valid, tag_name: "0.9.0" },
+    { ...valid, draft: true }, { ...valid, prerelease: true },
+    { ...valid, assets: [] }, { ...valid, assets: release("9.0.0").assets },
+    { ...valid, assets: [{ ...valid.assets[0], state: "starter" }] },
+    { ...valid, assets: [{ ...valid.assets[0], digest: "sha256:invalid" }] }
+  ]) await assert.rejects(latestRelease(() => Response.json(info)))
+  await assert.rejects(latestRelease(() => new Response(null, { status: 404 })), /404/)
+})
+
+test("the release URL is pinned to the BBQ repository, version and package", async () => {
+  const info = release("0.9.0")
+  info.assets[0].browser_download_url = "https://example.invalid/another-file"
+  const { url, version, digest } = await latestRelease((url, options) => {
+    assert.equal(url, "https://api.github.com/repos/schonert/bbq-skill/releases/latest")
+    assert.equal(options.headers["User-Agent"], "bbq-skill")
+    assert.equal(options.redirect, "error")
+    return Response.json(info)
+  })
+  assert.equal(version, "0.9.0")
+  assert.equal(url, "https://github.com/schonert/bbq-skill/releases/download/v0.9.0/bbq-skill-0.9.0.tgz")
+  assert.equal(digest, info.assets[0].digest)
+})
 
 test("Git launchers install verified releases without a build or registry and preserve the last good install", t => {
   const home = mkdtempSync(join(tmpdir(), "bbq-git-"))

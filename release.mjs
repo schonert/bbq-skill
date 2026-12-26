@@ -1,12 +1,12 @@
 const repo = "schonert/bbq-skill"
+export const latestReleaseUrl = `https://api.github.com/repos/${repo}/releases/latest`
 export const stable = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/
 
-// The installer and the background check must agree on what can be installed.
-// Only use a stable tag with its matching, fully uploaded package.
-export async function latestRelease(request = fetch, timeout = 10000) {
-  const response = await request(`https://api.github.com/repos/${repo}/releases/latest`, {
+// The installer requires a stable tag and its uploaded package.
+export async function latestRelease(request = fetch) {
+  const response = await request(latestReleaseUrl, {
     headers: { Accept: "application/vnd.github+json", "User-Agent": "bbq-skill" },
-    signal: AbortSignal.timeout(timeout), redirect: "error"
+    signal: AbortSignal.timeout(10000), redirect: "error"
   })
   if (!response.ok) throw new Error("Cannot check BBQ releases on GitHub (HTTP " + response.status + ").")
   const { tag_name: tag, draft, prerelease, assets } = await response.json()

@@ -1,40 +1,36 @@
-import { spawn } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { z } from "zod"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server"
-import { openStore, sessionDirectory, action, start, plan, discuss, agreement, review, resume, watch } from "./interview.js"
-import { updateCache, withUpdates } from "./updates.js"
+import { openStore, action, start, plan, discuss, agreement, review, resume, watch } from "./interview.js"
 import { serve } from "./browser.js"
 import { identify, identifyShell } from "./host.js"
 import pkg from "../plugin/plugin.json"
+import { latestReleaseUrl } from "../release.mjs"
 
-const directory = sessionDirectory()
-const interviews = openStore(directory)
-let updates
-if (!process.env.BBQ_NO_UPDATE_CHECK && existsSync(join(__dirname, "release.json"))) {
-  try { updates = updateCache(directory, pkg.version) } catch { /* Optional cache. */ }
-}
-const store = withUpdates(interviews, updates, () => {
-  const child = spawn(process.execPath, [__filename, "refresh-update-cache"], {
-    stdio: "ignore", detached: true, windowsHide: true
-  })
-  child.on("error", () => {})
-  child.unref()
-})
+const store = openStore()
 const uri = "ui://bbq/interview.html"
 const html = () => readFileSync(join(__dirname, "panel.html"), "utf8")
+
+// The harness can check the running version at startup. Keep the hint out of
+// saved interviews, subsequent tool calls and the panel.
+function opened(state) {
+  if (state.conflict) return state
+  const releaseCheck = process.env.BBQ_NO_UPDATE_CHECK ? false : { installed: pkg.version, url: latestReleaseUrl }
+  return { ...state, releaseCheck }
+}
+
 const operations = {
   start_interview: {
     description: "Start a private interview about any idea, plan or decision with the requested skill (default bbq). Prepare the first question and up to five follow-ups valid along the Yes path. Call show_interview next.",
-    schema: start, run: (data, host) => store.create(data, host)
+    schema: start, run: (data, host) => opened(store.create(data, host))
   },
   resume_interview: {
     description: "Resume a stopped interview only when the user asks to continue it. Supply the invoked skill and saved revision. Reopen the same session.",
-    schema: resume, run: (data, host) => store.resume(data, host)
+    schema: resume, run: (data, host) => opened(store.resume(data, host))
   },
   plan_questions: {
     description: "Replace only prepared follow-ups with a newly verified Yes path. If current is null, include the next question first. On conflict, re-evaluate the returned state.",
@@ -64,7 +60,7 @@ function result(value) {
 
 async function connect() {
   const server = new McpServer({ name: pkg.name, version: pkg.version }, {
-    instructions: "Follow the BBQ panel skill and read its private grilling instructions before starting or resuming. For bbq-with-docs also read its domain-modeling instructions. Leave the user's files untouched for bbq. A rough idea is enough to start. No project or repository is required. Use plain chat replies in discuss_question. Offer choices as soon as the alternatives are clear. A button or explicit typed decision settles a discussion. Use record_agreement for the latter and continue without asking again. Keep checking wait_for_answer until the user confirms or stops. A stopped interview stays saved until explicitly resumed."
+    instructions: "Follow the BBQ panel skill and read its private grilling instructions before starting or resuming. At session startup, use the harness to check releaseCheck.url once if provided. Offer bbq update only for a newer stable release. Never install automatically. For bbq-with-docs also read its domain-modeling instructions. Leave the user's files untouched for bbq. A rough idea is enough to start. No project or repository is required. Use plain chat replies in discuss_question. Offer choices as soon as the alternatives are clear. A button or explicit typed decision settles a discussion. Use record_agreement for the latter and continue without asking again. Keep checking wait_for_answer until the user confirms or stops. A stopped interview stays saved until explicitly resumed."
   })
   const host = () => identify(server.server.getClientVersion())
   for (const [name, op] of Object.entries(operations)) {
@@ -127,10 +123,6 @@ async function watchInterview(input) {
 async function main() {
   const [command, session, argument] = process.argv.slice(2)
   if (!command) return connect()
-  if (command === "refresh-update-cache") {
-    await updates?.refresh().catch(() => {})
-    return
-  }
   if (command === "serve") {
     const port = z.coerce.number().int().min(1).max(65535).optional().parse(argument)
     const { url } = await serve({ store, session, html: html(), action, port })

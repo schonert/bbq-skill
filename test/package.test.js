@@ -4,17 +4,34 @@ import { execFileSync, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
-import { setTimeout as sleep } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import pkg from "../package.json" with { type: "json" }
 import { openStore } from "../src/interview.js"
-import { updateCache } from "../src/updates.js"
-import { originals, release } from "./release-fixture.js"
+import { originals } from "./release-fixture.js"
 
 const json = path => JSON.parse(readFileSync(path,"utf8"))
 const sample = {title:"Test", questions:[{question:"Continue?",recommendation:"Continue."}]}
+const releaseCheck = {installed:pkg.version, url:"https://api.github.com/repos/schonert/bbq-skill/releases/latest"}
+
+// Record attempts before throwing so a swallowed background error still fails the test.
+function offlineServer(home, data) {
+  const preload = join(home,"guard.mjs")
+  writeFileSync(preload, `
+    import { ChildProcess } from "node:child_process"
+    import { Socket } from "node:net"
+    import { appendFileSync } from "node:fs"
+    function unexpected(operation) {
+      appendFileSync(${JSON.stringify(join(home,"attempts"))}, operation)
+      throw new Error("Unexpected " + operation)
+    }
+    globalThis.fetch = async () => unexpected("fetch")
+    Socket.prototype.connect = () => unexpected("outbound connection")
+    ChildProcess.prototype.spawn = () => unexpected("child process")
+  `)
+  return {HOME:home,BBQ_DATA:data,NODE_OPTIONS:"--import=" + pathToFileURL(preload)}
+}
 
 test("the archive installs private skills offline and updates after npx cache removal", async t => {
   const home = mkdtempSync(join(tmpdir(),"bbq-package-"))
@@ -63,8 +80,9 @@ test("the archive installs private skills offline and updates after npx cache re
   const [server] = bbq.args
   assert.equal(server,join(root,"plugin/dist/bbq.cjs"))
   const data = join(home,"interviews")
+  const runtime = offlineServer(home,data)
   const call = (tool,input) => JSON.parse(execFileSync(process.execPath,[server,tool],{
-    env:{HOME:home,BBQ_DATA:data,BBQ_NO_UPDATE_CHECK:"1"},input:JSON.stringify(input)
+    env:runtime,input:JSON.stringify(input)
   }))
   const interview = call("start_interview",sample)
   assert.equal(existsSync(join(data,"updates.sqlite")),false)
@@ -92,7 +110,6 @@ test("the archive installs private skills offline and updates after npx cache re
   assert.equal(existsSync(stale),false)
   assert.equal(readFileSync(independent,"utf8"),"User's own grilling skill")
   rmSync(cache,{recursive:true})
-  delete env.NODE_OPTIONS
   for (const directory of [first,custom]) {
     for (const name of ["bbq","bbq-with-docs"]) {
       const link = realpathSync(join(directory,name))
@@ -104,23 +121,26 @@ test("the archive installs private skills offline and updates after npx cache re
   assert.equal(call("wait_for_answer",{session:interview.session}).title,sample.title)
 
   // A generic MCP client runs only the installed bundle, with no npm cache or checkout.
-  const updates = updateCache(data,pkg.version)
-  updates.due()
-  await updates.refresh(() => Response.json(release("99.0.0")))
-  updates.close()
   const client = new Client({name:"test-host",version:"1.0.0"})
-  await client.connect(new StdioClientTransport({...bbq,cwd:home,env:{...env,BBQ_DATA:data}}))
+  await client.connect(new StdioClientTransport({...bbq,cwd:home,env:{...env,...runtime}}))
   try {
     assert.deepEqual(client.getServerVersion(),{name:"bbq",version:pkg.version})
     const start = await client.callTool({name:"start_interview",arguments:sample})
     const {session,revision} = start.structuredContent
-    assert.equal(start.structuredContent.update,undefined)
+    assert.deepEqual(start.structuredContent.releaseCheck,releaseCheck)
+    assert.deepEqual(JSON.parse(start.content[0].text).releaseCheck,releaseCheck)
     const stop = await client.callTool({name:"interview_panel",arguments:{session,action:{kind:"stop"}}})
     const end = await client.callTool({name:"wait_for_answer",arguments:{session,after:revision}})
-    assert.deepEqual(end.structuredContent.update,{installed:pkg.version,latest:"99.0.0"})
-    assert.deepEqual(stop.structuredContent.update,end.structuredContent.update)
-    assert.deepEqual(JSON.parse(end.content[0].text).update,end.structuredContent.update)
+    assert.ok(stop.structuredContent.stopped)
+    assert.ok(end.structuredContent.stopped)
+    assert.equal(stop.structuredContent.releaseCheck,undefined)
+    assert.equal(end.structuredContent.releaseCheck,undefined)
+    const resume = await client.callTool({name:"resume_interview",arguments:{session,revision:end.structuredContent.revision}})
+    assert.equal(resume.structuredContent.current.question,sample.questions[0].question)
+    assert.deepEqual(resume.structuredContent.releaseCheck,releaseCheck)
   } finally { await client.close() }
+  assert.equal(existsSync(join(home,"attempts")),false)
+  assert.equal(existsSync(join(data,"updates.sqlite")),false)
 })
 
 test("failed adapter setup restores the previous package and conflicting paths are preserved", t => {
@@ -145,39 +165,35 @@ test("failed adapter setup restores the previous package and conflicting paths a
   assert.equal(readFileSync(file,"utf8"),"previous build")
 })
 
-test("a shell-only harness gets the notice through watch without waiting for GitHub on startup", async t => {
+test("checkout and installed shell interviews never check for updates or spawn a background process", t => {
   const home = mkdtempSync(join(tmpdir(),"bbq-shell-"))
   t.after(() => rmSync(home,{recursive:true,force:true}))
   const data = join(home,"sessions")
-  const env = { HOME:home, BBQ_DATA:data }
-  execFileSync(process.execPath, ["cli.mjs","setup","--no-links"], {env})
-  const server = join(home,".local/share/bbq/current/plugin/dist/bbq.cjs")
-  // Only release the stubbed GitHub response after the start command exits.
-  const preload = join(home,"github.mjs")
-  writeFileSync(preload, `
-    import { existsSync } from "node:fs"
-    import { setTimeout as sleep } from "node:timers/promises"
-    globalThis.fetch = async (url, {signal}) => {
-      if (url !== "https://api.github.com/repos/schonert/bbq-skill/releases/latest") throw Error("Unexpected request")
-      while (!existsSync(${JSON.stringify(join(home,"ready"))})) await sleep(20, null, {signal})
-      return Response.json(${JSON.stringify(release("98.0.0"))})
-    }
-  `)
-  env.NODE_OPTIONS = "--import=" + pathToFileURL(preload)
-  const {session,revision} = JSON.parse(execFileSync(process.execPath,[server,"start_interview"],{
-    env, input:JSON.stringify(sample),timeout:5000
-  }))
-  writeFileSync(join(home,"ready"),"")
+  const env = offlineServer(home,data)
+  execFileSync(process.execPath, ["cli.mjs","setup","--no-links"], {env:{HOME:home}})
   const store = openStore(data)
-  const cache = updateCache(data,pkg.version)
-  t.after(() => { cache.close(); store.close() })
-  const panel = store.interact(session,{kind:"stop"})
-  let notice
-  for (let i=0; i<100 && !notice; i++) {
-    notice = cache.notify(panel,"panel").update
-    if (!notice) await sleep(30)
-  }
-  assert.equal(notice?.latest,"98.0.0")
-  const result = JSON.parse(execFileSync(process.execPath,[server,"watch",session,String(revision)],{env,timeout:5000}))
-  assert.deepEqual(result.update,{installed:pkg.version,latest:"98.0.0"})
+  try {
+    for (const server of ["plugin/dist/bbq.cjs",join(home,".local/share/bbq/current/plugin/dist/bbq.cjs")]) {
+      const call = (args,input,extra = {}) => JSON.parse(execFileSync(process.execPath,[server,...args],{
+        env:{...env,...extra},input:JSON.stringify(input),timeout:5000
+      }))
+      const started = call(["start_interview"],sample)
+      const {session,revision} = started
+      assert.deepEqual(started.releaseCheck,releaseCheck)
+      assert.equal(store.read(session).releaseCheck,undefined)
+      const stopped = store.interact(session,{kind:"stop"})
+      const result = call(["watch",session,String(revision)])
+      assert.ok(result.stopped)
+      assert.equal(result.releaseCheck,undefined)
+      const stale = call(["resume_interview"],{session,revision})
+      assert.ok(stale.conflict)
+      assert.equal(stale.releaseCheck,undefined)
+      const resumed = call(["resume_interview"],{session,revision:stopped.revision})
+      assert.equal(resumed.current.question,sample.questions[0].question)
+      assert.deepEqual(resumed.releaseCheck,releaseCheck)
+      assert.equal(call(["start_interview"],sample,{BBQ_NO_UPDATE_CHECK:"1"}).releaseCheck,false)
+    }
+  } finally { store.close() }
+  assert.equal(existsSync(join(home,"attempts")),false)
+  assert.equal(existsSync(join(data,"updates.sqlite")),false)
 })

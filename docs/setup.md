@@ -36,7 +36,7 @@ Only `bbq` and `bbq-with-docs` appear in your skills directory. Both read Matt P
 
 Each release bundles the four Markdown files from [mattpocock/skills](https://github.com/mattpocock/skills) unchanged. Setup verifies their checksums before activating the installation. The instructions live in `current/plugin/dist/mattpocock/`, the source commit and checksums in `current/plugin/dist/upstream.json` and the MIT license in `current/plugin/assets/`. Any separate installations of Matt’s skills stay independent.
 
-A daily check on GitHub detects changes to these files and triggers a new BBQ release once both browser suites pass. Setup and update use the versions in the chosen BBQ release. They make no separate requests to Matt’s repository. If verification fails, the previous installation stays in place.
+GitHub Actions checks these files daily at noon Copenhagen time. When they change, it builds a new BBQ release and publishes it once both browser suites pass. Setup and update use the versions in the chosen BBQ release. They make no separate requests to Matt’s repository. If verification fails, the previous installation stays in place.
 
 ## Manual setup
 
@@ -103,11 +103,13 @@ Run the following command on the machine where you installed BBQ. To update offl
 npx github:schonert/bbq-skill update
 ```
 
-You can also invoke `bbq update` in your harness’s usual syntax. The skill asks your agent to run the GitHub command. If the harness can’t run shell commands, it gives you the command to run on the machine where BBQ is installed.
+You can also invoke `bbq update` in your harness’s usual syntax. For a package installation, the skill asks your agent to run the GitHub command. If the harness can’t run shell commands, it gives you the command to run on the machine where BBQ is installed. For a [development checkout](#switch-from-a-checkout), it gives you rebuild instructions.
 
 One update replaces both skills, the shared workflow, the panel and the server for every harness using this installation. The updater also refreshes cached plugins in Codex profiles registered by the package. Restart running BBQ servers and open a fresh conversation. Your interviews stay in the separate [session directory](../README.md#session-data).
 
-Package installations check GitHub Releases for the latest stable `bbq-skill` package in the background when starting or resuming an interview, at most once every 24 hours per session directory. The request sends no interview content. When a newer version is available, the panel and the agent can each mention it once when an interview ends. Updates require your explicit request. Set `BBQ_NO_UPDATE_CHECK=1` in your harness’s MCP and shell environments to disable the checks. Interviews work offline.
+At the start of a new or resumed BBQ session, the server gives your harness its running version and the GitHub Releases URL. The skill asks the harness to read the latest BBQ release metadata once and offer `bbq update` if a newer stable release is available. The request contains no interview data. If your harness cannot reach GitHub, the interview continues offline.
+
+The local server and panel never check for updates. No periodic downloads or installs run on your machine. Only an explicit setup or update request runs the installer. To skip the harness check, set `BBQ_NO_UPDATE_CHECK=1` in your harness’s MCP and shell environments.
 
 To disconnect a harness, remove only the skill links that point to this installation, then remove its server registration.
 
@@ -123,7 +125,9 @@ When no harness needs the installation, you can delete the managed `current` dir
 
 If you installed an earlier version from a clone, stop its server, remove only the two skill links pointing to that clone and disconnect its registration using the table above. Run the package setup for your harness. If you have a custom MCP configuration, switch it to the printed server path. Keep your existing `BBQ_DATA` setting.
 
-For development, a checkout is still supported. In the repository root, run `npm ci`, then `npm run bundle`. Use the files there directly, or run `npm run setup` for Codex or `npm run setup:claude` for Claude Code to link your working tree. Claude Code can also use this checkout’s [project configuration](../.mcp.json). These development installs follow the checkout and skip package update checks.
+For development, a checkout is still supported. In the repository root, run `npm ci`, then `npm run bundle`. Use the files there directly, or run `npm run setup` for Codex or `npm run setup:claude` for Claude Code to link your working tree. Claude Code can also use this checkout’s [project configuration](../.mcp.json).
+
+After updating the checkout, run `npm ci` and `npm run bundle` again. Codex can keep a cached copy of the server even when the skill links point at the checkout. Refresh that copy with `codex plugin add bbq@bbq-skill`, substituting your marketplace name if it differs. Restart the server and open a new conversation.
 
 ### Upgrading from `grill`
 

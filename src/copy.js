@@ -24,7 +24,6 @@ const en = ({ name, use }) => ({
   paused: skill => (name ?? "The agent") + " hasn’t checked in recently. Resume with " + use(skill) + " in the original conversation.",
   empty: "Start with " + use("bbq") + " and an idea or decision. Use " + use("bbq-with-docs") + " to document your decisions too.",
   update: "Update the desktop app to use the BBQ panel.",
-  release: version => "BBQ " + version + " is available. Use " + use("bbq update") + " to install it.",
 })
 const da = ({ name, use }) => ({
   stop: "Stop", stopHint: "Stop og gem din plads", stopped: "Interviewet er stoppet",
@@ -50,7 +49,6 @@ const da = ({ name, use }) => ({
   paused: skill => (name ?? "Agenten") + " har ikke været aktiv i et stykke tid. Brug " + use(skill) + " i den oprindelige samtale for at fortsætte.",
   empty: "Start med " + use("bbq") + " og en idé eller et valg, du står over for. Brug " + use("bbq-with-docs") + ", hvis du også vil dokumentere dine beslutninger.",
   update: "Opdater appen for at bruge BBQ-panelet.",
-  release: version => "BBQ " + version + " er tilgængelig. Brug " + use("bbq update") + " for at installere den.",
 })
 export function localize(locale, host) {
   const danish = locale?.toLowerCase().startsWith("da")
