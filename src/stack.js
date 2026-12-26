@@ -243,7 +243,7 @@ function resizePanel(draw, height, returning) {
 // so the outgoing question folds into its own row in either direction.
 export function renderStack(index, state, t, select, draw) {
   const play = position !== undefined && !matchMedia("(prefers-reduced-motion: reduce)").matches
-  // Read the in-flight height before finishing a previous transition. Codex
+  // Read the in-flight height before finishing a previous transition. A reply
   // can replace the waiting state before the card has finished shrinking.
   const height = play && panel.getBoundingClientRect().height
   for (const animation of motion) animation.finish()

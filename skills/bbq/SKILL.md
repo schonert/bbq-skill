@@ -10,4 +10,4 @@ Read and follow the [shared interview workflow](../../plugin/skills/interview/SK
 
 Keep the project read-only throughout the interview, corrections and review. Consult code and existing documents for facts. Do not edit files, maintain a glossary, propose writing an ADR, or start implementation. The panel saves session state separately so the user can stop and resume.
 
-Give the user a concise summary of confirmed decisions, trade-offs and unresolved questions after they confirm the review. If they stop, give the saved `bbq resume SESSION_ID` command, written the way this harness invokes skills instead.
+After confirmation, summarize the decisions, trade-offs and unresolved questions. If the user stops, give them `bbq resume SESSION_ID` with the saved ID and the host’s skill syntax. Use the plain skill name if the syntax is unknown.

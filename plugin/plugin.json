@@ -2,13 +2,13 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "bbq",
   "version": "0.7.2",
-  "description": "Work through a design with Codex one decision at a time. Choose BBQ for a read-only interview or BBQ with Docs to record decisions in your project.",
+  "description": "Work through a design one decision at a time. Choose BBQ for a read-only interview or BBQ with Docs to record decisions in your project.",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "BBQ",
         "shortDescription": "Adaptive design interviews",
-        "longDescription": "Answer one question at a time. Codex adjusts the next questions to your answers. Choose BBQ with Docs to update your glossary and record approved decisions.",
+        "longDescription": "Review a recommendation, discuss the trade-offs and decide what to do. Each answer shapes the next question. Choose BBQ with Docs to update your glossary and record approved decisions.",
         "category": "Developer Tools",
         "capabilities": ["Interactive", "Read", "Write"],
         "defaultPrompt": "Use $bbq:interview to stress-test my plan in the BBQ panel.",

@@ -5,9 +5,9 @@ description: Run an interview in the BBQ panel. Ask one question at a time, adap
 
 # BBQ panel
 
-The invoking skill supplies the mode, either `bbq` or `bbq-with-docs`. For a direct `bbq:interview` request, use `bbq` unless the user explicitly requested documentation. Keep project files read-only for `bbq`. Only `bbq-with-docs` updates the glossary and writes individually approved decision records.
+The invoking skill supplies the mode, either `bbq` or `bbq-with-docs`. If the user invokes this workflow directly, use `bbq` unless they explicitly request documentation. Keep project files read-only for `bbq`. Only `bbq-with-docs` updates the glossary and writes individually approved decision records.
 
-Use this task as the interviewer. Adapt to your harness as described in [Work with your harness](#work-with-your-harness). Use the panel for every question, clarification and final review. Never answer on the user's behalf. Do not start implementation.
+Conduct the interview in the current conversation. [Adapt to the tools available](#work-with-your-harness). Use the panel for every question, clarification and final review. Never answer on the user's behalf. Do not start implementation.
 
 Read the project's instructions. Resolve facts from the code and existing docs yourself. Map the decisions, prerequisites, conflicting terms, exceptions and concrete edge cases. Keep track of branches that still need a decision. An empty queue alone doesn't mean you're finished.
 
@@ -16,17 +16,16 @@ Read the project's instructions. Resolve facts from the code and existing docs y
 Both skills show the current question between the previous answer and a possible follow-up. The follow-up assumes Yes. Previewing a question never counts as an answer.
 
 - For a new topic, call BBQ's `start_interview` with `skill`, a short `title` and an initial `questions` array. Use the user's language. Lead with one short, self-contained decision in `question`. Put any scenario or constraints in the optional `context` shown underneath. Give a specific `recommendation` and a brief `why` that explains the main reason or trade-off. Both are always visible. Yes accepts exactly the recommendation.
-- Start promptly. Include a short prepared path if ready, then fill it while the user reads. Call `show_interview` once with the returned `session`.
-- On an explicit resume request, recover the session ID from the request or the current thread. Read it with `wait_for_answer` using just `session`. If the saved `skill` differs from the invocation, leave the session alone and give the correct resume command. If stopped, call `resume_interview` with `skill`, `session` and the saved `revision`. Reopen the same session and continue from its current question, pending answer or review.
-- If tools are missing, the panel doesn't connect or the user requests a browser link, use the fallback below. Never answer through a browser automation tool.
+- Start promptly. Include a short prepared path if ready, then fill it while the user reads.
+- On an explicit resume request, recover the session ID from the request or the current conversation. Read it with `wait_for_answer` using just `session`. If the saved `skill` differs from the invocation, leave the session alone and give the correct resume command. If stopped, call `resume_interview` with `skill`, `session` and the saved `revision`. Continue from the current question, pending answer or review.
+- For a new or resumed interview, call `show_interview` once with the returned `session`. Go straight to the [local fallback](#local-fallback) if the host lacks MCP Apps support or the user requests a browser link. Also use it if the panel doesn't connect. Never answer through a browser automation tool.
 
 ## Work with your harness
 
-- Write commands the way this harness invokes skills, such as `$bbq` in Codex and `/bbq` in Claude. If you don't know the form, use the plain skill name. The commands below omit the prefix.
-- Look for tools on the `bbq` MCP server. The harness may prefix them (for example, `mcp__bbq__start_interview`) or load them on demand. Search for them before deciding they are missing.
-- If a finished background command calls you back, as in Claude, call `wait_for_answer` once after opening the panel. For later waits, run `node "$BBQ_CLI" watch SESSION_ID REVISION` in the background and end your turn. It exits with the new state when the user answers, stops or confirms. It returns `unopened` if nobody opens the panel within ten minutes.
-- Start a new watch after every plan, discussion or review you send, using the returned revision. Keep one running at a time. If rapid Yes clicks leave a still-valid path, watch from the new revision without republishing it. Stop the watch when the interview ends.
-- Otherwise, keep calling `wait_for_answer` as described below.
+- Use the host’s skill syntax when giving the user a command. If the syntax is unknown, give the plain skill name. The examples below omit any prefix.
+- Look for tools on the `bbq` MCP server. The host may prefix tool names or load them on demand. Check the available tools before using the [CLI fallback](#local-fallback).
+- Call `wait_for_answer` after opening the panel. If the host can resume your turn when a background command finishes and the local CLI is available, use `node "$BBQ_CLI" watch SESSION_ID REVISION` for later waits. Otherwise, keep calling `wait_for_answer` as described in [Keep the queue relevant](#keep-the-queue-relevant).
+- When using `watch`, start one background command with the latest revision after each plan, discussion or review and end your turn. It returns the new state on an answer, stop or confirmation, or `unopened` if nobody opens the panel within ten minutes. If rapid Yes clicks leave a still-valid path, watch from the new revision without republishing it. Stop the watch when the interview ends.
 
 ## Stop and resume
 
@@ -74,10 +73,12 @@ If the user is exploring an idea, challenges the premise or asks to talk it thro
 
 ## Local fallback
 
-The build creates the CLI at `../../dist/bbq.cjs` relative to this file. Resolve the real path if linked. Set `BBQ_CLI` to that file's absolute path. For a missing tool run `node "$BBQ_CLI" TOOL_NAME` with a single JSON object on stdin using a quoted heredoc. Use the same names and fields as above. Include the invoking `skill` on start and resume. Read a session with `{"session":"…"}` or wait with `{"session":"…","after":1}`. Run the wait to completion using the shell session handle as needed.
+The build creates the CLI at `../../dist/bbq.cjs` relative to this file. Resolve the real path if linked. Set `BBQ_CLI` to that file's absolute path. Use the same session data directory for the CLI and the MCP server, including any `BBQ_DATA` override.
 
-If `show_interview` is missing, the first wait returns `unopened` or the user requests a browser link, run `node "$BBQ_CLI" serve SESSION_ID` in a separate terminal with a short yield, or as a background command.
+For a missing interview tool, run `node "$BBQ_CLI" TOOL_NAME` with a single JSON object on standard input. Pass the JSON literally so the shell cannot expand its contents. Use the same names and fields as above. Include the invoking `skill` on start and resume. Read a session with `{"session":"…"}` or wait with `{"session":"…","after":1}`. Let each wait finish before starting another.
 
-If the user requested a link or the harness has no browser panel, give them the full private URL once, including its fragment. Tell them to open it on the machine running BBQ. Otherwise, open the full URL in the harness's browser panel using a tool such as `open_in_codex`.
+For the browser panel, run `node "$BBQ_CLI" serve SESSION_ID` in a separate terminal or as a background command. Use it when the host cannot display the panel, `show_interview` is missing, the first wait returns `unopened` or the user requests a link.
+
+If the user requests a link or the host has no built-in browser, give them the full private URL once, including its fragment. Tell them to open it on the machine running BBQ. Otherwise, open the full URL in the host’s built-in browser.
 
 Keep the server running during the interview and use the same wait and plan commands. Reuse the running server on subsequent timeouts. End it after completion or pause. If neither interface is available, preserve the session and report the blocker with its resume command.

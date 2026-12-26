@@ -2,7 +2,7 @@ import { command } from "./host.js"
 
 const en = ({ name, use }) => ({
   stop: "Stop", stopHint: "Stop and save your place", stopped: "Interview stopped",
-  saved: skill => "Your place is saved. Use " + use(skill) + " in this thread to resume.",
+  saved: skill => "Your place is saved. Use " + use(skill) + " in this conversation to resume.",
   loading: "Opening your interview…", history: "History", decisions: "Your answers",
   findAnswer: "Search history", noMatches: "No matching answers", sendChange: "Send change request",
   question: "Question", ready: "prepared", recommendation: "Recommendation",
@@ -20,8 +20,8 @@ const en = ({ name, use }) => ({
   preparing: "Preparing the next step…",
   review: "Review your decisions", confirm: "Confirm decisions", changes: "Request a change…",
   completed: "Decisions confirmed", conflict: "This step has changed. Check the latest answer before continuing.",
-  failed: "Couldn’t reach BBQ. Reconnect or resume this interview in the original thread.", retry: "Retry",
-  paused: skill => (name ?? "The agent") + " hasn’t checked in recently. To continue, resume this interview with " + use(skill) + " in the original thread.",
+  failed: "Couldn’t reach BBQ. Reconnect or resume this interview in the original conversation.", retry: "Retry",
+  paused: skill => (name ?? "The agent") + " hasn’t checked in recently. Resume with " + use(skill) + " in the original conversation.",
   empty: "Start with " + use("bbq") + " and a topic. Use " + use("bbq-with-docs") + " to update project documentation too.",
   update: "Update the desktop app to use the BBQ panel.",
 })

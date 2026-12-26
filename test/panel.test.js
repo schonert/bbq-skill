@@ -1727,7 +1727,7 @@ test("Claude sessions name Claude and its slash commands, fit an inline host and
   await frame.locator(":root[data-inline]").waitFor()
   assert.equal(await frame.locator("main").evaluate(node => node.offsetHeight),640)
   await frame.getByRole("button",{name:"Stop"}).click()
-  await frame.getByText("/bbq in this thread").waitFor()
+  await frame.getByText("/bbq in this conversation").waitFor()
   assert.equal(await frame.getByText(/Codex|\$bbq/).count(),0)
   const other = await connectClient(t, dir, "some-mcp-client")
   const {revision} = (await other.callTool({name:"wait_for_answer",arguments:{session}})).structuredContent
@@ -1740,7 +1740,7 @@ test("Claude sessions name Claude and its slash commands, fit an inline host and
   const again = await page.context().browser().newPage()
   const {frame:neutral} = await appHost(again,other,reopened)
   await neutral.getByRole("button",{name:"Stop"}).click()
-  await neutral.getByText("Use bbq in this thread").waitFor()
+  await neutral.getByText("Use bbq in this conversation").waitFor()
   assert.equal(await neutral.getByText(/Codex|Claude/).count(),0)
 })
 

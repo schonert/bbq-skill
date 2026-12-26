@@ -15,4 +15,4 @@ Read the project's documentation conventions and the domain-modeling skill if in
 - Pause documentation during a discussion. Leave tentative messages, unselected choices and skipped decisions out of the docs. Reconcile affected definitions and records after corrections. Preserve unrelated work.
 - Include documentation changes in the final review. After confirmation, report the changed files and unresolved decisions. Do not implement the design.
 
-On Stop, halt edits immediately. Leave changes already made in place and give the saved `bbq-with-docs resume SESSION_ID` command, written the way this harness invokes skills.
+On Stop, halt edits immediately and leave changes already made in place. Give the user `bbq-with-docs resume SESSION_ID` with the saved ID and the host’s skill syntax. Use the plain skill name if the syntax is unknown.
