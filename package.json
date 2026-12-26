@@ -1,9 +1,22 @@
 {
   "name": "bbq-skill",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "description": "Two interview skills, a local MCP server and an interactive panel for thinking through decisions.",
   "repository": "github:schonert/bbq-skill",
+  "bbq": {
+    "externalSkills": {
+      "grilling": {
+        "version": "latest",
+        "path": "skills/productivity/grilling"
+      },
+      "domain-modeling": {
+        "version": "latest",
+        "path": "skills/engineering/domain-modeling",
+        "references": ["GLOSSARY-FORMAT.md", "ADR-FORMAT.md"]
+      }
+    }
+  },
   "type": "module",
   "bin": {
     "bbq-skill": "cli.mjs"
@@ -21,7 +34,9 @@
     "plugin/assets/bbq.svg",
     "plugin/assets/Inter-OFL.txt",
     "plugin/assets/Lucide-LICENSE.txt",
+    "plugin/assets/Matt-Pocock-skills-LICENSE.txt",
     "plugin/dist/bbq.cjs",
+    "plugin/dist/mattpocock/*.md",
     "plugin/dist/upstream.json",
     "plugin/dist/panel.html",
     "docs/setup.md"
@@ -31,6 +46,7 @@
   },
   "scripts": {
     "bundle": "node build.mjs",
+    "skills:check": "node scripts/update-skills.mjs",
     "pack:release": "npm run bundle && npm pack",
     "setup": "npm run bundle && node setup.mjs",
     "setup:claude": "npm run bundle && node setup.mjs claude",
@@ -43,7 +59,7 @@
     "@openai/mcp-extensions": "0.3.0",
     "esbuild": "0.28.2",
     "lucide": "1.88.0",
-    "mattpocock-skills": "https://codeload.github.com/mattpocock/skills/tar.gz/688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+    "mattpocock-skills": "github:mattpocock/skills#main",
     "playwright": "1.65.2",
     "zod": "4.6.6"
   },

@@ -8,7 +8,7 @@ import { parseArgs } from "node:util"
 import pkg from "./package.json" with { type: "json" }
 import { latestRelease, stable } from "./release.mjs"
 import { prepareSetup, profile, refreshCodex, skillNames } from "./setup.mjs"
-import { installReferences } from "./upstream.mjs"
+import { verifyReferences } from "./upstream.mjs"
 
 const home = resolve(process.env.BBQ_HOME || join(homedir(), ".local", "share", "bbq"))
 const root = join(home, "current")
@@ -19,7 +19,7 @@ bbq-skill setup codex|claude
 bbq-skill update
 
 Setup installs BBQ and links only bbq and bbq-with-docs into ~/.agents/skills by default.
-Setup and update fetch missing private references from mattpocock/skills on GitHub.
+Each release includes the original grilling and domain-modeling instructions privately.
 Use --skills-dir to choose a harness's skill directory, or --no-links for direct paths.
 The optional Codex and Claude Code installers also register the MCP server.
 Update refreshes the shared installation used by all harnesses.`
@@ -56,7 +56,7 @@ function stage(dir, codexProfiles) {
 }
 
 // Git installs contain the launcher. Always resolve the release, even when npm
-// reuses a cached checkout. The release handles its own skill dependencies.
+// reuses a cached checkout. Local release archives work offline.
 async function runLatest(previous) {
   const { version, url, digest } = await latestRelease()
   if (previous && version.localeCompare(previous.version, "en", { numeric: true }) < 0) {
@@ -112,7 +112,7 @@ async function run() {
   const next = join(temp, "next"), backup = join(temp, "previous")
   try {
     stage(next, [...profiles])
-    await installReferences(next, previous && root)
+    verifyReferences(next)
     if (previous) renameSync(root, backup)
     try {
       renameSync(next, root)

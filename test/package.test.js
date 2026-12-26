@@ -11,12 +11,12 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import pkg from "../package.json" with { type: "json" }
 import { openStore } from "../src/interview.js"
 import { updateCache } from "../src/updates.js"
-import { originals, release, upstreamURL } from "./release-fixture.js"
+import { originals, release } from "./release-fixture.js"
 
 const json = path => JSON.parse(readFileSync(path,"utf8"))
 const sample = {title:"Test", questions:[{question:"Continue?",recommendation:"Continue."}]}
 
-test("the archive fetches private skills once and updates offline after npx cache removal", async t => {
+test("the archive installs private skills offline and updates after npx cache removal", async t => {
   const home = mkdtempSync(join(tmpdir(),"bbq-package-"))
   t.after(() => rmSync(home,{recursive:true,force:true}))
   const cache = join(home,"npm-cache")
@@ -31,42 +31,28 @@ test("the archive fetches private skills once and updates offline after npx cach
     assert.ok(files.includes(file),file)
   }
   assert.ok(!files.some(path=>/^(node_modules|src|test|\.codex)\/|\.sqlite$/.test(path)))
-  for (const path of Object.keys(originals)) assert.ok(!files.includes("plugin/" + path),path)
+  for (const path of Object.keys(originals)) assert.ok(files.includes("plugin/" + path),path)
   assert.deepEqual(files.filter(path=>path.endsWith("SKILL.md")).sort(),[
     "plugin/skills/interview/SKILL.md","skills/bbq-with-docs/SKILL.md","skills/bbq/SKILL.md"
   ])
   assert.equal(pack.version,pkg.version)
-  const log = join(home,"requests")
-  const preload = join(home,"upstream.mjs")
+  const preload = join(home,"offline.mjs")
   writeFileSync(preload, `
-    import { appendFileSync } from "node:fs"
-    import { upstreamResponse } from ${JSON.stringify(import.meta.resolve("./release-fixture.js"))}
-    globalThis.fetch = async url => {
-      appendFileSync(${JSON.stringify(log)}, url + "\\n")
-      if (process.env.OFFLINE) throw new Error("Offline")
-      if (process.env.BAD_DOWNLOAD) return new Response("wrong bytes")
-      return upstreamResponse(url)
-    }
+    globalThis.fetch = async url => { throw new Error("Unexpected request to " + url) }
   `)
   env.NODE_OPTIONS = "--import=" + pathToFileURL(preload)
   const run = (...args) => execFileSync("npx",["--yes","./"+pack.filename,...args],{env,cwd:home,encoding:"utf8",stdio:"pipe"})
   const root = join(home,".local/share/bbq/current")
   const first = join(home,".agents/skills")
   const custom = join(home,"another harness/skills")
-  env.OFFLINE = "1"
-  assert.throws(()=>run("setup"),/Cannot install mattpocock/)
-  assert.equal(existsSync(root),false)
-  assert.equal(existsSync(first),false)
-  delete env.OFFLINE
-  writeFileSync(log,"")
   run("setup","--no-links")
   assert.equal(existsSync(first),false)
-  assert.deepEqual(readFileSync(log,"utf8").trim().split("\n").sort(),Object.values(originals).map(file=>upstreamURL+file).sort())
+  const manifest = json(join(root,"plugin/dist/upstream.json"))
+  assert.ok(json("package-lock.json").packages["node_modules/mattpocock-skills"].resolved.endsWith("#" + manifest.commit))
+  assert.deepEqual(Object.keys(manifest.hashes).sort(),Object.keys(originals).sort())
   for (const [file,source] of Object.entries(originals)) {
     assert.deepEqual(readFileSync(join(root,"plugin",file)),readFileSync(join("node_modules/mattpocock-skills",source)))
   }
-  writeFileSync(log,"")
-  env.OFFLINE = "1"
   run("setup")
   run("setup","--skills-dir",custom)
   for (const dir of [first,custom]) assert.deepEqual(readdirSync(dir).sort(),["bbq","bbq-with-docs"])
@@ -88,22 +74,20 @@ test("the archive fetches private skills once and updates offline after npx cach
   rmSync(cache,{recursive:true})
   run("update")
   rmSync(cache,{recursive:true})
-  assert.equal(readFileSync(log,"utf8"),"")
   assert.equal(existsSync(stale),false)
 
-  // Only refetch a damaged file. A wrong download must not replace the installation.
-  delete env.OFFLINE
+  // A local archive repairs a damaged private file without contacting the source.
   const upstream = "dist/mattpocock/grilling.md"
   const grilling = join(root,"plugin",upstream)
+  execFileSync("tar",["-xzf",pack.filename],{cwd:home})
+  const unpacked = join(home,"package")
+  writeFileSync(join(unpacked,"plugin",upstream),"wrong bytes")
+  const broken = spawnSync(process.execPath,[join(unpacked,"cli.mjs"),"update"],{env,encoding:"utf8"})
+  assert.equal(broken.status,1)
+  assert.match(broken.stderr,/checksum.*grilling/)
+  assert.deepEqual(readFileSync(grilling),readFileSync(join("node_modules/mattpocock-skills",originals[upstream])))
   writeFileSync(grilling,"damaged")
-  writeFileSync(stale,"keep on failure")
-  env.BAD_DOWNLOAD = "1"
-  assert.throws(()=>run("update"),/checksum mismatch/)
-  assert.equal(readFileSync(stale,"utf8"),"keep on failure")
-  assert.equal(readFileSync(grilling,"utf8"),"damaged")
-  delete env.BAD_DOWNLOAD
   run("update")
-  assert.equal(readFileSync(log,"utf8"),(upstreamURL + originals[upstream] + "\n").repeat(2))
   assert.deepEqual(readFileSync(grilling),readFileSync(join("node_modules/mattpocock-skills",originals[upstream])))
   assert.equal(existsSync(stale),false)
   assert.equal(readFileSync(independent,"utf8"),"User's own grilling skill")

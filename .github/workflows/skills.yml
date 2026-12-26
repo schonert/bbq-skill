@@ -1,0 +1,72 @@
+name: Update external skills
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+concurrency: bbq-skill-updates
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    if: github.repository == 'schonert/bbq-skill' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Start with the released code so an upstream change cannot ship
+      # unrelated work still in progress on main.
+      - name: Find the current BBQ release
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.base.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check the files used by BBQ and prepare a patch if needed
+        id: skills
+        run: npm run skills:check -- --release
+      - name: Test and pack the locked revision
+        if: steps.skills.outputs.changed == 'true'
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium webkit
+          npm test
+          BBQ_BROWSER=webkit npm test
+          npm run pack:release
+      # A tag pushed with GITHUB_TOKEN does not start the push workflow.
+      # Publish the tested archive here, with credentials only in this step.
+      - name: Publish the skill update
+        if: steps.skills.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_TAG: ${{ steps.base.outputs.tag }}
+          REVISION: ${{ steps.skills.outputs.commit }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$BASE_TAG"
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          base=$(git rev-parse HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- package.json package-lock.json plugin/plugin.json
+          git commit -m "Update BBQ skills to mattpocock/skills@${REVISION:0:12} for $tag"
+          git tag "$tag"
+          gh auth setup-git
+          refs=("refs/tags/$tag")
+          if [[ "$base" = "$GITHUB_SHA" ]]; then refs+=("HEAD:refs/heads/main"); fi
+          git push --atomic origin "${refs[@]}"
+          gh release create "$tag" "bbq-skill-$version.tgz" --verify-tag --title "BBQ $version" \
+            --notes "Updates the private skill files from [mattpocock/skills](https://github.com/mattpocock/skills/tree/$REVISION)."

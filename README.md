@@ -36,7 +36,7 @@ Install the latest stable [GitHub release](https://github.com/schonert/bbq-skill
 npx github:schonert/bbq-skill setup
 ```
 
-Setup links only `bbq` and `bbq-with-docs` into `~/.agents/skills` and prints the local MCP configuration. It downloads [`grilling`][grilling] and [`domain-modeling`][domain-modeling] privately from Matt’s repository. Existing skills stay untouched. Once installed, interviews work offline.
+Setup links only `bbq` and `bbq-with-docs` into `~/.agents/skills` and prints the local MCP configuration. Each release includes Matt’s original [`grilling`][grilling] and [`domain-modeling`][domain-modeling] instructions privately inside BBQ. Your other skills stay untouched. A downloaded release archive works offline.
 
 Use `--skills-dir PATH` for another skill directory or `--no-links` to get the file paths without creating links.
 
@@ -59,7 +59,7 @@ With `bbq-with-docs`, Matt’s [`domain-modeling` skill][domain-modeling] helps 
 
 ## How BBQ uses Matt’s skills
 
-Both BBQ modes use the same [`grilling` instructions][grilling] that [`grill-me`][grill-me-source] calls. [`grill-with-docs`][with-docs] and `bbq-with-docs` also use [`domain-modeling`][domain-modeling]. Your agent reads the original files from the version pinned in [package.json](package.json). The [setup guide](docs/setup.md#private-skill-dependencies) explains where they live.
+Both BBQ modes use the same [`grilling` instructions][grilling] that [`grill-me`][grill-me-source] calls. [`grill-with-docs`][with-docs] and `bbq-with-docs` also use [`domain-modeling`][domain-modeling]. BBQ checks for changes hourly and publishes a new patch release after the tests pass. Run `bbq update` to install the latest tested versions. The [setup guide](docs/setup.md#private-skill-dependencies) explains where the files live.
 
 BBQ presents each round one card at a time and adds **prepared follow-ups, editable answers and saved sessions**. While you read, your agent can prepare up to five questions. Choose **Yes** and the next prepared question appears immediately. If you skip, disagree or revise an answer, your agent checks which questions still apply.
 
@@ -132,7 +132,9 @@ npm test
 
 The tests rebuild the plugin and exercise the session store, MCP tools, panel, browser fallback and setup using temporary data. Use `npm run bundle` to rebuild without installing. Run `npm run pack:release` to build the release archive. You can [try it locally](docs/setup.md#install-the-package) before publishing.
 
-`npm ci` installs the pinned `mattpocock-skills` development dependency. The build prepares the private references for the checkout and calculates the checksums used by setup. Only the commit and checksums go into the release archive. To change the pin, update the GitHub archive URL and lockfile, review the upstream changes and run the tests.
+[`package.json`](package.json) lists both external skills as `latest` under `bbq.externalSkills`. They follow the `main` branch of [mattpocock/skills](https://github.com/mattpocock/skills). `npm ci` uses the exact Git commit in `package-lock.json`. The build bundles the four unmodified Markdown files, the MIT notice and a manifest with the commit and file checksums.
+
+Run `npm run skills:check` to compare the locked files against the latest upstream revision. The [Update external skills workflow](.github/workflows/skills.yml) runs hourly and on manual dispatch. Changes elsewhere in Matt’s repository have no effect. If a dependency changes, the workflow updates the lockfile, bumps the patch version and runs both browser suites before publishing. It starts from the latest BBQ release. When `main` still points to that release, it also advances `main`. Otherwise the patch ships on its own tag so unreleased work stays on `main`.
 
 The Git launcher needs no build or runtime dependencies. Keep the bundle step explicit. npm treats scripts named `build`, `prepare` or `prepack` as a reason to install development dependencies when fetching a Git package.
 
@@ -145,7 +147,7 @@ BBQ_BROWSER=webkit npm test
 
 ### Publish a release
 
-Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. On the tested commit on `main`, create and push a stable version tag such as `v0.8.0`.
+Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.9.0`.
 
 ```sh
 tag="v$(node -p "require('./package.json').version")"
@@ -157,9 +159,9 @@ The [GitHub Actions workflow](.github/workflows/test.yml) runs both browser suit
 
 ## Credits and licenses
 
-Matt Pocock maintains the [interview and documentation skills](https://github.com/mattpocock/skills). Setup retrieves the [original MIT notice](plugin/assets/Matt-Pocock-skills-LICENSE.txt) with the skills. The panel uses [Inter](plugin/assets/Inter-OFL.txt) and [Lucide](plugin/assets/Lucide-LICENSE.txt).
+Matt Pocock maintains the [interview and documentation skills](https://github.com/mattpocock/skills). Each release includes the [original MIT notice](plugin/assets/Matt-Pocock-skills-LICENSE.txt). The panel uses [Inter](plugin/assets/Inter-OFL.txt) and [Lucide](plugin/assets/Lucide-LICENSE.txt).
 
-[grill-me-source]: https://github.com/mattpocock/skills/blob/688f28b1fffc493a91d0d92f4a41ec1a8a853194/skills/productivity/grill-me/SKILL.md
-[grilling]: https://github.com/mattpocock/skills/blob/688f28b1fffc493a91d0d92f4a41ec1a8a853194/skills/productivity/grilling/SKILL.md
-[with-docs]: https://github.com/mattpocock/skills/blob/688f28b1fffc493a91d0d92f4a41ec1a8a853194/skills/engineering/grill-with-docs/SKILL.md
-[domain-modeling]: https://github.com/mattpocock/skills/blob/688f28b1fffc493a91d0d92f4a41ec1a8a853194/skills/engineering/domain-modeling/SKILL.md
+[grill-me-source]: https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md
+[grilling]: https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md
+[with-docs]: https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md
+[domain-modeling]: https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/SKILL.md
