@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -11,12 +11,12 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import pkg from "../package.json" with { type: "json" }
 import { openStore } from "../src/interview.js"
 import { updateCache } from "../src/updates.js"
-import { release } from "./release-fixture.js"
+import { originals, release, upstreamURL } from "./release-fixture.js"
 
 const json = path => JSON.parse(readFileSync(path,"utf8"))
 const sample = {title:"Test", questions:[{question:"Continue?",recommendation:"Continue."}]}
 
-test("the npm archive installs offline and updates multiple harnesses after npx cache removal", async t => {
+test("the archive fetches private skills once and updates offline after npx cache removal", async t => {
   const home = mkdtempSync(join(tmpdir(),"bbq-package-"))
   t.after(() => rmSync(home,{recursive:true,force:true}))
   const cache = join(home,"npm-cache")
@@ -26,20 +26,53 @@ test("the npm archive installs offline and updates multiple harnesses after npx 
   }
   const [pack] = JSON.parse(execFileSync("npm",["pack","--json","--ignore-scripts","--pack-destination",home],{env}))
   const files = pack.files.map(entry=>entry.path)
-  for (const file of ["cli.mjs","release.mjs",".agents/plugins/marketplace.json","plugin/dist/bbq.cjs","plugin/dist/panel.html",
+  for (const file of ["cli.mjs","release.mjs","upstream.mjs",".agents/plugins/marketplace.json","plugin/dist/bbq.cjs","plugin/dist/panel.html","plugin/dist/upstream.json",
     "plugin/skills/interview/SKILL.md","skills/bbq/SKILL.md","skills/bbq-with-docs/SKILL.md"]) {
     assert.ok(files.includes(file),file)
   }
   assert.ok(!files.some(path=>/^(node_modules|src|test|\.codex)\/|\.sqlite$/.test(path)))
+  for (const path of Object.keys(originals)) assert.ok(!files.includes("plugin/" + path),path)
+  assert.deepEqual(files.filter(path=>path.endsWith("SKILL.md")).sort(),[
+    "plugin/skills/interview/SKILL.md","skills/bbq-with-docs/SKILL.md","skills/bbq/SKILL.md"
+  ])
   assert.equal(pack.version,pkg.version)
-  const run = (...args) => execFileSync("npx",["--yes","./"+pack.filename,...args],{env,cwd:home,encoding:"utf8"})
+  const log = join(home,"requests")
+  const preload = join(home,"upstream.mjs")
+  writeFileSync(preload, `
+    import { appendFileSync } from "node:fs"
+    import { upstreamResponse } from ${JSON.stringify(import.meta.resolve("./release-fixture.js"))}
+    globalThis.fetch = async url => {
+      appendFileSync(${JSON.stringify(log)}, url + "\\n")
+      if (process.env.OFFLINE) throw new Error("Offline")
+      if (process.env.BAD_DOWNLOAD) return new Response("wrong bytes")
+      return upstreamResponse(url)
+    }
+  `)
+  env.NODE_OPTIONS = "--import=" + pathToFileURL(preload)
+  const run = (...args) => execFileSync("npx",["--yes","./"+pack.filename,...args],{env,cwd:home,encoding:"utf8",stdio:"pipe"})
   const root = join(home,".local/share/bbq/current")
   const first = join(home,".agents/skills")
   const custom = join(home,"another harness/skills")
+  env.OFFLINE = "1"
+  assert.throws(()=>run("setup"),/Cannot install mattpocock/)
+  assert.equal(existsSync(root),false)
+  assert.equal(existsSync(first),false)
+  delete env.OFFLINE
+  writeFileSync(log,"")
   run("setup","--no-links")
   assert.equal(existsSync(first),false)
+  assert.deepEqual(readFileSync(log,"utf8").trim().split("\n").sort(),Object.values(originals).map(file=>upstreamURL+file).sort())
+  for (const [file,source] of Object.entries(originals)) {
+    assert.deepEqual(readFileSync(join(root,"plugin",file)),readFileSync(join("node_modules/mattpocock-skills",source)))
+  }
+  writeFileSync(log,"")
+  env.OFFLINE = "1"
   run("setup")
   run("setup","--skills-dir",custom)
+  for (const dir of [first,custom]) assert.deepEqual(readdirSync(dir).sort(),["bbq","bbq-with-docs"])
+  const independent = join(first,"grilling","SKILL.md")
+  mkdirSync(dirname(independent))
+  writeFileSync(independent,"User's own grilling skill")
   const {bbq} = json(join(root,"mcp.json")).mcpServers
   const [server] = bbq.args
   assert.equal(server,join(root,"plugin/dist/bbq.cjs"))
@@ -55,7 +88,27 @@ test("the npm archive installs offline and updates multiple harnesses after npx 
   rmSync(cache,{recursive:true})
   run("update")
   rmSync(cache,{recursive:true})
+  assert.equal(readFileSync(log,"utf8"),"")
   assert.equal(existsSync(stale),false)
+
+  // Only refetch a damaged file. A wrong download must not replace the installation.
+  delete env.OFFLINE
+  const upstream = "dist/mattpocock/grilling.md"
+  const grilling = join(root,"plugin",upstream)
+  writeFileSync(grilling,"damaged")
+  writeFileSync(stale,"keep on failure")
+  env.BAD_DOWNLOAD = "1"
+  assert.throws(()=>run("update"),/checksum mismatch/)
+  assert.equal(readFileSync(stale,"utf8"),"keep on failure")
+  assert.equal(readFileSync(grilling,"utf8"),"damaged")
+  delete env.BAD_DOWNLOAD
+  run("update")
+  assert.equal(readFileSync(log,"utf8"),(upstreamURL + originals[upstream] + "\n").repeat(2))
+  assert.deepEqual(readFileSync(grilling),readFileSync(join("node_modules/mattpocock-skills",originals[upstream])))
+  assert.equal(existsSync(stale),false)
+  assert.equal(readFileSync(independent,"utf8"),"User's own grilling skill")
+  rmSync(cache,{recursive:true})
+  delete env.NODE_OPTIONS
   for (const directory of [first,custom]) {
     for (const name of ["bbq","bbq-with-docs"]) {
       const link = realpathSync(join(directory,name))

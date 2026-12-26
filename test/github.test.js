@@ -29,7 +29,7 @@ test("Git launchers install verified releases without a build or registry and pr
   const repo = join(home, "source")
   mkdirSync(repo)
   writeFileSync(join(repo, "package.json"), JSON.stringify({ ...pkg, version: "0.0.1" }))
-  for (const file of ["cli.mjs", "setup.mjs", "release.mjs"]) copyFileSync(file, join(repo, file))
+  for (const file of ["cli.mjs", "setup.mjs", "release.mjs", "upstream.mjs"]) copyFileSync(file, join(repo, file))
   const git = (...args) => execFileSync("git", args, { cwd: repo, env })
   git("init", "--quiet")
   git("add", ".")
@@ -39,7 +39,9 @@ test("Git launchers install verified releases without a build or registry and pr
   const preload = join(home, "github.mjs")
   writeFileSync(preload, `
     import { readFileSync } from "node:fs"
+    import { upstreamResponse, upstreamURL } from ${JSON.stringify(import.meta.resolve("./release-fixture.js"))}
     globalThis.fetch = async url => {
+      if (url.startsWith(upstreamURL)) return upstreamResponse(url)
       if (url === "https://api.github.com/repos/schonert/bbq-skill/releases/latest") {
         return new Response(readFileSync(${JSON.stringify(metadata)}))
       }

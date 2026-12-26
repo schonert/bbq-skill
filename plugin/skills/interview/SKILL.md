@@ -1,6 +1,6 @@
 ---
 name: interview
-description: Help the user think through an idea, plan or decision in the BBQ panel. Ask one question at a time, challenge assumptions and review the decisions.
+description: Present Matt Pocock’s grilling interviews in the BBQ panel. Use domain-modeling for BBQ with Docs.
 ---
 
 # BBQ panel
@@ -11,17 +11,18 @@ If the user explicitly invokes `bbq update` or `bbq-with-docs update` in the hos
 
 If an active interview ends with an `update` field, add one short line after the summary or resume command. Mention `update.latest` and give `bbq update` in the host’s syntax. Do not interrupt an interview, check GitHub yourself or install an update without an explicit request.
 
-## Run an interview
+## Load the required skills
 
-The invoking skill supplies the mode, either `bbq` or `bbq-with-docs`. If the user invokes this workflow directly, use `bbq` unless they explicitly request documentation. Leave the user's files untouched for `bbq`. Only `bbq-with-docs` updates the glossary and writes individually approved decision records.
+Before preparing questions or resuming, read and follow the linked originals from Matt Pocock’s skills. Resolve links from this file’s real directory. For direct panel invocations, default to `bbq` unless the user requests documentation.
 
-Conduct the interview in the current conversation. [Adapt to the tools available](#work-with-your-harness). Use the panel for every question, clarification and final review. Never answer on the user's behalf or carry out the plan.
+- Both modes require [grilling](../../dist/mattpocock/grilling.md). For `bbq`, leave the user’s files untouched.
+- For `bbq-with-docs`, also read [domain-modeling](../../dist/mattpocock/domain-modeling.md). Resolve its format guides from that same directory. Update the glossary as decisions settle and get approval in the panel before writing, replacing or deleting each decision record. Pause edits during discussions and on Stop.
 
-Start with the user's idea, however rough. An interview can be about a personal choice, a piece of writing, a business decision, a product or anything else. No repository, files or finished plan are required. If the goal is unclear, make the first question about what the user wants to achieve.
+Use these private files even if the host offers skills with the same names. If a required file is missing, stop before starting or resuming. Name the missing file and advise rerunning BBQ setup for that harness, or `npm ci` and `npm run bundle` for a development checkout.
 
-Use the conversation and relevant material to establish facts yourself. A draft might answer a question about an essay. For a software change, read applicable project instructions, code and docs. Leave unrelated files alone.
+## Present the interview
 
-Challenge assumptions and let the user decide the trade-offs. Map which choices depend on earlier answers, look for exceptions and keep track of unresolved branches even when the queue is empty. If a choice needs evidence that isn't available yet, note what would settle it and leave it open.
+Let `grilling` determine the questions, recommendations and when to review. The panel replaces its numbered chat format. Present each round one card at a time in the current conversation. Route clarifications and final confirmation through the panel. A rough idea is enough to start. No project or repository is required. Never carry out the plan.
 
 ## Open once
 
@@ -70,11 +71,11 @@ If the user is exploring an idea, challenges the premise or asks to talk it thro
 
 ## Keep the queue relevant
 
-1. Outside a discussion, preserve the `current` question. Prepare up to five follow-ups. For **each** step check its relevance assuming the user accepted **every** preceding recommendation, including the current one. Stop the prepared path at any uncertainty. A prepared answer is never a decision.
+1. Outside a discussion, preserve the `current` question. Queue up to five follow-ups, starting with the rest of the current `grilling` round. For each preview, check that it would still apply if Yes accepted every preceding recommendation. A later round can only become current after the user settles its prerequisites. A preview never settles a decision.
 2. To change the path, call `plan_questions` with `session`, the latest `revision` and `questions`. If `current` exists, send only the conditional path (empty clears it). If null, send the new current question first, then its conditional path. The whole prepared path is replaced. Do not republish an identical plan.
 3. Call `wait_for_answer` with `session` and `after` set to the last revision. Wait inside the tool. Repeat on `unchanged`. On `unopened` use the browser fallback. Continue waiting between answers without requiring a chat reply. Respect an explicit pause or stop. On `disconnected` the panel has been absent for five minutes. Leave the interview saved and give the matching resume command. On a conflict, work from the returned state immediately. Never replay a stale plan.
 4. Read **all** new answers, including rapid Yes clicks. Recheck the remaining path, add newly relevant follow-ups and remove or rewrite obsolete ones. Other, Skip and corrections suspend the path. Review `discarded` before sending a fresh plan. A skip leaves a decision unsettled. Revisit it when useful or call it out in the final review. Ask clarifications through the panel. When earlier decisions change, inspect `reconsider` and include in `retain` only the IDs of later answers that still apply. Reopen dependent questions. Acknowledge and reconcile any `feedback` added to a review.
-5. Keep the next step available first. Check facts while the user reads. For `bbq-with-docs` only, apply the invoking skill's documentation guidance to settled decisions.
+5. Keep the next step available first. For `bbq-with-docs` only, apply `domain-modeling` to settled decisions. Reconcile documentation after corrections and preserve unrelated work.
 6. When no relevant questions or discussions remain and `current` is null, call `review_interview` with `session`, `revision`, a concise `summary` and any `retain` IDs. Continue waiting for edits or feedback. Only `done: true` confirms the review. Briefly report the outcome and stop. Confirmation applies to the decisions alone.
 
 ## Write the review

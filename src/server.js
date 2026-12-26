@@ -64,7 +64,7 @@ function result(value) {
 
 async function connect() {
   const server = new McpServer({ name: pkg.name, version: pkg.version }, {
-    instructions: "Follow the interview skill. A rough idea is enough to start. No project or repository is required. Leave the user's files untouched for bbq. Only bbq-with-docs includes documentation edits. Use plain chat replies in discuss_question. Offer choices as soon as the alternatives are clear. A button or explicit typed decision settles a discussion. Use record_agreement for the latter and continue without asking again. Keep checking wait_for_answer until the user confirms or stops. A stopped interview stays saved until explicitly resumed."
+    instructions: "Follow the BBQ panel skill and read its private grilling instructions before starting or resuming. For bbq-with-docs also read its domain-modeling instructions. Leave the user's files untouched for bbq. A rough idea is enough to start. No project or repository is required. Use plain chat replies in discuss_question. Offer choices as soon as the alternatives are clear. A button or explicit typed decision settles a discussion. Use record_agreement for the latter and continue without asking again. Keep checking wait_for_answer until the user confirms or stops. A stopped interview stays saved until explicitly resumed."
   })
   const host = () => identify(server.server.getClientVersion())
   for (const [name, op] of Object.entries(operations)) {

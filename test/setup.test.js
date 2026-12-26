@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 
 function temporaryHome(t) {
@@ -18,6 +18,20 @@ function assertSkillLinks(profile) {
     assert.equal(realpathSync(join(skill, "../../plugin/skills/interview/SKILL.md")), resolve("plugin/skills/interview/SKILL.md"))
   }
 }
+
+test("the panel links to the original skills and their format guides outside skill discovery", () => {
+  const links = file => [...readFileSync(file, "utf8").matchAll(/\]\((\.[^)]+\.md)\)/g)]
+    .map(([, path]) => realpathSync(resolve(dirname(file), path)))
+  const panel = resolve("plugin/skills/interview/SKILL.md")
+  for (const name of ["bbq", "bbq-with-docs"]) {
+    assert.ok(links(join("skills", name, "SKILL.md")).includes(panel))
+  }
+  const dir = resolve("plugin/dist/mattpocock")
+  const grilling = join(dir, "grilling.md"), docs = join(dir, "domain-modeling.md")
+  assert.deepEqual(links(panel).sort(), [docs, grilling])
+  assert.deepEqual(links(docs).sort(), [join(dir,"ADR-FORMAT.md"), join(dir,"GLOSSARY-FORMAT.md")])
+  assert.deepEqual(readFileSync("plugin/assets/Matt-Pocock-skills-LICENSE.txt"), readFileSync("node_modules/mattpocock-skills/LICENSE"))
+})
 
 test("Codex and Claude point both skills at the same BBQ server", () => {
   const json = file => JSON.parse(readFileSync(file, "utf8"))

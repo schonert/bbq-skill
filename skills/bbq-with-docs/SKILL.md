@@ -1,17 +1,16 @@
 ---
 name: bbq-with-docs
-description: Stress-test an idea, plan or decision in the BBQ panel while updating a glossary and recording approved decisions. Use when the user wants documentation or resumes a BBQ with Docs session.
+description: Run Matt Pocock’s grilling and domain-modeling skills in the BBQ panel. Use when the user wants a glossary and approved decision records or resumes a BBQ with Docs session.
 allowed-tools: mcp__bbq__*
 ---
 
 # BBQ with Docs
 
-Read and follow the [shared interview workflow](../../plugin/skills/interview/SKILL.md) with `skill` set to `bbq-with-docs`. If that path doesn't resolve, follow this skill folder's symlink first. Use the same value when resuming. Use plain chat messages in `discuss_question`. Offer choices as soon as the directions are clear. For an explicit typed decision, use `record_agreement` and continue without asking again.
+Follow the [panel instructions](../../plugin/skills/interview/SKILL.md) with `skill` set to `bbq-with-docs`. They load BBQ’s private `grilling` and `domain-modeling` dependencies for both new and resumed interviews. Resolve this folder’s symlink first if needed.
 
-Follow the user's documentation conventions and consult the domain-modeling skill if installed. If the destination is unclear, use the panel to establish where the documents belong before writing. Keep the next question available while documenting settled decisions.
+Use `domain-modeling` for terminology, glossary entries and decision records. Follow the user’s documentation conventions. If the destination is unclear, establish it through the panel before writing. Keep the next question available while documenting settled decisions.
 
-- Update the existing glossary as terminology settles. If there is no convention, use `GLOSSARY.md` and create it only when a term needs a definition.
-- Offer a decision record through the panel for a consequential trade-off. Write one only if the user accepts. Use the subject's own vocabulary and follow nearby records, including architecture decision records (ADRs) where applicable. Otherwise use a numbered Markdown file in `docs/adr/` with the context, decision and consequences.
+- Get explicit approval through the panel before writing, replacing or deleting each decision record.
 - Pause documentation during a discussion. Leave tentative messages, unselected choices and skipped decisions out of the docs. Reconcile affected definitions and records after corrections. Preserve unrelated work.
 - Include documentation changes in the final review. After confirmation, report the changed files and unresolved decisions. Do not carry out the plan.
 

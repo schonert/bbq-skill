@@ -1,6 +1,6 @@
 # Set up BBQ
 
-BBQ ships two skills, the shared interview instructions, a local MCP server and the panel in one npm package. You need Node.js 24 or newer and npm. You can use any harness that can read the skill instructions and either call local MCP tools or run shell commands.
+The BBQ package contains two skills, the [panel instructions](../plugin/skills/interview/SKILL.md), a local MCP server and the panel. Setup downloads Matt Pocock’s [original skills](#private-skill-dependencies) for private use by BBQ. You need Node.js 24 or newer and npm. You can use any harness that can read the skill instructions and either call local MCP tools or run shell commands.
 
 ## Install the package
 
@@ -12,7 +12,7 @@ npx github:schonert/bbq-skill setup
 
 npm fetches the launcher from the public GitHub repository. The launcher downloads the latest stable [BBQ release](https://github.com/schonert/bbq-skill/releases), checks its SHA-256 digest against GitHub’s release metadata and runs the installer from that archive. You don’t need a GitHub or npm account.
 
-For an offline install or a specific version, use the prebuilt `.tgz` attached to the release. You can also build one locally with `npm ci` and `npm run pack:release` in the checkout. In the examples below, replace `github:schonert/bbq-skill` with the archive path, for example `npx ./bbq-skill-0.8.0.tgz setup`. A local archive only needs Node.js and npm.
+For a specific version, use the prebuilt `.tgz` attached to the release. You can also build one locally with `npm ci` and `npm run pack:release` in the checkout. In the examples below, replace `github:schonert/bbq-skill` with the archive path, for example `npx ./bbq-skill-0.8.0.tgz setup`. A fresh install from an archive needs Node.js, npm and access to `raw.githubusercontent.com`.
 
 If you prefer a global command, run `npm install -g github:schonert/bbq-skill` once, then `bbq-skill setup`. The global command fetches the latest stable package each time you run `bbq-skill setup` or `bbq-skill update`.
 
@@ -29,6 +29,14 @@ Choose the setup that suits your harness. You can run setup for multiple harness
 | [Codex](#codex) with plugin registration | `npx github:schonert/bbq-skill setup codex` |
 
 Setup leaves conflicting skill directories and links untouched. If your skills already point at a development checkout, see [Switch from a checkout](#switch-from-a-checkout).
+
+## Private skill dependencies
+
+Only `bbq` and `bbq-with-docs` appear in your skills directory. Both read Matt Pocock’s `grilling` instructions. The documentation mode also reads `domain-modeling` and its glossary and decision record guides.
+
+On first setup, BBQ fetches those four Markdown files and the MIT license directly from [mattpocock/skills](https://github.com/mattpocock/skills) at the commit pinned in the package. It checks each file against the SHA-256 digest in the release before activating the installation. The files retain their original contents. The instructions live in `current/plugin/dist/mattpocock/` and the license lives in `current/plugin/assets/`. Any separate installations of Matt’s skills stay independent.
+
+Interviews work offline. Setup and updates reuse files that match the release checksums and download only missing or changed files. If a download or verification fails, the previous installation stays in place. Check access to `raw.githubusercontent.com` and rerun the same command.
 
 ## Manual setup
 
@@ -89,7 +97,7 @@ To continue a saved interview, use `$bbq resume SESSION_ID` or `$bbq-with-docs r
 
 ## Update or remove
 
-Run the following command on the machine where you installed BBQ. To update offline, use `npx ./bbq-skill-0.8.0.tgz update` with the new archive’s filename.
+Run the following command on the machine where you installed BBQ. To update from a local archive, use `npx ./bbq-skill-0.8.0.tgz update` with the new archive’s filename. This works offline when all [private dependencies](#private-skill-dependencies) still match.
 
 ```sh
 npx github:schonert/bbq-skill update

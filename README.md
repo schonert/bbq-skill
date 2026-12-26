@@ -5,7 +5,7 @@
 
 # bbq-skill
 
-BBQ brings [Matt Pocock’s `grill-me` workflow][grill-me] to an interactive panel. Start with a rough idea, a plan you want challenged or a decision you’re stuck on. Your agent asks one question at a time, recommends an answer and explains why.
+BBQ gives [Matt Pocock’s `grilling` skill][grilling] an interactive panel. Start with a rough idea, a plan you want challenged or a decision you’re stuck on. Your agent asks one question at a time, recommends an answer and explains why.
 
 **One sentence is enough to start.** You don’t need a project, a repository or a written plan.
 
@@ -36,7 +36,9 @@ Install the latest stable [GitHub release](https://github.com/schonert/bbq-skill
 npx github:schonert/bbq-skill setup
 ```
 
-Setup links the skills into `~/.agents/skills` and prints the local MCP configuration. Use `--skills-dir PATH` for another skill directory or `--no-links` to get the file paths without creating links.
+Setup links only `bbq` and `bbq-with-docs` into `~/.agents/skills` and prints the local MCP configuration. It downloads [`grilling`][grilling] and [`domain-modeling`][domain-modeling] privately from Matt’s repository. Existing skills stay untouched. Once installed, interviews work offline.
+
+Use `--skills-dir PATH` for another skill directory or `--no-links` to get the file paths without creating links.
 
 See the [setup guide](docs/setup.md) for [any harness](docs/setup.md#manual-setup), including the optional [Claude Code](docs/setup.md#claude-code) and [Codex](docs/setup.md#codex) installers.
 
@@ -53,17 +55,15 @@ Choose a skill using your agent’s usual syntax and tell it what you’re think
 
 > Use `bbq-with-docs` to decide how our cooperative admits new members. Record the rules we agree on in our handbook.
 
-The optional documentation workflow builds on Matt’s [`grill-with-docs`][with-docs]. It follows your documentation conventions, including architecture decision records (ADRs) where applicable. It consults [`domain-modeling`][domain-modeling] if installed and defaults to `GLOSSARY.md` and `docs/adr/` when no convention exists.
+With `bbq-with-docs`, Matt’s [`domain-modeling` skill][domain-modeling] helps your agent clarify terminology, update your glossary and identify decisions worth recording. The agent follows your documentation conventions, including architecture decision records (ADRs) where applicable.
 
-## How `bbq-skill` builds on `grill-me`
+## How BBQ uses Matt’s skills
 
-The [`grill-me` skill][grill-me-source] calls [`grilling`][grilling] to run interviews in rounds. Each round covers the questions you can answer now. Your decisions determine which questions come next.
+Both BBQ modes use the same [`grilling` instructions][grilling] that [`grill-me`][grill-me-source] calls. [`grill-with-docs`][with-docs] and `bbq-with-docs` also use [`domain-modeling`][domain-modeling]. Your agent reads the original files from the version pinned in [package.json](package.json). The [setup guide](docs/setup.md#private-skill-dependencies) explains where they live.
 
-BBQ adds **prepared follow-ups, editable answers and saved sessions**. While you read, your agent can prepare up to five questions that assume you’ll accept each recommendation. Choose **Yes** and the next prepared question appears immediately. If you skip, disagree or revise an answer, your agent checks which questions still apply.
+BBQ presents each round one card at a time and adds **prepared follow-ups, editable answers and saved sessions**. While you read, your agent can prepare up to five questions. Choose **Yes** and the next prepared question appears immediately. If you skip, disagree or revise an answer, your agent checks which questions still apply.
 
 For a product example, follow the team invitation question through the [interview](docs/interview.png), [discussion](docs/discussion.png) and [next question on mobile](docs/mobile.png).
-
-The [panel instructions](plugin/skills/interview/SKILL.md) are self-contained. You don’t need to install `grill-me` or `grilling` separately.
 
 ## Talk through a decision
 
@@ -130,7 +130,9 @@ npx playwright install chromium
 npm test
 ```
 
-The tests rebuild the plugin and exercise the session store, MCP tools, panel, browser fallback and setup using temporary data. Use `npm run bundle` to rebuild without installing. Run `npm run pack:release` to build a standalone archive. You can [try it locally](docs/setup.md#install-the-package) before publishing.
+The tests rebuild the plugin and exercise the session store, MCP tools, panel, browser fallback and setup using temporary data. Use `npm run bundle` to rebuild without installing. Run `npm run pack:release` to build the release archive. You can [try it locally](docs/setup.md#install-the-package) before publishing.
+
+`npm ci` installs the pinned `mattpocock-skills` development dependency. The build prepares the private references for the checkout and calculates the checksums used by setup. Only the commit and checksums go into the release archive. To change the pin, update the GitHub archive URL and lockfile, review the upstream changes and run the tests.
 
 The Git launcher needs no build or runtime dependencies. Keep the bundle step explicit. npm treats scripts named `build`, `prepare` or `prepack` as a reason to install development dependencies when fetching a Git package.
 
@@ -155,9 +157,8 @@ The [GitHub Actions workflow](.github/workflows/test.yml) runs both browser suit
 
 ## Credits and licenses
 
-The interview and documentation workflows come from [Matt Pocock’s skills](https://github.com/mattpocock/skills). This repository includes the [original MIT notice](plugin/assets/Matt-Pocock-skills-LICENSE.txt). The panel uses [Inter](plugin/assets/Inter-OFL.txt) and [Lucide](plugin/assets/Lucide-LICENSE.txt).
+Matt Pocock maintains the [interview and documentation skills](https://github.com/mattpocock/skills). Setup retrieves the [original MIT notice](plugin/assets/Matt-Pocock-skills-LICENSE.txt) with the skills. The panel uses [Inter](plugin/assets/Inter-OFL.txt) and [Lucide](plugin/assets/Lucide-LICENSE.txt).
 
-[grill-me]: https://github.com/mattpocock/skills/blob/688f28b1fffc493a91d0d92f4a41ec1a8a853194/docs/productivity/grill-me.md
 [grill-me-source]: https://github.com/mattpocock/skills/blob/688f28b1fffc493a91d0d92f4a41ec1a8a853194/skills/productivity/grill-me/SKILL.md
 [grilling]: https://github.com/mattpocock/skills/blob/688f28b1fffc493a91d0d92f4a41ec1a8a853194/skills/productivity/grilling/SKILL.md
 [with-docs]: https://github.com/mattpocock/skills/blob/688f28b1fffc493a91d0d92f4a41ec1a8a853194/skills/engineering/grill-with-docs/SKILL.md
