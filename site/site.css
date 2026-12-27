@@ -16,6 +16,7 @@
   --canvas: light-dark(#efede9, #181819);
   --gutter: clamp(16px, 5vw, 36px);
   --column: min(46rem, 100% - var(--gutter) * 2);
+  --prose: min(34rem, 100% - var(--gutter) * 2);
   font-family: Inter, system-ui, sans-serif;
   color: var(--ink);
   background: var(--page);
@@ -83,6 +84,9 @@ nav a[href="#demos"] svg { width: 10px; height: 10px; fill: currentColor }
 .intro {
   position: relative;
   z-index: 1;
+  /* Start at the text column and let the longer sentence extend to the right. */
+  width: fit-content;
+  margin-inline: calc((100% - var(--prose)) / 2) var(--gutter);
   margin-block: clamp(96px, 14vh, 166px) clamp(76px, 12vh, 136px);
 }
 h1 {
@@ -99,6 +103,7 @@ h1 {
   text-wrap: balance;
   color: var(--subtle);
 }
+.intro p > span { white-space: nowrap }
 a[data-preview] { display: inline-flex; align-items: center; gap: 3px }
 #original { color: var(--detail); text-decoration-color: color-mix(in srgb, currentColor 50%, transparent) }
 .hovercard {
@@ -251,7 +256,7 @@ a[data-preview] { display: inline-flex; align-items: center; gap: 3px }
 .caption button { flex: none; gap: 6px; min-height: 40px; letter-spacing: inherit }
 #demo-note em { color: var(--detail); text-wrap: pretty }
 
-.prose { width: min(34rem, 100% - var(--gutter) * 2); margin-inline: auto }
+.prose { width: var(--prose); margin-inline: auto }
 #install {
   margin-block-end: clamp(88px, 13vh, 144px);
   color: var(--detail);
