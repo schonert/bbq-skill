@@ -47,6 +47,7 @@
   },
   "scripts": {
     "bundle": "node build.mjs",
+    "site": "npm run bundle && node site/build.mjs",
     "skills:check": "node scripts/update-skills.mjs",
     "pack:release": "npm run bundle && npm pack",
     "setup": "npm run bundle && node setup.mjs",

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BBQ — Think it through, one question at a time</title>
+  <meta name="description" content="Turn a rough idea into a series of decisions with your AI agent. Try a short, interactive BBQ interview and install the skills for Codex, Claude Code or another agent.">
+  <link rel="canonical" href="https://schonert.github.io/bbq-skill/">
+  <meta property="og:url" content="https://schonert.github.io/bbq-skill/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="BBQ — Think it through, one question at a time">
+  <meta property="og:description" content="Try an interactive interview, then bring your own idea to your AI agent.">
+  <meta property="og:image" content="https://schonert.github.io/bbq-skill/cover.jpg">
+  <meta property="og:image:alt" content="BBQ asks whether the newest team invitation should replace an older one.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="./inter.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    try {
+      const mode = localStorage.getItem("bbq-theme")
+      if (mode === "light" || mode === "dark") document.documentElement.style.colorScheme = mode
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="./site.css">
+  <script src="./site.js" defer></script>
+</head>
+<body>
+  <header>
+    <nav aria-label="Main">
+      <button id="theme" aria-label="Switch theme"></button>
+      <a href="#demos"><i data-icon="Play"></i>Demos</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/schonert/bbq-skill">GitHub<i data-icon="ArrowUpRight"></i></a>
+    </nav>
+  </header>
+  <main>
+    <div class="intro">
+      <h1>Think it through,<br>one question at a time.</h1>
+      <p>BBQ is an interactive interview with your AI agent,<br class="wide">
+        built on Matt Pocock’s
+        <span class="credit"><a id="original" href="https://github.com/mattpocock/skills" aria-expanded="false" aria-controls="skills">original skills</a>
+          <span id="skills" hidden>
+            <a href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md">
+              <strong>grilling<i data-icon="ArrowUpRight"></i></strong>
+              Tests your assumptions.
+            </a>
+            <a href="https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/SKILL.md">
+              <strong>domain-modeling<i data-icon="ArrowUpRight"></i></strong>
+              Records terms and decisions.
+            </a>
+          </span>
+        </span>.</p>
+    </div>
+
+    <section id="demos" aria-label="Try a scripted interview">
+      <noscript>Enable JavaScript to try the interactive demos.</noscript>
+      <div class="toolbar column">
+        <div role="tablist" aria-label="Interview persona"></div>
+        <div class="arrows">
+          <button id="prev" aria-label="Previous demo"><i data-icon="ArrowLeft"></i></button>
+          <button id="next" aria-label="Next demo"><i data-icon="ArrowRight"></i></button>
+        </div>
+      </div>
+      <div class="track"></div>
+      <div class="caption column">
+        <p>Scripted demo<span>. Answers stay in this tab.</span></p>
+        <button id="restart"><i data-icon="RotateCcw"></i>Restart demo</button>
+      </div>
+    </section>
+
+    <section id="install" class="prose" aria-labelledby="install-title">
+      <h2 id="install-title">Install BBQ</h2>
+      <p>Choose your agent and run the command in your terminal. You’ll need Node.js 24 or newer, npm, Git and tar.</p>
+      <div role="group" aria-label="Choose your agent">
+        <button data-agent="codex" aria-pressed="true">Codex</button>
+        <button data-agent="claude" aria-pressed="false">Claude Code</button>
+        <button data-agent="" aria-pressed="false">Other</button>
+      </div>
+      <div class="command">
+        <code>npx github:schonert/bbq-skill setup codex</code>
+        <button id="copy" aria-label="Copy install command"><i data-icon="Copy"></i></button>
+        <span role="status"></span>
+      </div>
+      <p id="prompt">Start a new thread in Codex. One sentence is enough.</p>
+      <blockquote>“<span>$bbq</span> Help me start a supper club without leaving all the work to the host.”</blockquote>
+      <p>Use <code>bbq</code> to talk through a decision. Choose <code>bbq-with-docs</code> if you’d also like your agent to keep a glossary and ask before writing each decision record.</p>
+      <p><a href="https://github.com/schonert/bbq-skill/blob/main/docs/setup.md">Read the setup guide<i data-icon="ArrowUpRight"></i></a></p>
+    </section>
+  </main>
+  <footer class="prose">
+    <a href="https://github.com/schonert/bbq-skill">GitHub<i data-icon="ArrowUpRight"></i></a>
+    <a href="https://github.com/schonert/bbq-skill/blob/main/CHANGELOG.md">Changelog<i data-icon="ArrowUpRight"></i></a>
+    <a href="https://github.com/schonert/bbq-skill/releases">Releases<i data-icon="ArrowUpRight"></i></a>
+  </footer>
+</body>
+</html>

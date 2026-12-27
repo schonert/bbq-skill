@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a GitHub Pages site with interactive, scripted BBQ interviews for storytellers, developers, lawyers and designers. Edit the examples in `site/demos.yml`.
+
 ## 0.14.0
 
 - A new closing card offers **Wrap up** to review your decisions or **Keep going** to open a chat with three follow-ups on the current topic. You can also type your own.

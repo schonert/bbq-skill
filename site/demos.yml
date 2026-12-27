@@ -1,0 +1,95 @@
+- persona: Storyteller
+  title: The last letter
+  questions:
+    - question: Should the reader know the letter is a forgery?
+      context: Ten years after her father’s funeral, Mara gets a letter in his handwriting.
+      recommendation: Yes. Open with someone forging it by lamplight.
+      why: The more comfort Mara finds in it, the more we worry about her.
+      otherwise:
+        question: What should make Mara suspect the letter is a fake?
+        recommendation: Give her a nickname her father never used.
+        why: It’s a tiny mistake that only Mara would notice.
+    - question: Should we see the forger’s face?
+      recommendation: No. Show a hand struggling to get the signature right.
+      why: We can see how much this costs the writer without knowing who they are.
+    - question: Who sent the letter?
+      choices: [Her brother, An old friend, A stranger]
+  more:
+    - question: Should Mara write back?
+      recommendation: Yes. Have her ask the one question she never dared to ask in person.
+    - question: Where should the next scene take place?
+      recommendation: At the post office, just before it closes.
+    - question: Should we ever read the whole letter?
+      recommendation: No. Let the lines Mara rereads tell us what she misses.
+
+- persona: Developer
+  title: Team invitations
+  questions:
+    - question: Should a new invitation cancel the previous link?
+      context: Sam was invited as an editor. The team now wants Sam to be a viewer.
+      recommendation: Yes. Keep only the newest link active for Sam on this team.
+      why: Otherwise the old link could still give Sam editing rights.
+      otherwise:
+        question: What permissions should an older link grant?
+        recommendation: Look up Sam’s current role when the link opens.
+        why: That lets old emails work without restoring old permissions.
+    - question: What should Sam see on the old link?
+      recommendation: Explain that the invitation changed and point Sam to the latest email.
+      why: A generic error would leave Sam guessing which link to try.
+    - question: Who can resend the invitation?
+      choices: [A team admin, The original sender, Either]
+  more:
+    - question: Should the new link expire?
+      recommendation: Yes. Give Sam a week, then offer a way to request a fresh invitation.
+    - question: Should we log role changes?
+      recommendation: Yes. Record the new role and who changed it.
+    - question: What if Sam already joined?
+      recommendation: Take Sam to the team page and show the current role.
+
+- persona: Lawyer
+  title: A mock trial
+  questions:
+    - question: Should you open with the missing eleven minutes?
+      context: One witness saw the train leave at 8:04, another at 8:15. The station clock had stopped.
+      recommendation: Yes. Start with the clock, then tell the story of the two witnesses.
+      why: One concrete detail gives the jury a way to follow both accounts.
+      otherwise:
+        question: Which witness should the jury meet first?
+        recommendation: Start with the porter who checked the platform clock.
+        why: The porter gives the audience a reason to remember the time.
+    - question: Should you show a photo of the clock?
+      recommendation: Yes. Use a single photograph of the whole platform.
+      why: Seeing the sight lines helps the audience understand what each person saw.
+    - question: How should the opening end?
+      choices: [Return to the clock, Compare the accounts, Ask a question]
+  more:
+    - question: Should you rehearse with a timer?
+      recommendation: Yes. Leave room to pause after each time of day.
+    - question: How many times should you mention the delay?
+      recommendation: Twice. Once when introducing the clock and once near the end.
+    - question: What should you ask a practice audience?
+      recommendation: Ask them to sketch the timeline from memory.
+
+- persona: Designer
+  title: A quieter inbox
+  questions:
+    - question: Should the inbox open on unread messages only?
+      context: The whole support team shares an inbox.
+      recommendation: No. Show all open requests and mark the unread ones.
+      why: If a teammate gets interrupted after opening a request, it stays in the queue.
+      otherwise:
+        question: How will teammates find a message they’ve already read?
+        recommendation: Keep a visible shortcut to all open requests.
+        why: People need a way back when they’ve read something too quickly.
+    - question: Should replies move a thread to the top?
+      recommendation: Yes. Use the time of the latest customer reply.
+      why: Internal notes shouldn’t bury someone who is waiting for an answer.
+    - question: What should an empty inbox say?
+      choices: [You’re all caught up, No open requests, Inbox empty]
+  more:
+    - question: Should the inbox show a message count?
+      recommendation: Yes. Count unresolved requests so the number matches the list.
+    - question: How should the team spot urgent work?
+      recommendation: Give urgent requests a short text label next to the subject.
+    - question: Should closing a message offer an undo?
+      recommendation: Yes. Make it easy to recover from an accidental click.

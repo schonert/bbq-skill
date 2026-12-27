@@ -7,6 +7,8 @@
 
 BBQ gives [Matt Pocock’s `grilling` skill][grilling] an interactive panel. Start with a rough idea, a plan you want challenged or a decision you’re stuck on. Your agent asks one question at a time, recommends an answer and explains why.
 
+[Try a scripted interview in your browser](https://schonert.github.io/bbq-skill/#demos) without installing BBQ.
+
 **One sentence is enough to start.** You don’t need a project, a repository or a written plan.
 
 > Use `bbq` to help me start a neighborhood supper club without leaving all the work to the host.
@@ -150,6 +152,8 @@ npm test
 ```
 
 The tests rebuild the plugin and exercise the session store, MCP tools, panel, browser fallback and setup using temporary data. Use `npm run bundle` to rebuild without installing. For panel changes, refresh the browser tab after rebuilding. For server changes, restart `serve` and open the new link.
+
+Run `npm run site` to build the GitHub Pages site with the current panel. The [site guide](site/README.md) explains how to add a persona, preview the site and test the demos.
 
 To add a panel language, copy [`en.json`](src/locales/en.json) or [`da.yml`](src/locales/da.yml) into [`src/locales`](src/locales) under a new language code, such as `fr.yml`. Use one `.json`, `.yml` or `.yaml` file per language. Translate the values, keep all keys and placeholders, then run `npm run bundle`. The build validates the translations and supplies the available `language` choices for `start_interview` and `resume_interview`. To list them over MCP or the CLI, call `list_languages` with `{}`.
 
