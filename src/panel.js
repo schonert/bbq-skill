@@ -355,8 +355,14 @@ function discussion(turns, card) {
   answerForm(card)
 }
 
-function question(card) {
-  if (editing) screen.append(element("p", t.editing + " " + (state.answers.indexOf(card) + 1), "muted"))
+function question(card, mobile) {
+  if (editing) {
+    const label = t.editing + " " + (state.answers.indexOf(card) + 1)
+    if (mobile) {
+      step.hidden = false
+      step.textContent = label
+    } else screen.append(element("p", label, "muted"))
+  }
   if (card.discussion) return discussion(card.discussion, card)
   heading(card.question)
   if (card.context) screen.append(element("p", card.context, "context"))
@@ -503,10 +509,10 @@ function render(readingPosition) {
   const index = questionIndex()
   const active = state.answers[index] ?? state.current
   const showNeighbors = !inHistory && !state.stopped && state.current && !active?.discussion
-  renderStack(showNeighbors ? index : null, state, t, selectQuestion, () => renderPanel(readingPosition))
+  renderStack(showNeighbors ? index : null, state, t, selectQuestion, options => renderPanel(readingPosition, options))
 }
 
-function renderPanel(readingPosition) {
+function renderPanel(readingPosition, { mobile = false, fade = true } = {}) {
   if (document.activeElement === history) history.blur()
   fieldSize?.disconnect()
   contentSize.disconnect()
@@ -514,7 +520,7 @@ function renderPanel(readingPosition) {
     historyQuery = ""
     historyTop = 0
   }
-  screen.classList.toggle("changed", Boolean(announcement.textContent))
+  screen.classList.toggle("changed", fade && Boolean(announcement.textContent))
   screen.classList.toggle("reviewing", Boolean(state.summary && !editing && !state.stopped))
   screen.replaceChildren()
   document.title = state.title + " · BBQ"
@@ -552,7 +558,7 @@ function renderPanel(readingPosition) {
     const back = button(t.returnToQuestion + " " + (state.answers.length + 1), () => selectQuestion(state.answers.length), "preview-back")
     back.prepend(icon(ArrowLeft))
     screen.append(back)
-  } else if (editing) question(state.answers.find(item => item.id === editing))
+  } else if (editing) question(state.answers.find(item => item.id === editing), mobile)
   else if (inHistory) answerHistory()
   else if (state.summary) review()
   else if (state.current) {

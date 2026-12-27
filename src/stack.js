@@ -239,10 +239,46 @@ function resizePanel(draw, height, returning) {
   animate(paper, { opacity: [0, 1] }, { duration: 135, delay: 60, fill: "backwards", easing: "ease-out" })
 }
 
+// On phones the card fills the screen. Only the text changes pages, so
+// neither the header nor the answer controls need a moving copy.
+function changePhoneQuestion(draw, direction) {
+  const screen = paper.querySelector("#screen")
+  const text = () => screen.querySelectorAll(":scope > :not(.response, .previous-question)")
+  const previous = text()
+  const scroll = paper.scrollTop
+  draw({ mobile: true, fade: false })
+  const outgoing = document.createElement("div")
+  outgoing.className = "previous-question"
+  outgoing.inert = true
+  outgoing.setAttribute("aria-hidden", "true")
+  outgoing.append(...previous)
+  outgoing.querySelector("#recommendation")?.removeAttribute("id")
+  outgoing.style.top = -scroll + "px"
+  screen.prepend(outgoing)
+
+  const fade = { duration: 150, easing: "ease-out" }
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
+  const offset = px => "translateX(" + px * direction * (document.dir === "rtl" ? -1 : 1) + "px)"
+  const exit = { opacity: [1, 0] }
+  const enter = { opacity: [0, 1] }
+  if (!reduce) {
+    exit.transform = [offset(0), offset(-12)]
+    exit.filter = ["blur(0)", "blur(4px)"]
+    enter.filter = ["blur(4px)", "blur(0)"]
+  }
+  animate(outgoing, exit, { ...fade, fill: "forwards" }, () => outgoing.remove())
+  for (const node of text()) {
+    animate(node, enter, fade)
+    if (!reduce) animate(node, { transform: [offset(24), offset(0)] }, { duration: 220, easing: "ease-out" })
+  }
+}
+
 // Saving an answer changes its ID. Match adjacent cards by their position
 // so the outgoing question folds into its own row in either direction.
 export function renderStack(index, state, t, select, draw) {
-  const play = position !== undefined && !matchMedia("(prefers-reduced-motion: reduce)").matches
+  const single = getComputedStyle(main).getPropertyValue("--single-card")
+  const direction = index != null && position != null ? Math.sign(index - position) : 0
+  const play = !single && position !== undefined && !matchMedia("(prefers-reduced-motion: reduce)").matches
   // Read the in-flight height before finishing a previous transition. A reply
   // can replace the waiting state before the card has finished shrinking.
   const height = play && panel.getBoundingClientRect().height
@@ -269,6 +305,7 @@ export function renderStack(index, state, t, select, draw) {
     neighbor(below, index + 1, state, t, select)
   }
   position = index
+  if (single) return direction ? changePhoneQuestion(draw, direction) : draw({ mobile: true })
   if (!play) return draw()
   if (!moving) return resizePanel(draw, height, returning)
   draw()

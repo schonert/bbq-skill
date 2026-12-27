@@ -476,8 +476,10 @@ test("phone readers can scroll long questions, reply and revisit answers by touc
   }
   await accept.tap()
   await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
+  const header = await page.locator("header").boundingBox()
   await page.getByRole("button",{name:"Previous",exact:true}).tap()
   await page.getByRole("heading",{name:sample.questions[0].question}).waitFor()
+  assert.equal((await page.locator("header").boundingBox()).height,header.height)
   assert.equal(await page.locator(".neighbor:visible").count(),0)
   await page.getByText("Cancel",{exact:true}).tap()
   await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
@@ -502,6 +504,69 @@ test("phone readers can scroll long questions, reply and revisit answers by touc
   await send.tap()
   await page.getByText(text,{exact:true}).waitFor()
   assert.deepEqual(store.read(session).answers.map(a=>a.kind),["yes","other"])
+})
+
+test("phone questions start below the header and keep answers at the bottom", async t => {
+  const {page,dir} = await setup(t,"en-US","light",{...phone,reducedMotion:"no-preference"})
+  const {url} = await browserTab(t,dir,sample)
+  await page.goto(url)
+  const accept = page.getByRole("button",{name:"Accept",exact:true})
+  const positions = () => page.locator(".paper").evaluate(el => {
+    const box = el.getBoundingClientRect()
+    const heading = el.querySelector("#screen > h1").getBoundingClientRect()
+    const response = el.querySelector(".response").getBoundingClientRect()
+    return { top:heading.top - box.top, bottom:box.bottom - response.bottom, controls:response.top }
+  })
+  await accept.waitFor()
+  await waitForLayout(page)
+  const first = await positions()
+  assert.ok(first.top > 0 && first.top <= 24)
+  assert.equal(first.bottom,0)
+  await accept.tap()
+  await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
+  await waitForLayout(page)
+  assert.deepEqual(await positions(),first)
+  // Inspect the transition before it settles, then reverse it in place.
+  await page.getByRole("button",{name:"Previous",exact:true}).evaluate(button => {
+    button.click()
+    for (const animation of document.getAnimations()) {
+      animation.pause()
+      animation.currentTime = 60
+    }
+  })
+  assert.deepEqual(await positions(),first)
+  assert.ok(await page.locator("#screen > h1").evaluate(el => {
+    const incoming = el.getBoundingClientRect()
+    const outgoing = document.querySelector(".previous-question h1").getBoundingClientRect()
+    const opacity = node => Number(getComputedStyle(node).opacity)
+    const combined = opacity(el) + opacity(document.querySelector(".previous-question"))
+    return incoming.top === outgoing.top && incoming.left < outgoing.left && Math.abs(1 - combined) < .01
+  }))
+  assert.equal(await page.locator(".response").count(),1)
+  await page.getByRole("button",{name:"Cancel",exact:true}).tap()
+  await waitForLayout(page)
+  assert.deepEqual(await positions(),first)
+  await page.getByRole("textbox").tap()
+  await setVisualViewport(page,{height:344})
+  const typing = await positions()
+  assert.equal(typing.top,first.top)
+  assert.equal(typing.bottom,0)
+})
+
+test("phone discussion choices sit just above the reply area even for a short prompt", async t => {
+  const {page,dir} = await setup(t,"en-US","dark",phone)
+  const {url,store,session} = await browserTab(t,dir,sample)
+  const skipped = store.interact(session,{kind:"skip",id:store.read(session).current.id})
+  store.publish({session,revision:skipped.revision,message:"Who needs the alert?",choices:["The artist","The whole studio"]})
+  await page.goto(url)
+  const option = page.getByRole("button",{name:"The whole studio"})
+  await reachable(option)
+  const prompt = await page.locator(".prompt").boundingBox()
+  const header = await page.locator("header").boundingBox()
+  assert.ok(prompt.y - header.y - header.height <= 36)
+  const last = await option.boundingBox()
+  const reply = await page.locator(".response form").boundingBox()
+  assert.ok(reply.y >= last.y + last.height && reply.y - last.y - last.height <= 24)
 })
 
 test("phones keep both neighboring cards hidden before, during and after typing", async t => {

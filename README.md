@@ -63,7 +63,7 @@ Both BBQ modes use the same [`grilling` instructions][grilling] that [`grill-me`
 
 BBQ presents each round one card at a time and adds **prepared follow-ups, editable answers and saved sessions**. While you read, your agent can prepare up to five questions. Choose **Accept** to save the recommendation as your answer and see the next prepared question immediately. If you skip, disagree or revise an answer, your agent checks which questions still apply.
 
-For a product example, follow the team invitation question through the [interview](docs/interview.png), [discussion](docs/discussion.png) and [next question on mobile](docs/mobile.png).
+Follow one team invitation through the [interview](docs/interview.png) and [discussion](docs/discussion.png). On a phone, see the [same discussion](docs/discussion-mobile.png) and the [next question](docs/mobile.png).
 
 ## Talk through a decision
 
@@ -155,7 +155,7 @@ If Playwright reports missing system libraries on Linux, `npx playwright install
 
 ### Publish a release
 
-Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.12.1`.
+Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.12.2`.
 
 ```sh
 tag="v$(node -p "require('./package.json').version")"

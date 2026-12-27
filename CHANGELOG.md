@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.12.2
+
+- On phones, each question starts just below the header. Questions slide sideways as you move between them, while answer choices and the reply field stay at the bottom. With reduced motion enabled, questions crossfade in place.
+- The README now shows the same invitation decision on desktop and mobile, including the discussion and the next question.
+
 ## 0.12.1
 
 - Both interview modes now ask the agent to check that each recommendation answers just the question on its card, including prepared follow-ups.

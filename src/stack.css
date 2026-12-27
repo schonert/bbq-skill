@@ -126,7 +126,9 @@ main.stack:has(.reviewing) { min-height: 0 }
     min-height: 100%;
   }
   #screen:has(.response) > * { flex: none }
-  #screen:has(.response)::before { content: ""; margin-block-start: auto }
+  @media (pointer: fine) {
+    #screen:has(.response)::before { content: ""; margin-block-start: auto }
+  }
   .response {
     display: block;
     position: sticky;
@@ -150,7 +152,35 @@ main.stack:has(.reviewing) { min-height: 0 }
   .reviewing :is(.recap, .decisions) { min-height: 2lh }
   .response textarea { max-block-size: min(5lh + 20px, 35cqh) }
   @media (pointer: coarse) {
+    main.stack { --single-card: 1 }
     .stack .neighbor { display: none }
+    #screen:has(.response) { position: relative; isolation: isolate }
+    .stack .paper { overflow-x: hidden }
+    .previous-question {
+      position: absolute;
+      inset: 0 0 var(--response-height, 0px);
+      overflow: clip;
+      pointer-events: none;
+    }
+    /* Put spare space between the prompt and the answers. Let long
+       conversations scroll normally above the sticky reply field. */
+    #screen > .decision {
+      display: flex;
+      flex: 1 0 auto;
+      flex-direction: column;
+      gap: 16px;
+      padding: 0;
+      background: none;
+    }
+    .decision .choices { margin-block-start: auto }
+    /* The editing note replaces the navigation below the answer field. */
+    .response .note { min-height: 2lh; margin-block: 8px 0 }
+    /* Keep the header on one row when Cancel appears on small phones. */
+    @container (width < 21rem) {
+      header:has(#history span) { column-gap: 6px }
+      .tools:has(#history span) svg { display: none }
+      #history:has(span) { padding-inline: 4px }
+    }
     /* Expand on the first tap, before the keyboard changes the viewport. */
     .response:has(form:focus-within) .primary { display: none }
     .response form:focus-within textarea { max-block-size: min(5lh + 20px, 50cqh) }
@@ -172,8 +202,10 @@ main.stack:has(.reviewing) { min-height: 0 }
 @container viewport (height < 32rem) {
   #title { max-block-size: 2lh }
   /* When typing, give the keyboard space without losing the prompt. */
-  .stack:has(form:focus-within) .neighbor { display: none }
-  .stack .paper:has(.response) { padding-block-start: 10px }
+  @media (pointer: fine) {
+    .stack:has(form:focus-within) .neighbor { display: none }
+    .stack .paper:has(.response) { padding-block-start: 10px }
+  }
   .response { padding-block: 8px }
   .response:has(form:focus-within) :is(.primary, .navigation, .note) { display: none }
   .review:has(form:focus-within) .primary:disabled { display: none }
