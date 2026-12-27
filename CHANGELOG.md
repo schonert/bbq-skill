@@ -1,5 +1,9 @@
 # BBQ changelog
 
+## Unreleased
+
+- Agents now record changes as they work and include the accumulated entries in the GitHub release notes when publishing a new version.
+
 ## 0.12.0
 
 ### Interviews
