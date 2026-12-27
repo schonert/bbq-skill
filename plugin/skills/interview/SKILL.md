@@ -47,11 +47,19 @@ Use these private files even if the host offers skills with the same names. If a
 
 Let `grilling` determine the questions, recommendations and when to review. The panel replaces its numbered chat format. Present each round one card at a time in the current conversation. Route clarifications and final confirmation through the panel. A rough idea is enough to start. No project or repository is required. Never carry out the plan.
 
+### One decision per card
+
+Use the user's language. Ask one short, self-contained `question`. Put any necessary background in `context`. Write `recommendation` as a direct, standalone answer to that question alone. **Accept** saves that exact text as the answer (`kind: "yes"`). Use `why` to explain the main reason or trade-off.
+
+Before calling `start_interview` or `plan_questions`, check every card, including prepared follow-ups. Could the user agree with the answer but reject another part of the recommendation? Remove settled details and give each remaining independent decision its own card.
+
+For example, answer “Who can edit the guest list?” with “Only the hosts can edit the guest list.” Whether edits notify guests is a separate decision.
+
 ## Open once
 
 On phones, both skills show only the current card. On desktop, the panel also shows the previous answer and a possible follow-up when available. The follow-up assumes the user accepts the recommendation. Previewing a question never counts as an answer.
 
-- For a new topic, call BBQ's `start_interview` with `skill`, a short `title` and an initial `questions` array. Use the user's language. Lead with one short, self-contained decision in `question`. Put any scenario or constraints in the optional `context` shown underneath. Write `recommendation` as a specific decision that makes sense on its own. **Accept** saves that exact text as the answer (`kind: "yes"`). Explain the main reason or trade-off briefly in `why`.
+- For a new topic, call BBQ's `start_interview` with `skill`, a short `title` and an initial `questions` array.
 - Once the [startup check](#session-startup) is settled, start promptly. Include a short prepared path if ready, then fill it while the user reads.
 - On an explicit resume request, recover the session ID from the request or the current conversation. Read it with `wait_for_answer` using just `session`. If the saved `skill` differs from the invocation, leave the session alone and give the correct resume command. If stopped, call `resume_interview` with `skill`, `session` and the saved `revision`. Continue from the current question, pending answer or review.
 - For a new or resumed interview, call `show_interview` once with the returned `session`. Go straight to the [local fallback](#local-fallback) if the host lacks MCP Apps support or the user requests a browser link. Also use it if the panel doesn't connect. Never answer through a browser automation tool.

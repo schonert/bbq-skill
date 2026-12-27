@@ -11,8 +11,8 @@ const text = z.string().trim().min(1)
 const question = z.object({
   question: text.max(1600).describe("One short, self-contained decision question. Put background in context."),
   context: text.max(1600).optional().describe("Brief scenario or constraints shown below the question, if needed."),
-  recommendation: text.max(1600).describe("A specific decision that can stand alone. Accept saves this text as the user's answer."),
-  why: text.max(2400).optional()
+  recommendation: text.max(1600).describe("Give a standalone answer to this question alone. Accept saves it verbatim. Omit settled decisions and move any choice the user could make separately to its own card."),
+  why: text.max(2400).optional().describe("Explain the main reason or trade-off for this answer without introducing another decision.")
 }).strict()
 const session = z.string().uuid()
 const revision = z.number().int().nonnegative()

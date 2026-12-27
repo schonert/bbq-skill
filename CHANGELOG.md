@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.12.1
+
+- Both interview modes now ask the agent to check that each recommendation answers just the question on its card, including prepared follow-ups.
 - Agents now record changes as they work and include the accumulated entries in the GitHub release notes when publishing a new version.
 
 ## 0.12.0

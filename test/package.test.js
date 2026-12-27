@@ -131,7 +131,14 @@ test("the archive installs private skills offline and updates after npx cache re
     const check = tools.find(tool=>tool.name==="get_release_check")
     assert.ok(check.annotations.readOnlyHint)
     assert.deepEqual(check._meta.ui.visibility,["model"])
-    assert.match(tools.find(tool=>tool.name==="start_interview").description,/get_release_check/)
+    const starter = tools.find(tool=>tool.name==="start_interview")
+    const planner = tools.find(tool=>tool.name==="plan_questions")
+    assert.match(starter.description,/get_release_check/)
+    const card = starter.inputSchema.properties.questions.items
+    assert.deepEqual(planner.inputSchema.properties.questions.items,card)
+    for (const field of ["question","context","recommendation","why"]) {
+      assert.ok(card.properties[field].description?.trim(), "Missing guidance for " + field)
+    }
     const before = await client.callTool({name:check.name,arguments:{}})
     assert.deepEqual(before.structuredContent,{releaseCheck})
     assert.deepEqual(JSON.parse(before.content[0].text),{releaseCheck})
