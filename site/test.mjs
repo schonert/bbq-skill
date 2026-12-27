@@ -230,9 +230,10 @@ test("installation precedes the demos in the menu and on the page", async t => {
   }
 })
 
-test("the subtitle stays within the install column and uses two lines on desktop", async t => {
+test("the subtitle wraps naturally over three desktop lines within the install column", async t => {
   const page = await open(t)
   await page.evaluate(() => document.fonts.ready)
+  assert.equal(await page.locator(".intro p br").count(), 0)
   for (const width of [1360, 1008, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     const layout = await page.locator(".intro p").evaluate(p => {
@@ -248,7 +249,7 @@ test("the subtitle stays within the install column and uses two lines on desktop
     assert.equal(layout.left, layout.column.left)
     assert.equal(layout.right, layout.column.right)
     assert.ok(layout.credit <= layout.right && layout.right < width)
-    if (width >= 768) assert.equal(layout.lines, 2)
+    if (width >= 768) assert.equal(layout.lines, 3)
   }
 })
 

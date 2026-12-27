@@ -7,7 +7,7 @@
 - Added a Pitmaster demo and six examples from the BBQ panel, including saved interviews and decision records. Spaced out the menu and smoothed the FAQ and copy transitions.
 - Left-aligned the intro and moved installation above the demos. Reworked the five interviews and their summaries, animated both tab selectors and added previews to external links. Clarified feature descriptions and spaced the menu dividers.
 - Alternated images and text across seven feature rows, including how BBQ reconsiders prepared questions. Inset each heading and aligned the text toward its image. Split the site menu, smoothed demo loading and aligned the review fades with the panel dividers.
-- Kept the introduction within the same column as the headline and installation steps, with one sentence per line on desktop. All five demos now reconsider follow-ups when you type, skip or edit an answer and keep earlier decisions that still apply.
+- Enlarged the introduction and let it wrap naturally within the same column as the headline and installation steps. All five demos now reconsider follow-ups when you type, skip or edit an answer and keep earlier decisions that still apply.
 
 ## 0.14.0
 

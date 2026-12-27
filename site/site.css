@@ -94,10 +94,9 @@ h1 {
 }
 .intro > p {
   margin-top: 24px;
-  font-size: 1rem;
+  font-size: 1.3rem;
   line-height: 1.65;
   letter-spacing: -.04em;
-  text-wrap: balance;
   color: var(--subtle);
 }
 .intro p > span { white-space: nowrap }
