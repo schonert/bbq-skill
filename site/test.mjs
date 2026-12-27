@@ -230,22 +230,25 @@ test("installation precedes the demos in the menu and on the page", async t => {
   }
 })
 
-test("the intro keeps one sentence per line on desktop and fits narrow screens", async t => {
+test("the subtitle stays within the install column and uses two lines on desktop", async t => {
   const page = await open(t)
   await page.evaluate(() => document.fonts.ready)
-  for (const width of [1360, 1008, 390, 320]) {
+  for (const width of [1360, 1008, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
     const layout = await page.locator(".intro p").evaluate(p => {
       const box = p.getBoundingClientRect()
+      const column = document.querySelector("#install").getBoundingClientRect()
       return {
-        left: box.left, right: box.right, heading: document.querySelector("h1").getBoundingClientRect().left,
+        left: box.left, right: box.right, column, heading: document.querySelector("h1").getBoundingClientRect().left,
         lines: Math.round(box.height / parseFloat(getComputedStyle(p).lineHeight)),
         credit: p.querySelector("#original").getBoundingClientRect().right
       }
     })
     assert.equal(layout.left, layout.heading)
-    assert.ok(layout.right < width && layout.credit < width)
-    if (width >= 1008) assert.equal(layout.lines, 2)
+    assert.equal(layout.left, layout.column.left)
+    assert.equal(layout.right, layout.column.right)
+    assert.ok(layout.credit <= layout.right && layout.right < width)
+    if (width >= 768) assert.equal(layout.lines, 2)
   }
 })
 

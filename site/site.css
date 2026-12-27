@@ -84,9 +84,6 @@ nav a[href="#demos"] svg { width: 10px; height: 10px; fill: currentColor }
 .intro {
   position: relative;
   z-index: 1;
-  /* Start at the text column and let the longer sentence extend to the right. */
-  width: fit-content;
-  margin-inline: calc((100% - var(--prose)) / 2) var(--gutter);
   margin-block: clamp(96px, 14vh, 166px) clamp(76px, 12vh, 136px);
 }
 h1 {
@@ -97,9 +94,9 @@ h1 {
 }
 .intro > p {
   margin-top: 24px;
-  font-size: 1.125rem;
-  line-height: 1.55;
-  letter-spacing: -.027em;
+  font-size: 1rem;
+  line-height: 1.65;
+  letter-spacing: -.04em;
   text-wrap: balance;
   color: var(--subtle);
 }
@@ -322,7 +319,7 @@ footer > a { text-decoration: none; min-height: 36px }
   header { padding-top: 18px }
   .intro { margin-block: 84px 72px }
   h1 { font-size: clamp(1.68rem, 8.5vw, 3rem); line-height: 1.1 }
-  .intro p { font-size: 1rem; margin-top: 18px }
+  .intro p { margin-top: 18px; letter-spacing: -.027em }
   .toolbar { gap: 8px; margin-bottom: 10px }
   .arrows { gap: 0 }
   [role=tab], [data-agent] { padding-inline: 12px }
