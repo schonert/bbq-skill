@@ -1,9 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { tmpdir } from "node:os"
-import { execFile, execFileSync } from "node:child_process"
+import { execFile, execFileSync, spawn } from "node:child_process"
+import { once } from "node:events"
 import { promisify } from "node:util"
 import { chromium, webkit } from "playwright"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
@@ -184,7 +185,7 @@ test("late reads and answers from a previous interview cannot replace the active
     if (data.result?.structuredContent) body.dataset.received = data.result.structuredContent.session
   }))
   const answer = delayNext(first)
-  await frame.getByRole("button",{name:"Yes",exact:true}).click()
+  await frame.getByRole("button",{name:"Accept",exact:true}).click()
   await answer.started
   await show(shown(second))
   await frame.getByRole("heading",{name:followUp.question}).waitFor()
@@ -235,10 +236,10 @@ test("MCP Apps panel delivers rapid clicks, waits for a new plan after Other, th
   assert.ok(await frame.getByText(sample.questions[0].recommendation).isVisible())
   assert.ok(await frame.getByText(sample.questions[0].why).isVisible())
   const description = sample.questions[0].recommendation + " " + sample.questions[0].why
-  assert.ok(await frame.getByRole("button",{name:"Yes",description,exact:true}).isVisible())
+  assert.ok(await frame.getByRole("button",{name:"Accept",description,exact:true}).isVisible())
   assert.equal(await frame.locator("summary").count(),0)
   const waiting=call("wait_for_answer",{session,after:1})
-  await frame.getByRole("button",{name:"Yes",exact:true}).click()
+  await frame.getByRole("button",{name:"Accept",exact:true}).click()
   await frame.getByRole("heading",{name:sample.questions[1].question}).waitFor()
   assert.ok(await frame.getByText("Question 2",{exact:true}).isVisible())
   assert.ok(await frame.getByText("4 prepared").isVisible())
@@ -261,8 +262,9 @@ test("MCP Apps panel delivers rapid clicks, waits for a new plan after Other, th
   assert.equal(pending.answers[1].text,"Only the artist should receive it")
   const updated=await call("plan_questions",{session,revision:pending.revision,questions:[followUp]})
   await frame.getByRole("heading",{name:followUp.question}).waitFor()
-  await frame.getByRole("button",{name:"Yes",exact:true}).click()
+  await frame.getByRole("button",{name:"Accept",exact:true}).click()
   const revised=await call("wait_for_answer",{session,after:updated.revision})
+  assert.equal(revised.answers.at(-1).text,followUp.recommendation)
   const review = await call("review_interview",{session,revision:revised.revision,summary:"Clients can message the studio."})
   await frame.getByRole("heading",{name:"Review your decisions"}).waitFor()
   await screenshot(page,"review")
@@ -305,10 +307,10 @@ test("the embedded stack browses past and conditional titles without submitting 
   await heading(0).waitFor()
   assert.equal(await previous.count(),0)
   assert.equal(await frame.locator(".neighbor:visible").count(),1)
-  await frame.getByRole("button",{name:"Yes",exact:true}).click()
+  await frame.getByRole("button",{name:"Accept",exact:true}).click()
   await heading(1).waitFor()
   assert.ok(await row(0).getByText("Accepted").isVisible())
-  assert.ok(await row(2).getByText("If yes").isVisible())
+  assert.ok(await row(2).getByText("If you accept").isVisible())
   await input.fill("Only after approval")
   assert.ok(await previous.isVisible())
   await input.press("ArrowLeft")
@@ -364,6 +366,17 @@ async function browserTab(t, dir, data) {
 
 const phone = {isMobile:true,hasTouch:true,viewport:{width:375,height:720},reducedMotion:"reduce"}
 
+// Simulate the keyboard changing only the visible area, leaving the layout viewport intact.
+async function setVisualViewport(page, values, event = "resize") {
+  await page.evaluate(({values,event}) => {
+    for (const [key,value] of Object.entries(values)) {
+      if (value === null) delete visualViewport[key]
+      else Object.defineProperty(visualViewport,key,{value,configurable:true})
+    }
+    visualViewport.dispatchEvent(new Event(event))
+  },{values,event})
+}
+
 test("a reused phone forwarding port stays on loopback and requires a fresh link", async t => {
   const {dir,page} = await setup(t,"en-US","light",phone)
   const store = openStore(dir)
@@ -383,6 +396,47 @@ test("a reused phone forwarding port stays on loopback and requires a fresh link
   await page.getByRole("heading",{name:sample.questions[0].question}).waitFor()
 })
 
+test("reloading a phone link picks up a rebuilt panel for the same interview", async t => {
+  const {dir,page} = await setup(t,"en-US","dark",phone)
+  const store = openStore(dir)
+  t.after(()=>store.close())
+  const {session} = store.create(sample)
+  const cli = join(dir,"bbq.cjs")
+  const panel = join(dir,"panel.html")
+  copyFileSync(join(dist,"bbq.cjs"),cli)
+  writeFileSync(panel,"<p>Previous build</p>")
+  const server = spawn(process.execPath,[cli,"serve",session],{env:{BBQ_DATA:dir}})
+  t.after(()=>server.kill())
+  const [link] = await once(server.stdout,"data",{signal:AbortSignal.timeout(5000)})
+  const url = link.toString().trim()
+  await page.goto(url)
+  await page.getByText("Previous build").waitFor()
+  rmSync(panel)
+  assert.equal((await fetch(url)).status,503)
+  writeFileSync(panel,html)
+  await page.reload()
+  await page.getByRole("heading",{name:sample.questions[0].question}).waitFor()
+  assert.equal(store.read(session).answers.length,0)
+})
+
+test("Accept saves a negative recommendation verbatim on a phone", async t => {
+  const {dir,page} = await setup(t,"en-US","dark",phone)
+  const first = {
+    question:"Should moving or deleting an event in Google change the booking?",
+    recommendation:"No. Leave the booking unchanged and link back to it from the Google event.",
+    why:"Moving a calendar event should never cancel a paid appointment."
+  }
+  const {url,store,session} = await browserTab(t,dir,{...sample,questions:[first,followUp]})
+  await page.goto(url)
+  const description = first.recommendation + " " + first.why
+  const accept = page.getByRole("button",{name:"Accept",description,exact:true})
+  await accept.waitFor()
+  assert.ok(await page.getByText("If you accept",{exact:true}).isVisible())
+  await accept.tap()
+  await page.getByRole("heading",{name:followUp.question}).waitFor()
+  assert.equal(store.read(session).answers[0].text,first.recommendation)
+})
+
 async function reachable(control) {
   assert.ok(await control.evaluate(el => {
     const box = el.getBoundingClientRect()
@@ -397,22 +451,22 @@ test("phone readers can scroll long questions, preview, reply and revisit answer
   const first = {...sample.questions[0],context:"Customers need to understand the deposit terms. ".repeat(20)}
   const {url,store,session} = await browserTab(t,dir,{...sample,questions:[first,...sample.questions.slice(1)]})
   await page.goto(url)
-  const yes = page.getByRole("button",{name:"Yes",exact:true})
+  const accept = page.getByRole("button",{name:"Accept",exact:true})
   const input = page.getByRole("textbox")
   const paper = page.locator(".paper")
   const preview = page.locator(".neighbor[data-kind=upcoming]")
-  await yes.waitFor()
+  await accept.waitFor()
   await page.evaluate(()=>document.fonts.ready)
   for (const [width,height] of [[430,932],[375,667],[320,568]]) {
     await page.setViewportSize({width,height})
-    for (const control of [yes,input,page.locator(".send"),preview,page.locator("#stop"),page.getByText("Skip",{exact:true})]) {
+    for (const control of [accept,input,page.locator(".send"),preview,page.locator("#stop"),page.getByText("Skip",{exact:true})]) {
       await reachable(control)
     }
-    const position = await yes.boundingBox()
+    const position = await accept.boundingBox()
     assert.ok(position.y > height/2)
     assert.ok(await paper.evaluate(el=>el.scrollHeight>el.clientHeight))
     await paper.evaluate(el=>el.scrollTop=el.scrollHeight)
-    assert.ok(Math.abs((await yes.boundingBox()).y-position.y) < 1)
+    assert.ok(Math.abs((await accept.boundingBox()).y-position.y) < 1)
     const reason = await page.getByText(first.why).boundingBox()
     assert.ok(reason.y + reason.height <= position.y)
     await paper.evaluate(el=>el.scrollTop=0)
@@ -422,7 +476,7 @@ test("phone readers can scroll long questions, preview, reply and revisit answer
   await reachable(page.locator(".preview-back"))
   await page.locator(".preview-back").tap()
   assert.equal(store.read(session).answers.length,0)
-  await yes.tap()
+  await accept.tap()
   await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
   await reachable(page.locator("#history"))
   await page.locator("#history").tap()
@@ -432,16 +486,9 @@ test("phone readers can scroll long questions, preview, reply and revisit answer
   await page.getByText("Cancel",{exact:true}).tap()
   await page.getByText("Back",{exact:true}).tap()
   await input.tap()
-  // Some keyboards leave the layout viewport unchanged.
-  await page.evaluate(()=>{
-    Object.defineProperty(visualViewport,"height",{value:300,configurable:true})
-    visualViewport.dispatchEvent(new Event("resize"))
-  })
+  await setVisualViewport(page,{height:300})
   assert.ok(await input.evaluate(el=>el.getBoundingClientRect().bottom<=visualViewport.height))
-  await page.evaluate(()=>{
-    delete visualViewport.height
-    visualViewport.dispatchEvent(new Event("resize"))
-  })
+  await setVisualViewport(page,{height:null})
   await page.setViewportSize({width:320,height:284})
   assert.equal(await input.getAttribute("enterkeyhint"),"send")
   const text = "Could we discuss who gets the alert?"
@@ -452,6 +499,44 @@ test("phone readers can scroll long questions, preview, reply and revisit answer
   await send.tap()
   await page.getByText(text,{exact:true}).waitFor()
   assert.deepEqual(store.read(session).answers.map(a=>a.kind),["yes","other"])
+})
+
+test("the phone answer expands on first tap and stays in view as the keyboard pans", async t => {
+  const {page,dir} = await setup(t,"en-US","dark",phone)
+  const {url,store,session} = await browserTab(t,dir,sample)
+  await page.goto(url)
+  const input = page.getByRole("textbox")
+  const form = page.locator(".response form")
+  const accept = page.getByRole("button",{name:"Accept",exact:true})
+  const fullWidth = () => form.evaluate(el => el.offsetWidth === el.parentElement.clientWidth)
+  const inView = () => form.evaluate(el => {
+    const {top,bottom} = el.getBoundingClientRect()
+    return top >= visualViewport.offsetTop && bottom <= visualViewport.offsetTop + visualViewport.height
+  })
+  await reachable(accept)
+  await input.tap()
+  assert.ok(await fullWidth(), "Expand before the browser reports a keyboard resize")
+
+  // The keyboard can shrink the visible area and then pan it without resizing again.
+  await setVisualViewport(page,{height:344})
+  const draft = "Keep the deposit\nonly for late cancellations.\nGive clients two days\nto reschedule."
+  await page.keyboard.insertText(draft)
+  await setVisualViewport(page,{offsetTop:290},"scroll")
+  await waitForLayout(page)
+  assert.ok(await inView())
+  assert.ok(await input.evaluate(el => el.scrollHeight <= el.clientHeight))
+  await reachable(page.getByRole("button",{name:"Send answer"}))
+  await input.blur()
+  await setVisualViewport(page,{height:null,offsetTop:null})
+  await reachable(accept)
+  assert.ok(await inView())
+  await input.tap()
+  await setVisualViewport(page,{height:300,offsetTop:320})
+  await waitForLayout(page)
+  assert.ok(await fullWidth())
+  assert.ok(await inView())
+  assert.equal(await input.inputValue(),draft)
+  assert.equal(store.read(session).answers.length,0)
 })
 
 test("a phone tab recovers the right draft and reconnects without replaying a failed answer", async t => {
@@ -510,10 +595,7 @@ for (const [device,options] of [["desktop",{}],["mobile",phone]]) {
     await assertChatAtBottom(page)
     if (options.isMobile) {
       await input.tap()
-      await page.evaluate(()=>{
-        Object.defineProperty(visualViewport,"height",{value:330,configurable:true})
-        visualViewport.dispatchEvent(new Event("resize"))
-      })
+      await setVisualViewport(page,{height:330})
     } else await page.setViewportSize({width:510,height:420})
     await assertChatAtBottom(page)
     await input.fill("How long should the client have to decide?")
@@ -802,7 +884,7 @@ test("the stack keeps the card in place through replanning, chat, the next quest
   await publish({questions:[followUp]})
   await check(page.getByRole("heading",{name:followUp.question}))
   assert.ok(await page.getByRole("button",{name:"Change · Keep the deposit"}).isVisible())
-  await page.getByRole("button",{name:"Yes",exact:true}).click()
+  await page.getByRole("button",{name:"Accept",exact:true}).click()
   await check(page.getByRole("status").filter({hasText:"Preparing"}))
   await publish({summary:"Keep the deposit and refund the balance."})
   const confirm = page.getByRole("button",{name:"Confirm decisions"})
@@ -873,7 +955,7 @@ test("ArrowRight skips once and horizontal arrows leave text editing and modifie
   assert.equal(await input.evaluate(el => el.selectionStart),7)
   await input.fill("")
   await input.press("ArrowRight")
-  await page.getByRole("button",{name:"Ja",exact:true}).focus()
+  await page.getByRole("button",{name:"Acceptér",exact:true}).focus()
   assert.equal(await page.getByRole("button",{name:"Spring over"}).getAttribute("aria-keyshortcuts"),"ArrowRight")
   await page.keyboard.press("ArrowLeft")
   await page.keyboard.press("Shift+ArrowRight")
@@ -900,7 +982,7 @@ test("ArrowUp focuses Other without taking over multiline editing or submitting 
   await page.keyboard.insertText("Two")
   await page.keyboard.press("ArrowUp")
   assert.ok(await input.evaluate(el => el.selectionStart <= 3))
-  await page.getByRole("button",{name:"Yes",exact:true}).focus()
+  await page.getByRole("button",{name:"Accept",exact:true}).focus()
   await page.keyboard.press("ArrowUp")
   assert.ok(await input.evaluate(el => document.activeElement === el))
   assert.equal(await input.inputValue(),"One\nTwo")
@@ -1033,10 +1115,14 @@ test("Danish keyboard and mobile layouts, dark theme and safe rendering of free 
   const {page,dir}=await setup(t,"da-DK","dark")
   const {url}=await browserTab(t,dir,{...sample,skill:"bbq-with-docs"})
   await page.goto(url)
-  await page.getByRole("button",{name:"Ja",exact:true}).waitFor()
+  const accept=page.getByRole("button",{name:"Acceptér",exact:true})
+  await accept.waitFor()
+  assert.ok(await page.getByText("Ved accept",{exact:true}).isVisible())
   for (const [width,height] of [[320,630],[375,812],[768,1024],[1440,900]]) {
     await page.setViewportSize({width,height})
+    await waitForLayout(page)
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    assert.equal((await accept.boundingBox()).y,(await page.locator(".response form").boundingBox()).y)
     assert.ok(await page.getByText(sample.questions[0].why).isVisible())
     await screenshot(page,"da-"+width)
   }
@@ -1060,7 +1146,7 @@ test("a narrow panel keeps the topic readable and lets you return from history w
   const {url,store,session} = await browserTab(t,dir,{...sample,title})
   await page.setViewportSize({width:320,height:640})
   await page.goto(url)
-  await page.getByRole("button",{name:"Yes",exact:true}).click()
+  await page.getByRole("button",{name:"Accept",exact:true}).click()
   await page.getByRole("button",{name:"History"}).waitFor()
   const topic = await page.getByText(title).boundingBox()
   const status = await page.getByText("Question 2").boundingBox()
@@ -1209,7 +1295,7 @@ test("skip, review feedback and a second review require fresh confirmation", asy
   assert.equal(feedback.summary,null)
   store.publish({session,revision:feedback.revision,questions:[followUp]})
   await page.getByRole("heading",{name:followUp.question}).waitFor()
-  await page.getByRole("button",{name:"Yes",exact:true}).click()
+  await page.getByRole("button",{name:"Accept",exact:true}).click()
   await page.getByRole("listitem").filter({hasText:"2 · Accepted"}).getByText(followUp.recommendation).waitFor()
   assert.equal(await page.getByText("Revisit the deadline").count(),0)
   store.publish({session,revision:store.read(session).revision,summary:"Timelines still open."})
@@ -1253,7 +1339,7 @@ test("long questions and answers share a bounded column and Stop preserves the i
   assert.equal(wide.width,advice.width)
   assert.equal((await page.locator(".actions").boundingBox()).width,wide.width)
   await screenshot(page,"wide")
-  await page.getByRole("button",{name:"Yes",exact:true}).click()
+  await page.getByRole("button",{name:"Accept",exact:true}).click()
   await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
   await page.getByRole("textbox").fill("Unsent idea")
   const active = store.read(session)
@@ -1287,9 +1373,9 @@ test("Inter, readable wrapping and reduced motion persist across steps and theme
   await page.emulateMedia({reducedMotion:"reduce"})
   await page.setViewportSize({width:375,height:720})
   await page.goto(url)
-  const yes=page.getByRole("button",{name:"Yes",exact:true})
+  const accept=page.getByRole("button",{name:"Accept",exact:true})
   const recommendation=page.getByRole("group",{name:"Recommendation"})
-  await yes.waitFor()
+  await accept.waitFor()
   assert.ok(await recommendation.getByText(sample.questions[0].why).isVisible())
   assert.ok(await page.evaluate(async () => {
     await document.fonts.ready
@@ -1305,9 +1391,9 @@ test("Inter, readable wrapping and reduced motion persist across steps and theme
   await page.emulateMedia({colorScheme:"dark"})
   await page.waitForFunction(()=>matchMedia("(prefers-color-scheme: dark)").matches)
   assert.equal(await input.inputValue(),"Keep my draft")
-  await yes.hover()
+  await accept.hover()
   await page.mouse.down()
-  assert.equal(await yes.evaluate(el => getComputedStyle(el).scale),"none")
+  assert.equal(await accept.evaluate(el => getComputedStyle(el).scale),"none")
   await page.mouse.up()
   await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
   assert.ok(await recommendation.getByText(sample.questions[1].recommendation).isVisible())
@@ -1321,15 +1407,15 @@ test("the light panel uses the reference colors and primary actions invert in da
   const {page,dir} = await setup(t)
   const {url} = await browserTab(t,dir,sample)
   await page.goto(url)
-  const yes = page.getByRole("button",{name:"Yes",exact:true})
+  const accept = page.getByRole("button",{name:"Accept",exact:true})
   const stop = page.getByRole("button",{name:"Stop"})
   const other = page.getByRole("textbox")
   const color = locator => locator.evaluate(el=>getComputedStyle(el).backgroundColor)
-  await yes.waitFor()
+  await accept.waitFor()
   assert.equal(await color(page.locator("body")), "rgb(239, 237, 233)")
   assert.equal(await color(page.locator(".interview")), "rgb(255, 255, 255)")
   assert.equal(await color(page.getByRole("group",{name:"Recommendation"})), "rgb(246, 245, 243)")
-  assert.equal(await color(yes), "rgb(44, 44, 46)")
+  assert.equal(await color(accept), "rgb(44, 44, 46)")
   assert.equal(await color(stop), "rgb(242, 241, 239)")
   assert.equal(await color(page.locator("form")), await color(stop))
   const header = await page.locator("header").boundingBox()
@@ -1338,9 +1424,9 @@ test("the light panel uses the reference colors and primary actions invert in da
   assert.equal(header.width,panel.width)
   await other.fill("Another approach")
   const send = page.getByRole("button",{name:"Send answer"})
-  assert.equal(await color(send),await color(yes))
+  assert.equal(await color(send),await color(accept))
   await page.emulateMedia({colorScheme:"dark"})
-  for (const action of [yes,send]) {
+  for (const action of [accept,send]) {
     assert.equal(await color(action),"rgb(242, 242, 242)")
     assert.equal(await action.evaluate(el=>getComputedStyle(el).color),"rgb(33, 33, 35)")
     await action.hover()
@@ -1372,7 +1458,7 @@ test("the decision leads, with the scenario separate and the full recommendation
   assert.ok(await page.getByText(first.why).isVisible())
   assert.ok(await page.evaluate(()=>document.querySelector(".interview").getBoundingClientRect().bottom <= innerHeight))
   await screenshot(page,"decision")
-  await page.getByRole("button",{name:"Yes",exact:true}).click()
+  await page.getByRole("button",{name:"Accept",exact:true}).click()
   await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
   assert.equal(await context.count(),0)
   await page.getByRole("button",{name:"Previous"}).click()
@@ -1385,7 +1471,7 @@ test("enlarged text keeps the answer field readable and navigation together in e
   const {url} = await browserTab(t,dir,sample)
   await page.setViewportSize({width:320,height:900})
   await page.goto(url)
-  await page.getByRole("button",{name:"Yes",exact:true}).click()
+  await page.getByRole("button",{name:"Accept",exact:true}).click()
   await page.getByRole("button",{name:"Previous"}).waitFor()
   await page.locator(".stack-surface").first().waitFor({state:"detached"})
   await page.evaluate(() => document.documentElement.style.fontSize = "200%")
@@ -1460,6 +1546,13 @@ test("one to three compact decisions have numbered shortcuts that leave typing a
     assert.equal(store.read(session).revision,offer.revision)
     await input.fill("")
     if (count === 3) {
+      // Focus can reach the first choice before the resize from leaving the field settles.
+      await waitForLayout(page)
+      await buttons.first().focus()
+      await waitForLayout(page)
+      const top = await page.locator("header").boundingBox()
+      assert.ok((await buttons.first().boundingBox()).y >= top.y + top.height)
+      await input.focus()
       for (let index = count - 1; index >= 0; index--) {
         await page.keyboard.press("Shift+Tab")
         const option = buttons.nth(index)
@@ -1559,7 +1652,7 @@ test("Codex and the user can keep discussing after choices appear, then follow t
   assert.ok((await client.listTools()).tools.some(tool => tool.name === "discuss_question"))
   const first = await ask(other.revision,{answerId:other.answers[0].id,message:"Who should be able to start a draft?"})
   assert.equal(await frame.getByRole("group",{name:"Choose a direction"}).count(),0)
-  assert.equal(await frame.getByRole("button",{name:"Yes",exact:true}).count(),0)
+  assert.equal(await frame.getByRole("button",{name:"Accept",exact:true}).count(),0)
   assert.equal(await frame.getByText("5 prepared").count(),0)
   await reply("Both the customer and the team.")
   const second = await ask((await wait(first.revision)).revision,{

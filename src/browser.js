@@ -13,8 +13,12 @@ export async function serve({ store, session, html, action, port = 0 }) {
     const reject = code => res.writeHead(code).end()
     if (req.headers.host !== url.host) return reject(403)
     if (req.method === "GET" && req.url === "/") {
+      // Reload the local panel after a rebuild without rotating the interview link.
+      let page
+      try { page = typeof html === "function" ? html() : html }
+      catch { return reject(503) }
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
-      return res.end(html)
+      return res.end(page)
     }
     if (req.method !== "POST" || req.url !== "/action") return reject(404)
     if (req.headers.authorization !== "Bearer " + key || req.headers.origin !== url.origin) return reject(403)

@@ -25,7 +25,7 @@ function opened(state) {
 
 const operations = {
   start_interview: {
-    description: "Start a private interview about any idea, plan or decision with the requested skill (default bbq). Prepare the first question and up to five follow-ups valid along the Yes path. Call show_interview next.",
+    description: "Start a private interview about any idea, plan or decision with the requested skill (default bbq). Prepare the first question and up to five follow-ups assuming the user accepts each recommendation. Call show_interview next.",
     schema: start, run: (data, host) => opened(store.create(data, host))
   },
   resume_interview: {
@@ -33,7 +33,7 @@ const operations = {
     schema: resume, run: (data, host) => opened(store.resume(data, host))
   },
   plan_questions: {
-    description: "Replace only prepared follow-ups with a newly verified Yes path. If current is null, include the next question first. On conflict, re-evaluate the returned state.",
+    description: "Replace prepared follow-ups after checking that each still applies if the user accepts the preceding recommendations. If current is null, include the next question first. On conflict, re-evaluate the returned state.",
     schema: plan, run: data => store.publish(data)
   },
   discuss_question: {
@@ -125,7 +125,7 @@ async function main() {
   if (!command) return connect()
   if (command === "serve") {
     const port = z.coerce.number().int().min(1).max(65535).optional().parse(argument)
-    const { url } = await serve({ store, session, html: html(), action, port })
+    const { url } = await serve({ store, session, html, action, port })
     console.log(url)
     return
   }

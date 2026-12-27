@@ -12,7 +12,7 @@ npx github:schonert/bbq-skill setup
 
 npm fetches the launcher from the public GitHub repository. The launcher downloads the latest stable [BBQ release](https://github.com/schonert/bbq-skill/releases), checks its SHA-256 digest against GitHub’s release metadata and runs the installer from that archive. You don’t need a GitHub or npm account.
 
-For an offline install or a specific version, use the prebuilt `.tgz` attached to the release. You can also build one locally with `npm ci` and `npm run pack:release` in the checkout. In the examples below, replace `github:schonert/bbq-skill` with the archive path, for example `npx --offline ./bbq-skill-0.10.0.tgz setup`. A local archive needs only Node.js and npm.
+For an offline install or a specific version, use the prebuilt `.tgz` attached to the release. You can also build one locally with `npm ci` and `npm run pack:release` in the checkout. In the examples below, replace `github:schonert/bbq-skill` with the archive path, for example `npx --offline ./bbq-skill-0.11.0.tgz setup`. A local archive needs only Node.js and npm.
 
 If you prefer a global command, run `npm install -g github:schonert/bbq-skill` once, then `bbq-skill setup`. The global command fetches the latest stable package each time you run `bbq-skill setup` or `bbq-skill update`.
 
@@ -97,7 +97,7 @@ To continue a saved interview, use `$bbq resume SESSION_ID` or `$bbq-with-docs r
 
 ## Update or remove
 
-Run the following command on the machine where you installed BBQ. To update offline, use `npx --offline ./bbq-skill-0.10.0.tgz update` with the new archive’s filename.
+Run the following command on the machine where you installed BBQ. To update offline, use `npx --offline ./bbq-skill-0.11.0.tgz update` with the new archive’s filename.
 
 ```sh
 npx github:schonert/bbq-skill update

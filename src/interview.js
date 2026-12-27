@@ -11,14 +11,14 @@ const text = z.string().trim().min(1)
 const question = z.object({
   question: text.max(1600).describe("One short, self-contained decision question. Put background in context."),
   context: text.max(1600).optional().describe("Brief scenario or constraints shown below the question, if needed."),
-  recommendation: text.max(1600),
+  recommendation: text.max(1600).describe("A specific decision that can stand alone. Accept saves this text as the user's answer."),
   why: text.max(2400).optional()
 }).strict()
 const session = z.string().uuid()
 const revision = z.number().int().nonnegative()
 const skill = z.enum(["bbq", "bbq-with-docs"]).describe("The skill invoked by the user. Only bbq-with-docs includes documentation edits.")
 const branch = z.array(question).min(1).max(6).describe(
-  "Ordered path. Every later question must be valid if Yes accepts EVERY earlier recommendation. Stop before any uncertain step."
+  "Ordered path. Each question must apply if the user accepts every earlier recommendation. Stop before any uncertain step."
 )
 
 export const start = z.object({
@@ -26,7 +26,7 @@ export const start = z.object({
 }).strict()
 export const plan = z.object({
   session, revision,
-  questions: z.array(question).max(6).describe("With a current question, supply only its conditional Yes path (0 to 5). While waiting, supply the new current question followed by its Yes path."),
+  questions: z.array(question).max(6).describe("Supply up to five follow-ups assuming the user accepts every earlier recommendation. If current is null, put the new current question first."),
   retain: z.array(z.string().uuid()).optional().describe("After a correction, IDs of later answers individually verified as still valid.")
 }).strict()
 export const discuss = z.object({

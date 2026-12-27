@@ -364,7 +364,7 @@ function question(card) {
   const suggestion = element("div", "", "suggestion")
   suggestion.setAttribute("role", "group")
   suggestion.setAttribute("aria-label", t.recommendation)
-  // Describe Yes with the full text, since the group itself has a short accessible name.
+  // Describe the button with the full text, since the group itself has a short accessible name.
   const copy = element("div")
   copy.id = "recommendation"
   copy.append(element("p", card.recommendation))
@@ -373,14 +373,14 @@ function question(card) {
   label.setAttribute("aria-hidden", "true")
   suggestion.append(label, copy)
   screen.append(suggestion)
-  const yes = button(t.yes, () => submit({ kind: "yes", id: card.id }), "primary")
-  yes.setAttribute("aria-describedby", "recommendation")
+  const acceptButton = button(t.accept, () => submit({ kind: "yes", id: card.id }), "primary")
+  acceptButton.setAttribute("aria-describedby", "recommendation")
   if (!editing) {
-    yes.setAttribute("aria-keyshortcuts", "Enter")
-    yes.title = t.enter
-    yes.append(icon(CornerDownLeft, 15))
+    acceptButton.setAttribute("aria-keyshortcuts", "Enter")
+    acceptButton.title = t.enter
+    acceptButton.append(icon(CornerDownLeft, 15))
   }
-  answerForm(card, yes)
+  answerForm(card, acceptButton)
 }
 
 function decisions(items, offset = 0) {
@@ -603,8 +603,8 @@ function scrollChatToBottom() {
 function trackReading() {
   const bottom = paper.scrollHeight - paper.clientHeight
   // WebKit can fire scroll before ResizeObserver when the keyboard opens.
-  // Follow a moving bottom edge without undoing a scroll within the same layout.
-  if (chatOpen && atEnd && bottom !== lastBottom) scrollChatToBottom()
+  // Leaving the reply field restores navigation. Keep the browser's scroll to the focused choice.
+  if (chatOpen && atEnd && bottom !== lastBottom && !paper.querySelector(".choices:focus-within")) scrollChatToBottom()
   const remaining = bottom - paper.scrollTop
   atEnd = remaining <= 16
   lastBottom = bottom
@@ -612,15 +612,18 @@ function trackReading() {
 }
 paper.addEventListener("scroll", trackReading, { passive: true })
 
-// Some phone browsers shrink only the visual viewport for the keyboard.
+// The keyboard can shrink the visual viewport, then pan it to the caret.
 // Leave zooming to the browser and embedded frame sizing to the host.
 if (window.parent === window && window.visualViewport) {
   const viewport = window.visualViewport
+  const style = document.documentElement.style
   const fitKeyboard = () => {
-    const height = viewport.scale === 1 && viewport.height < innerHeight ? viewport.height + "px" : ""
-    document.documentElement.style.setProperty("--visible-height", height)
+    const fit = viewport.scale === 1 && (viewport.height < innerHeight || viewport.offsetTop > 0)
+    style.setProperty("--visible-height", fit ? viewport.height + "px" : "")
+    style.setProperty("--visible-top", fit ? viewport.offsetTop + "px" : "")
   }
   viewport.addEventListener("resize", fitKeyboard)
+  viewport.addEventListener("scroll", fitKeyboard)
   fitKeyboard()
 }
 

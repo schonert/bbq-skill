@@ -61,7 +61,7 @@ With `bbq-with-docs`, Matt’s [`domain-modeling` skill][domain-modeling] helps 
 
 Both BBQ modes use the same [`grilling` instructions][grilling] that [`grill-me`][grill-me-source] calls. [`grill-with-docs`][with-docs] and `bbq-with-docs` also use [`domain-modeling`][domain-modeling]. GitHub Actions checks those files daily and publishes a new BBQ patch release after changes pass both browser suites. Each release includes the [tested skill files](docs/setup.md#private-skill-dependencies).
 
-BBQ presents each round one card at a time and adds **prepared follow-ups, editable answers and saved sessions**. While you read, your agent can prepare up to five questions. Choose **Yes** and the next prepared question appears immediately. If you skip, disagree or revise an answer, your agent checks which questions still apply.
+BBQ presents each round one card at a time and adds **prepared follow-ups, editable answers and saved sessions**. While you read, your agent can prepare up to five questions. Choose **Accept** to save the recommendation as your answer and see the next prepared question immediately. If you skip, disagree or revise an answer, your agent checks which questions still apply.
 
 For a product example, follow the team invitation question through the [interview](docs/interview.png), [discussion](docs/discussion.png) and [next question on mobile](docs/mobile.png).
 
@@ -130,7 +130,9 @@ npx playwright install chromium
 npm test
 ```
 
-The tests rebuild the plugin and exercise the session store, MCP tools, panel, browser fallback and setup using temporary data. Use `npm run bundle` to rebuild without installing. Run `npm run pack:release` to build the release archive. You can [try it locally](docs/setup.md#install-the-package) before publishing.
+The tests rebuild the plugin and exercise the session store, MCP tools, panel, browser fallback and setup using temporary data. Use `npm run bundle` to rebuild without installing. For panel changes, refresh the browser tab after rebuilding. For server changes, restart `serve` and open the new link.
+
+Run `npm run pack:release` to build the release archive. You can [try it locally](docs/setup.md#install-the-package) before publishing.
 
 [`package.json`](package.json) lists both external skills as `latest` under `bbq.externalSkills`. They follow the `main` branch of [mattpocock/skills](https://github.com/mattpocock/skills). `npm ci` uses the exact Git commit in `package-lock.json`. The build bundles the four unmodified Markdown files, the MIT notice and a manifest with the commit and file checksums.
 
@@ -149,7 +151,7 @@ If Playwright reports missing system libraries on Linux, `npx playwright install
 
 ### Publish a release
 
-Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.10.0`.
+Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.11.0`.
 
 ```sh
 tag="v$(node -p "require('./package.json').version")"

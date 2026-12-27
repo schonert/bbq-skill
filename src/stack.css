@@ -98,6 +98,7 @@ main.stack:has(.reviewing) { min-height: 0 }
     container: viewport / size;
     grid-template-rows: minmax(var(--above, 0px), max-content) minmax(0, 1fr) max-content;
     row-gap: 0;
+    top: var(--visible-top, 0px);
     height: var(--visible-height, 100dvh);
     min-height: 0;
     padding-top: calc(10px + var(--safe-top, env(safe-area-inset-top)));
@@ -148,6 +149,11 @@ main.stack:has(.reviewing) { min-height: 0 }
   .reviewing .review { margin-block-start: auto }
   .reviewing :is(.recap, .decisions) { min-height: 2lh }
   .response textarea { max-block-size: min(5lh + 20px, 35cqh) }
+  /* Expand on the first tap, before the keyboard changes the viewport. */
+  @media (pointer: coarse) {
+    .response:has(form:focus-within) .primary { display: none }
+    .response form:focus-within textarea { max-block-size: min(5lh + 20px, 50cqh) }
+  }
 }
 
 @container reading (height >= 27rem) {

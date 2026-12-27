@@ -39,7 +39,7 @@ function neighbor(button, index, state, t, select) {
   }
 
   const kind = answer?.kind ?? (active ? "current" : "upcoming")
-  const labels = { yes: t.accepted, choice: t.selected, agreed: t.agreed, other: t.custom, skip: t.skipped, current: t.current, upcoming: t.ifYes }
+  const labels = { yes: t.accepted, choice: t.selected, agreed: t.agreed, other: t.custom, skip: t.skipped, current: t.current, upcoming: t.ifAccepted }
   const icon = document.createElement("span")
   icon.className = "mark"
   if (answer && kind !== "skip") icon.append(glyph(Check, 14))

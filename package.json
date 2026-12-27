@@ -1,6 +1,6 @@
 {
   "name": "bbq-skill",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Two interview skills, a local MCP server and an interactive panel for thinking through decisions.",
   "repository": "github:schonert/bbq-skill",
