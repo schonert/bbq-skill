@@ -1,0 +1,36 @@
+/* Let scroll gestures at the edge of the demo reach the page. */
+* { overscroll-behavior: auto !important }
+
+/* Keep the reply on screen while the panel checks the remaining questions. */
+#screen:has(> .loading + .note) {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: center;
+  gap: 20px;
+  min-height: 11rem;
+}
+.loading + .note {
+  align-self: end;
+  max-width: 88%;
+  margin: 0;
+  padding: 12px var(--inset);
+  border-radius: 15px;
+  background: var(--secondary-fill);
+  color: var(--detail);
+  font-size: var(--body);
+}
+/* Fit a short exchange and its choices in the inline viewport. */
+@media (min-width: 481px) {
+  .stack .paper:has(.conversation) { padding-block: 16px 12px; --inset: 12px }
+  .conversation { margin-block-end: 14px }
+  .conversation .reply { margin-block-start: 8px; padding-block: 9px }
+  .conversation + .decision .choices { gap: 8px; margin-block-start: 12px }
+  .conversation + .decision + .response .actions { margin-block-start: 14px }
+}
+
+/* Put the space inside the scrollable review. Its fades now meet the
+   header and action dividers while the first and last lines stay inset. */
+.stack .paper:has(.recap) { padding-block-start: 0 }
+.reviewing .recap { padding-block-start: 16px }
+.reviewing .recap:has(+ .review) { padding-block-end: 20px }
+.recap + .review { margin-block-start: 0 }

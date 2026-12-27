@@ -42,44 +42,48 @@ svg { flex: none; vertical-align: middle; stroke-width: 1.65 }
 [hidden] { display: none !important }
 .column { width: var(--column); margin-inline: auto }
 
-header { display: flex; justify-content: center; padding-top: 24px }
+header { padding-top: 24px }
 nav {
-  --space: clamp(16px, 5vw, 24px);
-  display: inline-flex;
+  --gap: clamp(12px, 3vw, 20px);
+  --pad: clamp(8px, 2.5vw, 14px);
+  display: flex;
   align-items: center;
-  padding: 3px;
+  gap: var(--gap);
+  padding-block: 3px;
   border-radius: 100px;
   font-size: .8125rem;
   font-weight: 480;
   letter-spacing: -.015em;
   color: var(--detail);
 }
-nav a, nav button {
+nav > a, nav button {
   position: relative;
   display: flex;
   align-items: center;
-  height: 32px;
-  padding-inline: var(--space);
+  height: 36px;
+  padding-inline: var(--pad);
   border-radius: inherit;
   text-decoration: none;
   gap: 5px;
 }
-nav a::before {
+/* Align the label and arrow with the text column. Keep their full hover areas. */
+nav > a:first-child { margin-inline-start: calc(-1 * var(--pad)) }
+nav > a:last-of-type { margin-inline-end: calc(-1 * var(--pad) - 3px) }
+nav > a:not(:first-child)::before {
   content: "";
   position: absolute;
-  left: 0;
+  pointer-events: none;
+  left: calc((var(--gap) + 1px) / -2);
   height: 12px;
   width: 1px;
   background: var(--line);
 }
-nav button { width: calc(20px + var(--space)); padding: 0 calc(var(--space) - 4px) 0 4px }
-nav a:first-of-type svg { width: 10px; height: 10px; fill: currentColor }
-nav a:last-child { gap: 3px; padding-right: 4px }
+nav button { margin-inline-start: auto; width: 36px; padding: 0 }
+nav a[href="#demos"] svg { width: 10px; height: 10px; fill: currentColor }
 .intro {
   position: relative;
   z-index: 1;
-  text-align: center;
-  margin: clamp(96px, 14vh, 166px) var(--gutter) clamp(76px, 12vh, 136px);
+  margin-block: clamp(96px, 14vh, 166px) clamp(76px, 12vh, 136px);
 }
 h1 {
   font-size: clamp(2rem, 6.8vw, 3.625rem);
@@ -88,20 +92,21 @@ h1 {
   letter-spacing: -.048em;
 }
 .intro > p {
-  margin: 24px auto 0;
-  max-width: 31em;
+  margin-top: 24px;
   font-size: 1.125rem;
   line-height: 1.55;
   letter-spacing: -.027em;
   text-wrap: balance;
   color: var(--subtle);
 }
-.credit { display: inline-block; position: relative }
+a[data-preview] { display: inline-flex; align-items: center; gap: 3px }
 #original { color: var(--detail); text-decoration-color: color-mix(in srgb, currentColor 50%, transparent) }
-#skills {
-  position: absolute;
-  top: calc(100% + 7px);
-  left: 50%;
+.hovercard {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
   translate: -50% 0;
   width: max-content;
   max-width: calc(100vw - var(--gutter) * 2);
@@ -109,25 +114,33 @@ h1 {
   border: 1px solid var(--line);
   box-shadow: 0 2px 4px #00000004, 0 6px 18px -5px #00000015;
   background: var(--surface);
+  color: var(--subtle);
   text-align: start;
   text-wrap: initial;
   font-size: .8125rem;
+  font-weight: 400;
   line-height: 1.4;
   letter-spacing: -.01em;
 }
-#skills::before { content: ""; position: absolute; inset: -9px 0 100% }
-#skills a { display: block; padding: 7px 10px; text-decoration: none; border-radius: inherit }
-#skills strong { display: flex; align-items: center; justify-content: space-between; color: var(--ink); font-weight: 550; margin-bottom: 1px }
-#skills svg { color: var(--subtle) }
+.hovercard::before { content: ""; position: absolute; inset: -9px 0 100% }
+.hovercard.above::before { inset: 100% 0 -9px }
+.hovercard a { display: block; padding: 7px 10px; text-decoration: none; border-radius: inherit }
+.hovercard strong { display: flex; align-items: center; justify-content: space-between; color: var(--ink); font-weight: 550; margin-bottom: 1px }
+.hovercard svg { color: var(--subtle) }
 
 #demos, #install { scroll-margin-block-start: 8vh }
+@media (scripting: none) {
+  #demos > div { display: none }
+}
 .toolbar, .arrows, [role=tablist], [role=group], .caption, .command, footer { display: flex; align-items: center }
 .toolbar, .caption { justify-content: space-between; color: var(--subtle) }
 .toolbar { margin-block-end: 14px; gap: 12px }
 [role=tablist], [role=group] {
+  position: relative;
+  isolation: isolate;
   flex-wrap: nowrap;
   font-size: .875rem;
-  font-weight: 480;
+  font-weight: 500;
   color: var(--subtle);
   gap: 2px;
 }
@@ -148,7 +161,23 @@ h1 {
   letter-spacing: -.018em;
   white-space: nowrap;
 }
-[aria-selected=true], [aria-pressed=true] { color: var(--ink); background: var(--fill); font-weight: 550 }
+[aria-selected=true], [aria-pressed=true] { color: var(--ink); background: var(--fill) }
+.selection-pill {
+  display: none;
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  background: var(--fill);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .selection-pill { display: block }
+  .selection-pill ~ button { background: transparent; transition: color 150ms ease-out }
+  [role=group] .selection-pill.moving { transition: clip-path 400ms cubic-bezier(.2, 0, 0, 1) }
+}
+@media (prefers-reduced-motion: reduce) {
+  [role=tab], [data-agent] { transition: background-color 150ms ease-out }
+}
 .arrows { flex: none; gap: 4px }
 .arrows button { color: var(--ink); width: 36px; height: 36px }
 .arrows [aria-disabled=true] { opacity: .3; cursor: default }
@@ -170,6 +199,9 @@ h1 {
 [role=tabpanel] {
   flex: 0 0 var(--column);
   position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  container-type: size;
   /* Frame the stack without shrinking the panel's 32rem viewport. */
   height: 36rem;
   padding: 2.5rem 1.5rem 1.5rem;
@@ -182,15 +214,46 @@ h1 {
 [role=tabpanel]:last-child { margin-right: var(--side) }
 [role=tabpanel][inert] { opacity: .7 }
 [role=tabpanel]:focus-visible { outline-offset: -3px }
-[role=tabpanel] iframe { width: 100%; height: 100%; border: none; display: block }
+[role=tabpanel] iframe, .demo-placeholder { grid-area: 1 / 1 }
+[role=tabpanel] iframe { width: 100%; height: 100%; border: none; display: block; position: relative }
+[role=tabpanel][aria-busy=true] iframe, [role=tabpanel][aria-busy=false] .demo-placeholder { opacity: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  [role=tabpanel][aria-busy=false] :is(iframe, .demo-placeholder) { transition: opacity 150ms ease-out }
+}
+/* Keep the first card's silhouette in place until the sandbox can paint it. */
+.demo-placeholder {
+  pointer-events: none;
+  place-self: start center;
+  width: min(608px, 95%);
+  height: 21rem;
+  margin-top: 70px;
+  border-radius: 20px;
+  background: var(--surface);
+  opacity: .7;
+  padding: 24px;
+}
+.demo-placeholder::before, .demo-placeholder span, .demo-placeholder::after {
+  content: "";
+  display: block;
+  background: var(--line);
+  border-radius: 10px;
+}
+.demo-placeholder::before { width: 7rem; height: 12px }
+.demo-placeholder span { width: 70%; height: 14px; margin-top: 46px; box-shadow: 0 30px var(--line) }
+.demo-placeholder::after { margin-top: 48px; height: 76px; background: var(--fill) }
+@container (max-width: 480px) {
+  .demo-placeholder { margin-top: 10px; height: calc(100% - 20px); width: calc(100% - 20px); padding-inline: 16px }
+  .demo-placeholder::after { height: 9rem; margin-top: 6rem }
+}
 .resume { position: absolute; inset: 0; display: grid; place-content: center; background: var(--canvas) }
 .resume button { padding: .8em 1.4em; font-weight: 500; background: var(--surface) }
-.caption { font-size: .8125rem; letter-spacing: -.012em; padding-inline: 4px; margin-top: 8px }
-.caption button { gap: 6px; min-height: 40px; letter-spacing: inherit }
+.caption { font-size: .8125rem; letter-spacing: -.012em; padding-inline: 4px; margin-top: 8px; gap: 14px }
+.caption button { flex: none; gap: 6px; min-height: 40px; letter-spacing: inherit }
+#demo-note em { color: var(--detail); text-wrap: pretty }
 
 .prose { width: min(34rem, 100% - var(--gutter) * 2); margin-inline: auto }
 #install {
-  margin-block: clamp(100px, 17vh, 184px) 96px;
+  margin-block-end: clamp(88px, 13vh, 144px);
   color: var(--detail);
   line-height: 1.68;
   letter-spacing: -.018em;
@@ -227,19 +290,18 @@ code { font: .9em/1.6 ui-monospace, "SFMono-Regular", Consolas, monospace; lette
   border-radius: 6px;
 }
 blockquote { border-inline-start: 2px solid var(--line); margin-block: 12px 32px; padding-left: 18px; color: var(--ink) }
-.prose a { display: inline-flex; gap: 3px; align-items: center }
 footer { gap: 22px; color: var(--subtle); font-size: .875rem; padding-block-end: 84px; flex-wrap: wrap }
-footer a { text-decoration: none; min-height: 36px }
+footer > a { text-decoration: none; min-height: 36px }
 @media (hover: hover) {
   a:hover, button:not([aria-disabled=true]):hover, #original:hover { color: var(--ink); text-decoration-color: currentColor }
-  .arrows button:not([aria-disabled=true]):hover, nav :is(a, button):hover { background: var(--fill) }
+  .arrows button:not([aria-disabled=true]):hover, nav > :is(a, button):hover { background: var(--fill) }
   .command button:not(.copied):hover { background: var(--surface) }
 }
 @media (prefers-reduced-motion: no-preference) {
   a, button { transition: background-color .18s, color .18s }
   [role=tabpanel] { transition: opacity .25s }
-  @starting-style { #skills:not([hidden]) { opacity: 0; transform: translateY(3px) } }
-  #skills { transition: opacity .15s, transform .15s }
+  @starting-style { .hovercard:popover-open { opacity: 0; transform: translateY(3px) } }
+  .hovercard { transition: opacity .15s, transform .15s }
   #copy { transition: background-color 150ms ease-out, scale 150ms ease-out }
   #copy:not(:disabled):active { scale: .96 }
   #copy svg {
@@ -259,14 +321,13 @@ footer a { text-decoration: none; min-height: 36px }
   .toolbar { gap: 8px; margin-bottom: 10px }
   .arrows { gap: 0 }
   [role=tab], [data-agent] { padding-inline: 12px }
-  [role=tabpanel] { height: clamp(35rem, 72svh, 38rem); padding: 8px 6px; border-radius: 21px }
-  .caption span { display: none }
+  [role=tabpanel] { height: clamp(36rem, 72svh, 38rem); padding: 8px 6px; border-radius: 21px }
+  .caption { min-height: 4.5em; line-height: 1.45 }
   #install { font-size: 1rem }
   .command code { font-size: .8125rem }
   footer { gap: 14px }
 }
 @media (max-width: 520px) {
-  .wide { display: none }
   .toolbar { gap: 4px }
   [role=tablist] { font-size: clamp(.75rem, 3.35vw, .875rem); gap: 0 }
   [role=tab] { padding-inline: 10px }
@@ -274,10 +335,12 @@ footer a { text-decoration: none; min-height: 36px }
   .arrows svg { width: 17px }
 }
 @media (max-width: 360px) {
+  /* Keep the answer field and Accept button on one row at 320px. */
+  #demos { --column: calc(100% - 24px) }
   [role=tabpanel] { height: 41rem; padding-inline: 0 }
 }
 @media (pointer: coarse) {
-  [role=tab], .arrows button, nav a, nav button, [data-agent] { min-height: 42px }
+  [role=tab], .arrows button, nav > a, nav button, [data-agent] { min-height: 42px }
 }
 @media (forced-colors: active) {
   [aria-selected=true], [aria-pressed=true] { text-decoration: underline }
@@ -307,7 +370,6 @@ footer a { text-decoration: none; min-height: 36px }
 #faq summary::before { transform: rotate(90deg); transition: opacity 150ms ease-out }
 #faq details[open]:not(.collapsing) summary::before { opacity: 0; transform: rotate(0) }
 #faq p { padding-bottom: 20px; color: var(--detail); line-height: 1.65; text-wrap: pretty }
-#faq a { display: inline }
 
 #faq .answer { overflow: clip; opacity: 0; transition: opacity 150ms ease-out }
 #faq details[open]:not(.collapsing) .answer { opacity: 1 }

@@ -1,6 +1,6 @@
 # BBQ on GitHub Pages
 
-The [site](https://schonert.github.io/bbq-skill/) hosts the bundled BBQ panel in a sandboxed frame for each persona. A small [browser host](demo.js) supplies scripted answers to the panel’s tool calls. Each frame keeps its own progress until you restart it or reload the page. No agent, model, database or API key is involved.
+The [site](https://schonert.github.io/bbq-skill/) runs the bundled BBQ panel in a sandboxed frame for each persona. A small [browser host](demo.js) passes replies to a [scripted interviewer](interview.js). Each frame keeps its own progress in memory until you restart it or reload the page. No answers go to a server or model.
 
 ## Edit a demo
 
@@ -9,10 +9,16 @@ Edit [demos.yml](demos.yml). Each list entry creates a tab and panel in order. C
 ```yaml
 - persona: Host
   title: The first supper
+  hint: Can we eat outside?
   questions:
     - question: Should the first supper be a potluck?
-      recommendation: Yes. Ask each household to bring one dish.
+      label: Menu
+      recommendation: Ask each household to bring one dish.
       why: The host gets to sit down and eat with everyone else.
+      tradeoff: A potluck shares the work. Cooking together gives everyone a say in the menu.
+      options: [Plan a potluck, Cook together]
+      agree: [bring a dish, one dish each]
+      disagree: [share the kitchen, make dinner together]
       otherwise:
         question: Who should cook?
         recommendation: Ask two neighbors to share the kitchen.
@@ -22,12 +28,26 @@ Edit [demos.yml](demos.yml). Each list entry creates a tab and panel in order. C
       choices: [Friday, Saturday, Sunday]
   more:
     - question: Who handles cleanup?
+      match: [cleanup, dishes, washing up]
       recommendation: Ask two volunteers before dinner starts.
+  detours:
+    - question: Where can everyone sit outside?
+      match: [outside, garden, outdoors]
+      recommendation: Put two tables together under the oak tree.
 ```
 
-- Give each persona a unique name. Use one to six questions with a recommendation and optional context and reasoning (`context` and `why`), or a question with one to three `choices`.
-- On a recommendation, `otherwise` replaces the **next** question after a skip or typed answer. Both paths rejoin after that question. Editing an answer replays later questions.
-- Add one to three extra recommendation questions under `more`. **Keep going** offers the remaining ones. **Wrap up** shows the answers, skipped questions and any requested edits. The script records typed answers verbatim.
+- Give each persona a unique name. Use one to six questions with a recommendation and optional context and reasoning (`context` and `why`), or a question with one to three `choices`. Keep question text unique within a persona so edits can preserve unrelated decisions.
+- Add a short `label` to give the decision a heading in the review. The original question heads unlabeled decisions and custom answers. Write recommendations that make sense on their own.
+- Add one to three extra recommendation questions under `more`. **Keep going** offers the ones the visitor hasn’t covered yet. **Wrap up** groups decisions, open questions and requested changes.
+
+### Respond to typed answers
+
+- Use `hint` for one example reply to show below the demo. Try it in **Other** to check the resulting question.
+- Write two short `options` for discussions. The first accepts the recommendation and the second takes another direction. Add common ways to express those decisions under `agree` and `disagree`. A question like *Why?* opens a discussion with the `tradeoff` or `why`. For an unfamiliar answer, visitors can choose a direction or keep their own wording.
+- Use `otherwise` when the second option changes the **next** question. Skipping the first decision leaves both dependent questions out. An edit replaces only the answers that no longer fit.
+- Add `match` phrases to an independent question, a `more` topic or a new entry under `detours`. Mentioning the topic brings it forward once, then the interview resumes. A single reply can also settle a decision and raise a new topic. The [matcher](replies.js) looks for whole phrases and ignores capitalization and punctuation.
+- Use `after` on a question to tailor its context to an earlier decision. Map the earlier question’s label to the new sentence. If several labels match, the latest accepted suggestion wins.
+- For a larger change, list the main question labels under `replaces` on a topic. For example, accepting a new menu drops the burger questions. The optional `adapt` field uses a small calculation in [replies.js](replies.js) for grill capacity (`grill`) or link lifetime (`expiry`).
 
 ## Preview and test
 
@@ -43,4 +63,4 @@ The [Pages workflow](../.github/workflows/pages.yml) runs both browser checks be
 
 ## Refresh the feature images
 
-The six previews come from the real panel in light and dark mode. After changing the panel or the Pitmaster example, run `npm run bundle`, then `node site/capture.mjs` with Playwright Chromium installed. Review both `site/features-*.png` files and run `npm run site` to preview them. The screenshots ship with the site so a regular build can run without a browser.
+The feature previews come from the real panel in light and dark mode. The first pair shows the Pitmaster’s prepared path and the alternate question after a change of plan. After changing the panel or the Pitmaster example, run `npm run bundle`, then `node site/capture.mjs` with Playwright Chromium installed. Review both `site/features-*.png` files and run `npm run site` to preview them. The screenshots ship with the site so a regular build can run without a browser.

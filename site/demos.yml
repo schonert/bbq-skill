@@ -1,119 +1,509 @@
 - persona: Pitmaster
   title: The backyard BBQ
+  hint: My grill only fits four.
   questions:
-    - question: Should you grill the burgers in two batches?
+    - label: Burger timing
+      question: Should you cook the burgers in two batches?
       context: Six guests are here. Six more are half an hour away.
-      recommendation: Yes. Grill six now and six when the others arrive.
-      why: Everyone gets a hot burger, and you get a break between batches.
+      after:
+        Grill space: The grill and skillet can handle six at once. The last six guests arrive in half an hour.
+        Rain plan: The table is set indoors. Half the guests are still half an hour away.
+        Vegetarians: The bean patties can cook alongside either batch. Six people are here and six are on the way.
+        Drinks: The first six guests are making lemonade. The other six arrive in half an hour.
+      recommendation: Cook six burgers now and six when the others arrive.
+      why: The first group can eat right away, and the second still gets hot burgers.
+      tradeoff: Two batches let the early guests eat now. Waiting means the cook can sit down with everyone.
+      options: [Grill in two batches, Eat together]
+      agree: [two batches, 2 batches, separate batches, six now, 6 now, start now, eat now, as they arrive, in waves, split them, dont wait, not wait, no waiting]
+      disagree: [together, at once, same time, one go, one batch, 1 batch, all twelve, all 12, wait, hold off, when everyone, all at the table, one sitting, single batch, not in batches, wait for everyone, one big batch, one big meal, one large batch, all in one]
       otherwise:
+        label: First course
         question: What can you serve while you wait for everyone?
-        recommendation: Put out chips and a bowl of fresh salsa.
-        why: You can sit down with your guests and keep the grill free.
-    - question: When should the corn go on?
-      recommendation: Put it on between batches.
-      why: The late arrivals can start with corn while their burgers cook.
-    - question: Which toppings should go on the table?
-      choices: [Pickled onions, Smoky salsa, Both]
+        recommendation: Put out chips and fresh salsa for the first six guests.
+        why: You can join them at the table and keep the grill free for the burgers.
+        options: [Put out chips and salsa, Wait for the burgers]
+        agree: [chips, salsa]
+        disagree: [no snacks, skip the starter, nothing]
+    - label: Corn
+      question: Grill corn between batches?
+      recommendation: Grill six ears of corn between batches and cut each in half.
+      why: The first six guests get a side. The next six get a starter.
+      options: [Grill the corn, Save the grill for burgers]
+      agree: [grill corn, grill the corn, half an ear]
+      disagree: [no corn, skip the corn, skip corn, just burgers, only burgers]
+    - label: Toppings
+      match: [toppings, condiments, pickles, sauces]
+      question: Should guests add their own toppings?
+      recommendation: Set up a table with buns, onions, pickles and sauces away from the grill.
+      why: Guests can dress their own burgers without lining up around the cook.
+      options: [Set up a toppings table, Take individual orders]
+      agree: [self serve, buffet, help themselves, their own, toppings table]
+      disagree: [individual, take orders, take their orders, custom orders, do it myself, ill do it, make them myself]
+      otherwise:
+        label: Custom orders
+        question: How will you keep twelve orders straight?
+        recommendation: Ask guests to write their name and toppings on the rim of a paper plate.
+        why: A friend can dress the buns while you finish the burgers.
+        options: [Label each plate, Call out one order at a time]
+        agree: [on the plate, plates, write]
+        disagree: [call out, one at a time]
+    - label: Dessert
+      question: What can you serve for dessert without going back to the grill?
+      recommendation: Slice a watermelon at the table.
+      why: You get to sit down and share the last course with everyone.
+      options: [Slice a watermelon, Skip dessert]
+      agree: [watermelon, melon]
+      disagree: [skip dessert, nothing, no dessert]
   more:
-    - question: What if it rains?
-      recommendation: Set the table indoors and switch to the stovetop.
-    - question: Who takes over when you sit down?
-      recommendation: Ask a friend to take a turn at the grill so you can eat with your guests.
-    - question: What’s for dessert?
-      recommendation: Grill halved peaches and serve them with vanilla ice cream.
+    - label: Late arrivals
+      match: [traffic, running late, arrive late, are late, delayed, late guests, even later, another hour, stuck, latecomers]
+      question: What if the second group hits traffic?
+      recommendation: Wait until the last guests pull up before starting their burgers.
+      why: If traffic adds another twenty minutes, nobody has to reheat a burger.
+    - label: Toasted buns
+      match: [buns, toasting, toast the bread, full grill, grill is full]
+      question: Where do you fit the buns on a full grill?
+      recommendation: Toast the buns under the broiler on a sheet pan.
+      why: All twelve can toast at once without taking a single burger off the grill.
+    - label: Vegetarians
+      match: [veggie, veggies, vegan, vegans, vegetarian, vegetarians, plant based, meatless, no meat, dont eat meat, without meat, meat free, tofu]
+      question: How can you serve plant-based burgers at the same time?
+      recommendation: Cook the bean patties in a separate skillet and set out dairy-free buns.
+      why: You can bring both kinds of burger to the table together.
+  detours:
+    - label: Rain plan
+      match: [rain, raining, rainy, rains, pour, wet, weather, forecast, storm, indoors, inside, thunderstorm, thunder, downpour]
+      question: Where will everyone eat if it rains?
+      recommendation: Set the table indoors and clear a spot by the door for the hot platters.
+      why: One person can bring food in from the grill while everyone else stays dry.
+      options: [Set the table indoors, Wait out the rain]
+    - label: Grill space
+      adapt: grill
+      match: [small grill, tiny grill, small bbq, only fit, can only cook, only cook, space for, room for, too small, at a time, fits, holds, fit on, grill can fit, not enough room, bigger grill, capacity]
+      question: How can you serve six hot burgers with a small grill?
+      recommendation: Put a skillet on the stove for the patties that won’t fit.
+      why: A friend can take the skillet while you handle the grill.
+      options: [Use a second pan, Cook in smaller batches]
+    - label: A different menu
+      replaces: [Burger timing, Corn, Toppings]
+      match: [no burgers, instead of burgers, hate burgers, hot dogs, sausages, brisket, ribs, steak, chicken, fish, pizza, tacos, pulled pork, something else to eat]
+      question: How will you serve the new menu?
+      recommendation: Serve one main dish on a platter and let guests choose their own sides.
+      why: You can serve everyone at once, even if they want different portions.
+      options: [Serve one shared platter, Keep the original menu]
+      agree: [one dish, share, platter]
+      disagree: [keep the burgers, stick to burgers, keep the old menu]
+    - label: Sides
+      match: [sides, side dish, salad, coleslaw, fries, potatoes, potato, slaw, greens, vegetables]
+      question: Which side can you put on the table before the burgers?
+      recommendation: Dress a bowl of cabbage slaw just before the first guests sit down.
+      why: It stays crisp through dinner and leaves the grill free.
+    - label: Drinks
+      match: [drinks, thirsty, lemonade, beer, soda, cocktails, beverages, drink]
+      question: How can the first guests help with drinks?
+      recommendation: Have them make a pitcher of lemonade and set out glasses by the ice.
+      why: Everyone can get a drink as they arrive without interrupting the cook.
 
 - persona: Storyteller
   title: The last letter
+  hint: What if there’s a ghost?
   questions:
-    - question: Should the reader know the letter is a forgery?
-      context: Ten years after her father’s funeral, Mara gets a letter in his handwriting.
-      recommendation: Yes. Open with someone forging it by lamplight.
-      why: The more comfort Mara finds in it, the more we worry about her.
+    - label: Opening scene
+      question: Should the reader know the letter is a forgery?
+      context: Mara gets a letter from her father. He died ten years ago.
+      after:
+        A ghost: Mara hears her father’s voice as she reads. Showing the forgery would give readers a second mystery.
+        Point of view: We’re following Mara. A glimpse of the forger would give the reader a head start.
+        Handwriting: The loop in Mara’s name has her convinced. We can let the reader in on the trick.
+      recommendation: Open on a hand tracing her father’s signature.
+      why: The more comfort Mara finds in the letter, the more we worry about her.
+      tradeoff: If we know, every line feels like a trap. If we find out with Mara, the betrayal comes as a shock.
+      options: [Reveal the forgery up front, Let Mara discover it first]
+      agree: [readers should know, the reader should know, reveal it early, show the forgery, trace the signature]
+      disagree: [a secret, keep it secret, a mystery, hide the forgery, surprise, twist, suspense, keep them guessing, reveal it later, save the reveal, dont tell the reader, keep it hidden, until the end]
       otherwise:
-        question: What should make Mara suspect the letter is a fake?
-        recommendation: Give her a nickname her father never used.
-        why: It’s a tiny mistake that only Mara would notice.
-    - question: Should we see the forger’s face?
-      recommendation: No. Show a hand struggling to get the signature right.
-      why: We can see how much this costs the writer without knowing who they are.
-    - question: Who sent the letter?
-      choices: [Her brother, An old friend, A stranger]
+        label: First clue
+        question: What first makes Mara doubt the letter?
+        recommendation: Start the letter with “Dear Mara.” Her father always called her Bird.
+        why: The reader can pass right over the mistake. Mara can’t.
+        options: [Leave out Mara’s nickname, Get Mara’s birthday wrong]
+        agree: [dear mara, missing nickname, call her mara, forget the nickname]
+        disagree: [birthday, wrong date, wrong age]
+    - label: The forger
+      question: How much of the forger should we see?
+      recommendation: Keep the face out of sight. Show five failed drafts in the fireplace.
+      why: One spoiled page suggests a mistake. Five suggest desperation.
+      options: [Hide the forger’s face, Show the forger’s face]
+      agree: [hide the face, keep the face hidden, just the hands, only the hands, just a hand, show the drafts]
+      disagree: [show the face, show their face, show his face, reveal the face, reveal their face, show the whole person]
+    - label: Motive
+      match: [who wrote it, who wrote the letter, culprit, motive, motivation, reason for the forgery, why would someone]
+      question: Who would go to all that trouble?
+      context: It asks Mara home for Christmas. Her brother Ben is alone.
+      recommendation: Make Ben the forger. He wants his sister home.
+      why: He can copy a whole letter more easily than he can say “I miss you.”
+      options: [Make Ben the forger, Leave the forger unnamed]
+      agree: [ben did it, make it ben, ben wrote it, her brother did it, its ben]
+      disagree: [not ben, someone else, keep it a mystery, never reveal, leave it open, keep it anonymous]
+      otherwise:
+        label: Last scene
+        question: Can the ending work without naming the forger?
+        recommendation: End with Mara buying a train ticket home for Christmas.
+        why: We never learn who sent the invitation, but we know her answer.
+        options: [Send Mara home by train, Let Mara watch the train leave]
+        agree: [buy the ticket, buys a ticket, send her home, takes the train, goes home]
+        disagree: [miss the train, stays behind, let the train go, walks away, doesnt go home]
+    - label: Last line
+      question: How should Mara confront Ben?
+      recommendation: End with Mara calling Ben from the train. “Next time, sign your own name.”
+      why: She’s coming home, and she knows he lied. One line settles both questions.
+      options: [Have Mara call from the train, Let Mara confront Ben at dinner]
+      agree: [call him, call ben, phone him, from the train, by phone]
+      disagree: [at dinner, in person, face to face, at the table, when she arrives]
   more:
-    - question: Should Mara write back?
-      recommendation: Yes. Have her ask the one question she never dared to ask in person.
-    - question: Where should the next scene take place?
-      recommendation: At the post office, just before it closes.
-    - question: Should we ever read the whole letter?
-      recommendation: No. Let the lines Mara rereads tell us what she misses.
+    - label: The letter
+      question: How much of the letter should we read?
+      recommendation: Let Mara read one line twice. “I still set a place for you.”
+      why: We can picture the empty chair before we know why Mara left.
+      match: [whole letter, full letter, letter say, letter says, whats in the letter, contents, what did he write, read it all]
+    - label: Handwriting
+      question: What makes the handwriting so convincing?
+      recommendation: Give the M in Mara the same extra loop her father used in her schoolbooks.
+      why: She’s seen that loop hundreds of times. We understand why she trusts it.
+      match: [handwriting, penmanship, forged signature, recognize his writing, recognise his writing, copy his writing, convincing forgery]
+    - label: The envelope
+      question: Why did the letter take so long to arrive?
+      recommendation: Cover the envelope in forwarding labels from every place Mara has lived.
+      why: Each address is another Christmas she spent away from home.
+      match: [envelope, postmark, stamps, address, forwarding, why now, ten years late, why ten years, took so long, take so long, delayed]
+  detours:
+    - label: A ghost
+      question: How can a ghost fit into a story about a forgery?
+      context: Her father used to read his letters aloud as he wrote.
+      recommendation: Let Mara hear him read the last line before she turns the page.
+      why: Someone could copy his signature. The voice is harder to explain.
+      match: [ghost, ghosts, haunted, haunting, supernatural, paranormal, spirit, beyond the grave, his voice]
+    - label: Family history
+      question: Why has Mara stayed away for ten years?
+      context: Mara and her father used to play piano duets every Christmas.
+      recommendation: Have Ben sell the piano before Mara gets back for the funeral.
+      why: Every visit would mean facing that bare patch of floor by the window.
+      match: [backstory, flashback, why she left, why did she leave, why did mara leave, why mara left, stayed away, falling out, fell out, estranged, estrangement, family history]
+    - label: Point of view
+      question: Whose point of view should we follow as Mara reads?
+      context: Ben calls twice while she’s reading the letter.
+      recommendation: Stay with Mara. Let us see Ben’s name light up the screen.
+      why: We have to wait with her to find out what he wants.
+      match: [point of view, pov, narrator, perspective, first person, third person, narration, who tells the story]
 
 - persona: Developer
   title: Team invitations
+  hint: Expire the link after two days.
   questions:
-    - question: Should a new invitation cancel the previous link?
-      context: Sam was invited as an editor. The team now wants Sam to be a viewer.
-      recommendation: Yes. Keep only the newest link active for Sam on this team.
-      why: Otherwise the old link could still give Sam editing rights.
+    - label: Invitation links
+      question: Should a new invitation cancel the previous link?
+      context: Sam’s editor invite is pending. The team switches Sam to viewer.
+      after:
+        Link expiry: The editor link hasn’t expired yet. Sam now has a second invitation as a viewer.
+        Forwarded invitations: Only Sam can join with these links. The older one still offers editor access.
+        Other teams: Both invitations are for the same team. Sam’s other teams won’t be affected.
+      recommendation: Cancel the editor link when you send Sam the viewer invitation.
+      why: Sam’s role shouldn’t depend on which email arrives first.
+      tradeoff: Cancelling the old link is simpler. If both work, the app needs to look up Sam’s role whenever either link opens.
+      options: [Cancel the old link, Keep both links active]
+      agree: [revoke the old, invalidate the old, disable the old, cancel the previous, only the latest, only the new]
+      disagree: [keep both, both should work, both links should work, both links work, both links active, both valid, let both, allow both, either link, keep the old, keep all, dont cancel, leave both, still work, old link valid]
       otherwise:
-        question: What permissions should an older link grant?
-        recommendation: Look up Sam’s current role when the link opens.
-        why: That lets old emails work without restoring old permissions.
-    - question: What should Sam see on the old link?
-      recommendation: Explain that the invitation changed and point Sam to the latest email.
-      why: A generic error would leave Sam guessing which link to try.
-    - question: Who can resend the invitation?
-      choices: [A team admin, The original sender, Either]
+        label: Role lookup
+        question: If both links work, where does Sam’s role come from?
+        recommendation: Read the role from Sam’s latest invitation to this team when Sam joins.
+        why: Either link can get Sam in without restoring editor access.
+        options: [Use the latest invitation, Ask an admin to confirm the role]
+        agree: [latest invite, newest invitation, most recent, latest role, current role]
+        disagree: [ask an admin, check with the admin, admin approval, admin confirms]
+    - label: Old link message
+      question: What should Sam see on the old link?
+      recommendation: Show “Your invitation changed. Open the latest email to join as a viewer.”
+      why: A generic error would leave Sam guessing which email to try.
+      options: [Point Sam to the latest email, Offer to resend the invitation]
+      agree: [check the latest email, use the new email, explain the change, show the new role]
+      disagree: [resend it, resend the invite, send another email, send a new one]
+    - label: Lost invitations
+      match: [lost email, deleted the email, resend, resending, send again, another invite, fresh link]
+      question: Can Sam get a fresh link without asking an admin?
+      context: Sam has deleted both emails.
+      recommendation: Let Sam resend the latest invite to the original address.
+      why: The admin still controls the role and the recipient.
+      options: [Let Sam resend the invite, Require an admin to resend it]
+      agree: [self service, let sam, original address, same address, without an admin]
+      disagree: [admin only, admins only, only admins, only an admin, ask an admin, require approval, admin should resend]
+      otherwise:
+        label: Admin controls
+        question: How can an admin tell which invitation they’re resending?
+        recommendation: Put “Resend viewer invitation” beside Sam’s name in the team settings.
+        why: Seeing the role gives the admin a chance to catch a mistake before sending.
+        options: [Name the role on the button, Show a preview before sending]
+        agree: [on the button, in the button, button label, beside sams name]
+        disagree: [show a preview, add a confirmation, confirmation dialog]
+    - label: Regression test
+      question: What test would catch the old link granting extra access?
+      recommendation: Join as a viewer, open the editor link, then check that edits still fail.
+      why: A test that stops at sign-up misses the second click that could change Sam’s role.
+      options: [Try editing after both clicks, Check the role after sign-up]
+      agree: [try to edit, test both links, click both, open both, edits fail]
+      disagree: [check at signup, just check the role, stop at sign up]
   more:
-    - question: Should the new link expire?
-      recommendation: Yes. Give Sam a week, then offer a way to request a fresh invitation.
-    - question: Should we log role changes?
-      recommendation: Yes. Record the new role and who changed it.
-    - question: What if Sam already joined?
-      recommendation: Take Sam to the team page and show the current role.
+    - label: Stale tabs
+      match: [stale tab, open tab, already open, page is open, still open, mid flow, race condition, role changes while]
+      question: What if the role changes while Sam’s join page is open?
+      recommendation: Recheck the role on Join and ask Sam to confirm any change.
+      why: An open tab can still say “editor” long after the admin picked “viewer.”
+      options: [Recheck the role on Join, Ask Sam to reload the page]
+      agree: [recheck, check again, confirm the change, check on join]
+      disagree: [reload the page, refresh the tab, force a refresh]
+    - label: Other teams
+      match: [other team, another team, different team, two teams, multiple teams, per team, other workspace, separate teams]
+      question: What about Sam’s invitation to a different team?
+      recommendation: Track pending invitations by both team and email address.
+      why: Sam can be a viewer on one team and an editor on another.
+      options: [Track invites by team and email, Allow one invite per email]
+      agree: [team and email, email and team, separately for each team]
+      disagree: [one invite per email, email alone, just the email]
+    - label: Existing members
+      match: [already joined, already accepted, already a member, existing member, existing members, already an editor, already has access]
+      question: What if Sam already joined as an editor?
+      recommendation: Change Sam’s membership directly and send a role change notice.
+      why: Replacing an invitation won’t change the access Sam already has.
+      options: [Update Sam’s role and notify Sam, Ask an admin to review access]
+      agree: [update membership, change the membership, notify sam, update sams role]
+      disagree: [admin review, review access, check with an admin]
+  detours:
+    - label: Link expiry
+      adapt: expiry
+      match: [expiry, expiration, expire, expires, expired, expiring, time limit, how long, valid for, ttl, hours, days, minutes, weeks]
+      question: How long should an invitation link work?
+      context: Sam gets the invitation on Friday and returns to work on Monday.
+      recommendation: Give Sam seven days and show the expiry date in the email.
+      why: A link that lasts 24 hours would expire over the weekend.
+      options: [Give Sam a week, Expire the link after 24 hours]
+      agree: [one week, a week, seven days, 7 days]
+      disagree: [24 hours, one day, a day]
+    - label: Forwarded invitations
+      match: [forward, forwarded, forwards, forwarding, shared link, shares the link, wrong person, someone else, wrong account, different account]
+      question: What if a teammate opens Sam’s invitation?
+      context: Sam forwards the email to Lee, who opens the link while signed in.
+      recommendation: Let Lee request a separate invitation from the team admin.
+      why: Lee can ask to join without taking Sam’s place.
+      options: [Let Lee request an invite, Show a wrong-account message]
+      agree: [separate invite, own invitation, request access]
+      disagree: [wrong account message, show an error, block the link]
+    - label: Role history
+      match: [audit, log changes, log the change, keep a record, history, who changed, track changes, activity log]
+      question: What should the team record when a role changes?
+      context: Two admins sent invitations to Sam on the same day.
+      recommendation: Log the admin’s name, the time and Sam’s old and new roles.
+      why: An admin can tell who switched Sam from editor to viewer without searching old emails.
+      options: [Record each role change, Keep only the latest role]
+      agree: [keep a log, both roles, full history, who and when]
+      disagree: [latest role only, current role only, skip the log]
 
 - persona: Lawyer
   title: A mock trial
+  hint: Could her phone be wrong?
   questions:
-    - question: Should you open with the missing eleven minutes?
-      context: One witness saw the train leave at 8:04, another at 8:15. The station clock had stopped.
-      recommendation: Yes. Start with the clock, then tell the story of the two witnesses.
-      why: One concrete detail gives the jury a way to follow both accounts.
+    - label: Opening question
+      question: Should you open with the eleven-minute gap?
+      context: A porter says the train left at 8:04. A passenger says it left at 8:15.
+      after:
+        Phone accuracy: The call log could back up the passenger’s 8:15 account. The porter still says 8:04.
+        Timetable: The porter’s 8:04 matches the timetable. The passenger recalls leaving at 8:15.
+        A third witness: The conductor can explain the signal. The other witnesses still disagree by eleven minutes.
+      recommendation: Ask “How can two honest witnesses give different departure times?”
+      why: Jurors have a puzzle to solve as they listen to each witness.
+      tradeoff: Leading with the gap gives jurors a question to follow. Starting with a witness lets them spot the gap themselves.
+      options: [Open with the eleven-minute gap, Start with a witness]
+      agree: [lead with the gap, start with the gap, mention the gap, open with a question, compare the times]
+      disagree: [witness first, witnesses first, porter first, passenger first, start with the porter, start with the passenger, save the gap, save it for later, build up to it]
       otherwise:
+        label: First witness
         question: Which witness should the jury meet first?
-        recommendation: Start with the porter who checked the platform clock.
-        why: The porter gives the audience a reason to remember the time.
-    - question: Should you show a photo of the clock?
-      recommendation: Yes. Use a single photograph of the whole platform.
-      why: Seeing the sight lines helps the audience understand what each person saw.
-    - question: How should the opening end?
-      choices: [Return to the clock, Compare the accounts, Ask a question]
+        recommendation: Start with the porter checking the platform clock as the doors close.
+        why: That ties 8:04 to a clock the jury can check for themselves.
+        options: [Call the porter first, Call the passenger first]
+        agree: [the porter, porter first, platform clock]
+        disagree: [the passenger, passenger first, her phone]
+    - label: Witness accounts
+      question: When should you mention the stopped clock?
+      recommendation: First show the porter checking the clock and the passenger checking her phone.
+      why: Jurors need to know where each time came from.
+      options: [Show how each got the time first, Lead with the stopped clock]
+      agree: [witnesses first, accounts first, after both, after the witnesses, later on, save it for later]
+      disagree: [right away, immediately, up front, at the start, clock first, open with the clock]
+    - label: Photo evidence
+      match: [photos, pictures, footage, camera, photographic evidence, prove the clock stopped]
+      question: How do you show the jury that the clock stopped?
+      context: A station camera caught the train at 8:09 and the empty track at 8:16.
+      recommendation: Pair the photos. The platform clock reads 8:04 in both.
+      why: The train disappears while the clock hands stay still.
+      options: [Show the photos side by side, Rely on witness accounts alone]
+      agree: [both photos, side by side, show the pictures, pair the images, compare the photos]
+      disagree: [no photos, without photos, without the photos, skip the photos, leave out the photos, just the witnesses, testimony alone]
+      otherwise:
+        label: Closing question
+        question: How would you close without using the photos?
+        recommendation: Ask “When did anyone last see the minute hand move?”
+        why: That gives jurors a reason to question the clock without accusing the porter.
+        options: [Ask when the minute hand moved, Ask who last checked the clock]
+        agree: [minute hand, hands move, hands moved, clock move]
+        disagree: [who checked, who last checked, who saw, who tested]
+    - label: Closing line
+      question: Should you close on the stopped clock?
+      recommendation: Close with “The clock still read 8:04 after the train was gone.”
+      why: The photos explain the disagreement. They don’t show the moment of departure.
+      options: [Close on the stopped clock, Argue for an 8:15 departure]
+      agree: [stick to the clock, focus on the clock, leave the time open, cant prove, dont prove, no exact time]
+      disagree: [it left at 8 15, train left at 8 15, prove it left, prove the exact time, trust the passenger]
   more:
-    - question: Should you rehearse with a timer?
-      recommendation: Yes. Leave room to pause after each time of day.
-    - question: How many times should you mention the delay?
-      recommendation: Twice. Once when introducing the clock and once near the end.
-    - question: What should you ask a practice audience?
-      recommendation: Ask them to sketch the timeline from memory.
+    - label: Photo labels
+      question: How do you keep all four times straight?
+      recommendation: Put the camera time below each photo and circle the platform clock.
+      why: Jurors can tell which time came from the camera at a glance.
+      match: [labels, label the photos, timeline, diagram, timestamp, timestamps, all four times, keep track, confusing, annotate]
+    - label: The porter
+      question: Can you explain the time gap without blaming the porter?
+      recommendation: Say the porter reported exactly what the platform clock showed.
+      why: His account helps explain the eleven-minute gap even if the clock was wrong.
+      match: [porter lied, porter lying, porter is lying, porter was wrong, porter mistaken, porters credibility, trust the porter, discredit the porter, honest mistake, blame the porter]
+    - label: Rehearsal
+      question: What should you ask a practice audience?
+      recommendation: Ask “What time did the train leave, and how sure are you?”
+      why: If everyone says “8:15” with certainty, you may have oversold the passenger’s account.
+      match: [practice, practise, rehearsal, rehearse, mock audience, feedback, test the opening, mock jury]
+  detours:
+    - label: Phone accuracy
+      question: How could you check the time on the passenger’s phone?
+      context: She called her sister as the train pulled away.
+      recommendation: Ask when her sister’s phone logged the incoming call.
+      why: A second phone could show whether the passenger’s clock ran fast.
+      match: [phone be wrong, phone was wrong, phone is wrong, phone accurate, trust her phone, phone clock, phone time, passengers phone, phone records, phone call, call log]
+    - label: Timetable
+      question: Where does the timetable fit in your opening?
+      context: The printed schedule also says 8:04.
+      recommendation: Tell jurors the train was due at 8:04. Leave the actual time open.
+      why: A delayed train still has the same timetable.
+      match: [timetable, schedule, scheduled, running late, on time, delayed, train delay, due to leave]
+    - label: A third witness
+      question: What would you ask the conductor?
+      context: The conductor gave the signal to leave.
+      recommendation: Ask which clock the conductor checked before giving the signal.
+      why: A third witness using the same clock could repeat the same mistake.
+      match: [third witness, another witness, other witnesses, more witnesses, conductor, train guard, who else, departure signal]
 
 - persona: Designer
   title: A quieter inbox
+  hint: Flag urgent requests
   questions:
-    - question: Should the inbox open on unread messages only?
-      context: The whole support team shares an inbox.
-      recommendation: No. Show all open requests and mark the unread ones.
-      why: If a teammate gets interrupted after opening a request, it stays in the queue.
+    - label: Default view
+      question: Should the inbox show every request that still needs a reply?
+      context: Jo reads a support request just before lunch. Nobody has replied yet.
+      after:
+        Urgent requests: Jo opened the urgent sign-in request at lunch. It’s marked as read, but the team is still locked out.
+        Drafts: Jo started typing before lunch. The customer is still waiting for that draft to turn into a reply.
+        Internal notes: Jo has read the request and left a private note. The customer is still waiting.
+      recommendation: Show requests waiting for a reply, even after someone reads them.
+      why: Jo’s teammate can still see that the customer needs help.
+      tradeoff: Opening a message clears its unread flag. A queue based on replies keeps it visible until someone answers.
+      options: [Show unanswered requests, Show unread requests only]
+      agree: [unanswered, waiting for a reply, needs a reply, needs an answer, include read, still waiting]
+      disagree: [unread only, only unread, just unread, unread messages only, unread first, hide read]
       otherwise:
-        question: How will teammates find a message they’ve already read?
-        recommendation: Keep a visible shortcut to all open requests.
-        why: People need a way back when they’ve read something too quickly.
-    - question: Should replies move a thread to the top?
-      recommendation: Yes. Use the time of the latest customer reply.
-      why: Internal notes shouldn’t bury someone who is waiting for an answer.
-    - question: What should an empty inbox say?
-      choices: [You’re all caught up, No open requests, Inbox empty]
+        label: Shift changes
+        question: How will the next shift find requests Jo has read?
+        recommendation: Pin a “Still waiting” link with a count above the unread list.
+        why: Teammates can find unfinished work without knowing who read it.
+        options: [Pin a “Still waiting” link, Add a handover list]
+        agree: [pin a link, show a count, add a count, above the list]
+        disagree: [handover, handoff, shift report, separate list]
+    - label: Ownership
+      question: Should Jo be able to read a request before taking it?
+      recommendation: Give each request a “Take this” action beside the subject.
+      why: Jo can check the details before committing to a reply.
+      options: [Add a “Take this” button, Assign requests on open]
+      agree: [take this, manual assignment, assign manually, claim it, let jo choose]
+      disagree: [assign on open, assign automatically, auto assign, autoassign, first to open]
+    - label: After a reply
+      match: [after replying, after a reply, after jo replies, answered requests, waiting on customer, when i reply]
+      question: Where should the request go when Jo sends a reply?
+      recommendation: Move it to “Waiting on customer” until the customer writes back.
+      why: The team can see who still needs an answer without rereading each thread.
+      options: [Move it to “Waiting on customer”, Keep it in the shared list]
+      agree: [waiting on customer, waiting for customer, separate queue, move it out]
+      disagree: [same list, shared list, keep it there, keep it visible, one list, same queue, leave it in the inbox]
+      otherwise:
+        label: Queue order
+        question: How do you keep unanswered requests visible in a shared list?
+        recommendation: Group threads by who needs to reply. Put customers waiting on the team first.
+        why: A new internal note won’t push a waiting customer down the list.
+        options: [Group by who needs to reply, Sort by the latest activity]
+        agree: [group by, waiting customers first, unanswered first]
+        disagree: [recent activity, latest activity, newest first, chronological]
+    - label: Returning requests
+      question: Should a reply that starts with “Thanks” reopen the request?
+      recommendation: Reopen every customer reply and put a Close action in the preview.
+      why: Closing a thank-you takes one click. “Thanks, but it still fails” needs a reply.
+      options: [Reopen every reply, Leave simple thank-yous closed]
+      agree: [always reopen, every reply, reopen all, close in the preview]
+      disagree: [keep it closed, filter out thanks, ignore thanks, leave it closed]
   more:
-    - question: Should the inbox show a message count?
-      recommendation: Yes. Count unresolved requests so the number matches the list.
-    - question: How should the team spot urgent work?
-      recommendation: Give urgent requests a short text label next to the subject.
-    - question: Should closing a message offer an undo?
-      recommendation: Yes. Make it easy to recover from an accidental click.
+    - label: Drafts
+      match: [draft, drafts, typing, two replies, reply twice, duplicate replies, both reply, two teammates, same time, already replying]
+      question: What if two teammates start typing at once?
+      recommendation: Show “Jo is replying” above the message box as soon as Jo starts typing.
+      why: A teammate can step back before the customer gets two different answers.
+      options: [Show who’s replying, Allow one draft at a time]
+      agree: [typing indicator, show who, show a warning]
+      disagree: [one draft, lock the draft, block the second]
+    - label: Internal notes
+      match: [private note, private notes, internal note, internal notes, internal comment, internal comments, team notes, notes for the team]
+      question: Should a request stay open after a private note?
+      recommendation: Keep the request in the queue when Jo adds a private note.
+      why: The team has more context, but the customer is still waiting.
+      options: [Keep it in the queue, Count the note as a reply]
+      agree: [keep it visible, still waiting, leave it open]
+      disagree: [count it, treat it as a reply, move it out]
+    - label: Empty state
+      match: [empty, inbox zero, nothing left, all done, no requests, no messages, caught up]
+      question: What should Jo see when the queue is empty?
+      recommendation: Show “No one’s waiting for a reply” with a link to all open requests.
+      why: Jo can still check on customers who haven’t written back.
+      options: [Link to open requests, Show the message alone]
+      agree: [show a link, include a link, all open requests]
+      disagree: [just a message, no link, message only]
+  detours:
+    - label: Urgent requests
+      match: [urgent, urgency, priority, priorities, prioritize, prioritise, important requests, escalations, emergencies]
+      question: How should Jo spot an urgent request?
+      context: One of the 24 requests says an entire team can’t sign in.
+      recommendation: Put an “Urgent” label beside the subject and show the wait time.
+      why: Jo can see which problems need attention and how long each customer has waited.
+      options: [Label urgent requests in the list, Give urgent requests their own queue]
+      agree: [add a label, flag it, flag urgent, show the wait time, badge]
+      disagree: [separate queue, own queue, separate list]
+    - label: Reminders
+      match: [snooze, snoozing, reminder, reminders, remind me, remind jo, follow up later, call back, due date]
+      question: Who should get a reminder to call the customer?
+      context: Jo promised to call at three. The next shift starts at two.
+      recommendation: Put the reminder on the request so the next shift sees it.
+      why: A teammate can make the call even if Jo has gone home.
+      options: [Share the reminder with the team, Remind Jo privately]
+      agree: [next shift, share it, remind the team, everyone]
+      disagree: [jo only, only jo, personal reminder, private reminder]
+    - label: Notifications
+      match: [alert, alerts, notify, notification, notifications, pings, mute, too noisy, too much noise]
+      question: How many alerts should Jo get for one request?
+      context: A customer sends three messages in a minute.
+      recommendation: Send one alert and update its preview with the latest message.
+      why: Jo sees the new detail without clearing three alerts about the same request.
+      options: [Group alerts by request, Send one alert per message]
+      agree: [one per request, a single alert, only one, group them, bundle them, combine alerts]
+      disagree: [each message, every message, per message, separate alerts]

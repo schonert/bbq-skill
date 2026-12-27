@@ -1,0 +1,202 @@
+import { adapt, direction, findTopic, isQuestion, optionIndex, words } from "./replies.js"
+
+// A question's unique wording identifies the same decision across edits, even
+// when it changes position. Only the panel IDs change between revisions.
+export function interview({ title, questions, more, detours = [] }) {
+  const state = {
+    session: crypto.randomUUID(), language: "en", skill: "bbq", title,
+    answers: [], revision: 0, feedback: [], done: false
+  }
+  const { answers } = state
+  const topics = []
+  const broughtForward = []
+  const unused = card => !broughtForward.some(q => q.question === card.question)
+  const remaining = () => more.filter(unused)
+  const answered = card => answers.find(a => a.question === card.question)
+  let discussion
+  let reviewing = false
+
+  function prompt(card) {
+    state.summary = null
+    state.current = { ...card, id: String(state.revision) }
+  }
+
+  function review() {
+    reviewing = true
+    state.current = null
+    const entries = []
+    const open = []
+    for (const { kind, label, question, text, request } of answers) {
+      if (kind === "skip") open.push(request || question)
+      else if (kind === "other" && isQuestion(text)) open.push(text)
+      else {
+        const heading = kind === "other" ? question : label || question
+        // A correction supersedes the earlier request, including its numbers.
+        const original = kind === "yes" && request
+        const title = original && isQuestion(request) ? request : heading
+        const detail = original && !isQuestion(request) ? request + "\n" : ""
+        entries.push("## " + title + "\n" + detail + text)
+      }
+    }
+    open.push(...topics)
+    if (open.length) entries.push("## Open questions\n" + open.join("\n"))
+    if (state.feedback.length) entries.push("## Requested changes\n" + state.feedback.join("\n"))
+    state.summary = entries.join("\n\n")
+  }
+
+  function plan(preview) {
+    // Previews assume acceptance. Only committed changes can invalidate
+    // existing decisions, so rejecting a new proposal leaves those intact.
+    const replaced = new Set()
+    for (const card of broughtForward) {
+      const answer = answered(card)
+      if (answer ? answer.branch === "agree" : preview) {
+        for (const label of card.replaces ?? []) replaced.add(label)
+      }
+    }
+    const path = broughtForward.filter(card => !replaced.has(card.label))
+    for (const [i, card] of questions.entries()) {
+      if (replaced.has(card.label) || !unused(card)) continue
+      const previous = questions[i - 1]
+      const answer = previous?.otherwise && !replaced.has(previous.label) && answered(previous)
+      // Skipping a premise commits to neither of its dependent questions.
+      if (answer?.branch === "open") continue
+      path.push(answer?.branch === "disagree" ? previous.otherwise : card)
+    }
+    return path
+  }
+
+  function showNext() {
+    discussion = null
+    const valid = plan(false)
+    for (let i = answers.length - 1; i >= 0; i--) {
+      if (!valid.some(card => card.question === answers[i].question)) answers.splice(i, 1)
+    }
+    const [next, ...ahead] = plan(true).filter(card => !answered(card))
+    state.upcoming = ahead.slice(0, 5).map(card => card.question)
+    state.ready = state.upcoming.length
+    if (!next && (reviewing || !remaining().length)) return review()
+    if (!next) return prompt({ purpose: "closing" })
+    if (next.choices) return prompt({ ...next, discussion: [] })
+    // When a topic interrupts a question, pick up with the new constraint.
+    const prior = answers.findLast(a => a.branch === "agree" && next.after?.[a.label])
+    prompt(prior ? { ...next, context: next.after[prior.label] } : next)
+  }
+
+  function save(card, kind, text, branch = "open") {
+    const index = answers.findIndex(a => a.question === card.question)
+    const answer = { ...card, id: "answer-" + state.revision, kind, text, branch }
+    if (index < 0) answers.push(answer)
+    else answers[index] = answer
+    showNext()
+  }
+
+  function topicFor(text, current) {
+    const future = questions.filter(q => q.match && q.question !== current?.question && !answered(q))
+    return findTopic(text, [...more, ...detours, ...future].filter(unused))
+  }
+
+  // A reply can settle the current decision and introduce a new constraint.
+  // If it only raises a concern, return to the original question afterwards.
+  function explore(topic, text, card) {
+    const next = adapt(topic, text)
+    if (card && text) {
+      const clauses = text.split(/[,.;!]|\b(?:but|and)\b/i)
+      const decision = clauses.find(part => !isQuestion(part.trim()) && direction(words(part), card))
+      if (decision) {
+        broughtForward.unshift(next)
+        return save(card, "other", decision.trim(), direction(words(decision), card))
+      }
+    }
+    broughtForward.unshift({ ...next, request: text })
+    showNext()
+  }
+
+  function discuss(card, text) {
+    const asking = isQuestion(text)
+    const options = card.options || ["Use the suggestion"]
+    const action = asking ? "Leave this open" : "Use my answer"
+    const turn = { question: discussion ? state.current.question : card.question, reply: text }
+    const turns = [...(discussion?.turns ?? []), turn]
+    const question = asking ? card.tradeoff || card.why || card.recommendation : "Which answer should we keep?"
+    const choices = asking ? [...options, action] : [action, ...options]
+    discussion = { card, turns, text, action }
+    state.upcoming = []
+    state.ready = 0
+    prompt({ question, choices, discussion: turns })
+  }
+
+  function choose(card, label) {
+    if (!discussion) return save(card, "choice", label)
+    if (label === discussion.action) return save(card, "other", discussion.text)
+    if (label === card.options?.[1]) return save(card, "other", label, "disagree")
+    save(card, "yes", card.recommendation, "agree")
+  }
+
+  function reply(card, text) {
+    const normalized = words(text)
+    const options = discussion ? state.current.choices : card.choices
+    const selected = options?.[optionIndex(normalized, options)]
+    if (selected) return choose(card, selected)
+    const topic = topicFor(text, card)
+    if (topic) return explore(topic, text, card)
+    if (card.choices) return save(card, "other", text)
+    if (isQuestion(text)) return discuss(card, text)
+    if (/^(skip|pass|later|skip this|leave this open)$/.test(normalized)) return save(card, "skip", "")
+    if (/^(yes|yep|yeah|sure|ok|okay|sounds good|i agree|lets do it|go ahead|do it|agreed|fine)$/.test(normalized)) {
+      return save(card, "yes", card.recommendation, "agree")
+    }
+    if (/^(no|nope|nah|absolutely not|i disagree|disagree|i dont think so|lets not|no thanks)$/.test(normalized)) {
+      return save(card, "other", card.options?.[1] ?? text, "disagree")
+    }
+    const side = direction(normalized, card)
+    if (side || adapt(card, text) !== card) return save(card, "other", text, side)
+    // A correction can arrive on the next card without a trip to History.
+    const prior = answers.find(a => a.otherwise && direction(normalized, a))
+    if (prior) return save(prior, "other", text, direction(normalized, prior))
+    discuss(card, text)
+  }
+
+  function feedback(text) {
+    const topic = topicFor(text)
+    if (topic) return explore(topic, text)
+    const previous = answers.find(a => direction(words(text), a)) || findTopic(text, answers)
+    if (previous) return reply(previous, text)
+    state.feedback.push(text)
+    review()
+  }
+
+  showNext()
+  return function respond({ kind, id, index, text }) {
+    if (kind === "read" || state.done) return state
+    const { current } = state
+    const editing = answers.find(answer => answer.id === id)
+    if (id && !editing && current?.id !== id) return state
+    state.revision++
+    if (kind === "confirm") state.done = true
+    else if (kind === "feedback") feedback(text)
+    else if (kind === "wrap_up") review()
+    else if (kind === "continue") {
+      prompt({
+        purpose: "topic", discussion: [],
+        question: "What would you like to explore?",
+        choices: remaining().map(q => q.question)
+      })
+    } else if (kind === "back_to_closing") showNext()
+    else if (!editing && current?.purpose === "topic") {
+      const topic = kind === "choice" ? remaining()[index] : topicFor(text)
+      if (topic) explore(topic, text)
+      else {
+        topics.push(text)
+        review()
+      }
+    } else {
+      const card = editing || discussion?.card || current
+      if (kind === "other") reply(card, text)
+      if (kind === "skip") save(card, "skip", "")
+      if (kind === "yes") save(card, "yes", card.recommendation, "agree")
+      if (kind === "choice") choose(card, (editing || current).choices[index])
+    }
+    return state
+  }
+}

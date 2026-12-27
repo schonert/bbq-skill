@@ -3,35 +3,174 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { chromium, webkit } from "playwright"
 import { parse } from "yaml"
-import { interview } from "./demo.js"
+import { interview } from "./interview.js"
 
 const demos = parse(readFileSync("site/demos.yml", "utf8"))
 const browserType = { chromium, webkit }[process.env.BBQ_BROWSER ?? "chromium"]
 
-test("every script supports the suggested path, alternatives and a review", () => {
+function session(demo = demos[0]) {
+  const respond = interview(demo)
+  const state = respond({ kind: "read" })
+  const send = (kind, fields) => respond({ kind, id: state.current?.id, ...fields })
+  const type = (text, id = state.current?.id) => send("other", { text, id })
+  return { state, send, type }
+}
+
+test("every scenario supports its suggested path, all extra topics and a review", () => {
   for (const demo of demos) {
-    for (const kind of ["yes", "other", "skip"]) {
-      const respond = interview(demo)
-      const state = respond({ kind: "read" })
-      for (const [i, question] of demo.questions.entries()) {
-        const card = state.current
-        const alternative = kind !== "yes" && state.answers.at(-1)?.otherwise
-        assert.equal(card.question, (alternative || question).question)
-        respond({ kind: card.choices ? "choice" : kind, id: card.id, index: 0, text: kind === "other" ? "My answer" : undefined })
-        assert.equal(state.answers.length, i + 1)
-      }
-      for (const question of demo.more) {
+    const { state, send } = session(demo)
+    for (const card of [...demo.questions, ...demo.more]) {
+      if (demo.more.includes(card)) {
         assert.equal(state.current.purpose, "closing")
-        respond({ kind: "continue" })
-        respond({ kind: "choice", index: 0 })
-        assert.equal(state.current.question, question.question)
-        respond({ kind: "yes", id: state.current.id })
+        send("continue")
+        send("choice", { index: 0 })
       }
-      assert.ok(state.summary.includes(state.answers.at(-1).text))
-      respond({ kind: "confirm" })
-      assert.ok(state.done)
+      assert.equal(state.current.question, card.question)
+      send(card.choices ? "choice" : "yes", { index: 0 })
+    }
+    for (const card of [...demo.questions, ...demo.more]) {
+      assert.ok(state.summary.includes("## " + (card.label || card.question) + "\n"))
+    }
+    send("confirm")
+    assert.ok(state.done)
+  }
+})
+
+test("typing a decision, rejecting a suggestion and skipping take distinct paths", () => {
+  for (const demo of demos) {
+    const [opening, expected, independent] = demo.questions
+    if (!opening.options || !opening.otherwise || !independent) continue
+    const { state, send, type } = session(demo)
+    type(opening.options[0])
+    assert.equal(state.current.question, expected.question)
+    type(opening.options[1], state.answers[0].id)
+    assert.equal(state.current.question, opening.otherwise.question)
+    assert.ok(!state.upcoming.includes(expected.question))
+    send("skip", { id: state.answers[0].id })
+    assert.equal(state.current.question, independent.question)
+    while (!state.current.purpose) send("skip")
+    send("wrap_up")
+    assert.ok(state.summary.includes("## Open questions\n" + opening.question))
+  }
+})
+
+test("each hint and every extra topic is reachable by typing, with no duplicate follow-up", () => {
+  for (const demo of demos) {
+    for (const topic of [...(demo.detours ?? []), ...demo.more].filter(card => card.match)) {
+      const { state, type, send } = session(demo)
+      const original = state.current.question
+      type(topic.match[0])
+      assert.equal(state.current.question, topic.question)
+      assert.equal(state.answers.length, 0)
+      const preview = state.upcoming[0]
+      send("yes")
+      assert.equal(state.current.question, preview)
+      assert.equal(state.current.question === original, !topic.replaces)
+      assert.equal(state.ready, state.upcoming.length)
+      while (state.current && !state.current.purpose) send(state.current.choices ? "choice" : "yes", { index: 0 })
+      if (!state.current) continue
+      send("continue")
+      assert.ok(!state.current.choices.includes(topic.question))
+    }
+    if (demo.hint) {
+      const { state, type, send } = session(demo)
+      type(demo.hint)
+      assert.notEqual(state.current?.question, demo.questions[0].question, demo.hint)
+      const context = demo.questions[0].after?.[state.current?.label]
+      if (context) {
+        send("yes")
+        assert.equal(state.current.context, context)
+      }
     }
   }
+})
+
+test("one reply can make a decision and raise a concern that changes the next two questions", () => {
+  const { state, type, send } = session(demos.find(demo => demo.persona === "Developer"))
+  type("Keep both links active, but expire them after two days.")
+  assert.equal(state.answers[0].text, "Keep both links active")
+  assert.match(state.current.recommendation, /2 days/)
+  assert.match(state.current.why, /will have expired/)
+  assert.match(state.upcoming[0], /both links work/)
+  send("yes")
+  assert.match(state.current.question, /both links work/)
+  type("Why?")
+  type("The second one")
+  assert.equal(state.answers.at(-1).text, "Ask an admin to confirm the role")
+})
+
+test("bringing a decision forward keeps the rest of the plan and never asks it twice", () => {
+  const { state, type, send } = session()
+  type("What about toppings?")
+  assert.equal(state.current.label, "Toppings")
+  assert.equal(state.ready, 3)
+  send("yes")
+  assert.equal(state.current.label, "Burger timing")
+  assert.deepEqual(state.upcoming, [demos[0].questions[1].question, demos[0].questions[3].question])
+  type("Can we have pizza instead?")
+  assert.deepEqual(state.upcoming, [demos[0].questions[3].question])
+  send("yes")
+  assert.equal(state.current.label, "Dessert")
+  assert.ok(!state.answers.some(card => card.label === "Toppings"))
+})
+
+test("a discussion can settle a decision, keep a custom answer or leave a question open", () => {
+  const { state, type, send } = session()
+  const [timing, corn, toppings] = demos[0].questions
+  type("Why not wait for everyone?")
+  assert.deepEqual(state.current.discussion, [{ question: timing.question, reply: "Why not wait for everyone?" }])
+  assert.equal(state.ready, 0)
+  assert.equal(state.current.question, timing.tradeoff)
+  type("Let’s eat together.")
+  assert.equal(state.current.question, timing.otherwise.question)
+  type("Actually, let's not wait.")
+  assert.equal(state.current.question, corn.question)
+  assert.equal(state.answers.length, 1)
+  type("I’ll bring pickled peaches.")
+  send("choice", { index: state.current.choices.indexOf("Use my answer") })
+  assert.equal(state.current.question, toppings.question)
+  type("Do we have enough plates?")
+  send("choice", { index: state.current.choices.indexOf("Leave this open") })
+  assert.equal(state.current.purpose, "closing")
+  send("wrap_up")
+  assert.match(state.summary, /I’ll bring pickled peaches\./)
+  assert.match(state.summary, /## Open questions\nDo we have enough plates\?/)
+})
+
+test("specific quantities affect the suggestion and revisions replace earlier constraints", () => {
+  const grill = session()
+  grill.type("My grill only fits four.")
+  assert.match(grill.state.current.recommendation, /Grill 4 .*other 2/)
+  const developer = session(demos.find(demo => demo.persona === "Developer"))
+  developer.type("Can we expire the links after two days?")
+  assert.match(developer.state.current.recommendation, /2 days/)
+  developer.type("Only valid for six hours")
+  for (let i = 0; i < 4; i++) developer.send("yes")
+  developer.send("wrap_up")
+  assert.match(developer.state.summary, /six hours/)
+  assert.doesNotMatch(developer.state.summary, /two days|2 days|seven days/)
+})
+
+test("an edit from the review only discards decisions that depended on the old answer", () => {
+  const { state, type, send } = session()
+  for (let i = 0; i < 4; i++) send("yes")
+  send("wrap_up")
+  const [timing, corn, toppings, dessert] = state.answers
+  type("Could we do something different?", timing.id)
+  assert.equal(state.current.discussion[0].question, timing.question)
+  send("choice", { index: 1 })
+  assert.equal(state.current.question, timing.otherwise.question)
+  assert.deepEqual(state.answers.slice(1), [toppings, dessert])
+  assert.equal(state.upcoming.length, 0)
+  send("yes")
+  assert.ok(!state.summary.includes(corn.recommendation))
+  assert.ok(state.summary.includes(timing.otherwise.recommendation))
+  send("feedback", { text: "What if it rains?" })
+  assert.match(state.current.question, /rains/)
+  send("yes")
+  assert.match(state.summary, /Set the table indoors/)
+  send("feedback", { text: "Mention the hosts." })
+  assert.match(state.summary, /## Requested changes\nMention the hosts\./)
 })
 
 async function open(t, options = {}) {
@@ -54,6 +193,7 @@ async function open(t, options = {}) {
     return route.fulfill({ path: "site/dist/" + file })
   })
   await page.goto(base)
+  await page.locator('#demo-0[aria-busy="false"]').waitFor()
   await page.frameLocator("iframe").first().locator("#screen :is(h1, .decision)").waitFor()
   return page
 }
@@ -67,18 +207,78 @@ async function selected(page, i) {
   }, i)
 }
 
+test("installation precedes the demos in the menu and on the page", async t => {
+  const page = await open(t)
+  assert.deepEqual(await page.locator('nav a[href^="#"]').evaluateAll(links => links.map(a => a.hash)), ["#install", "#demos"])
+  assert.ok(await page.locator("nav").evaluate(nav => {
+    const [install, demos, theme, github] = Array.from(nav.querySelectorAll(":scope > :is(a,button)"), item => item.getBoundingClientRect())
+    return theme.left - demos.right > Math.max(demos.left - install.right, github.left - theme.right)
+  }))
+  assert.equal(await page.locator("#install + #demos").count(), 1)
+  const left = await page.locator("#install").evaluate(el => el.getBoundingClientRect().left)
+  assert.ok(await page.locator(".intro").evaluate((intro, left) => {
+    const range = document.createRange()
+    return [...intro.children].every(element => {
+      range.selectNodeContents(element)
+      return Math.abs(range.getBoundingClientRect().left - left) < 1
+    })
+  }, left))
+  for (const name of ["install", "demos"]) {
+    await page.locator('nav a[href="#' + name + '"]').click()
+    const section = await page.locator("#" + name).boundingBox()
+    assert.ok(section.y >= 0 && section.y < 100)
+  }
+})
+
+test("external links have arrows and matching previews that work with hover and focus", async t => {
+  const page = await open(t)
+  const missing = await page.evaluate(() => Array.from(document.links).filter(link => {
+    if (link.closest(".hovercard") || link.getAttribute("href").startsWith("#")) return false
+    const card = document.getElementById(link.getAttribute("aria-controls"))
+    return !link.querySelector("svg") || card?.querySelector("a")?.href !== link.href
+  }).map(link => link.textContent))
+  assert.deepEqual(missing, [])
+  assert.match(await page.locator("#original").getAttribute("href"), /mattpocock\/skills\/.*\/grill-me\/SKILL\.md$/)
+  for (const id of ["original", "setup-guide"]) {
+    const link = page.locator("#" + id)
+    const card = page.locator("#" + (await link.getAttribute("aria-controls")))
+    await link.hover()
+    await card.locator("a").hover()
+    await link.focus()
+    await page.keyboard.press("Tab")
+    assert.ok(await card.locator("a").evaluate(link => link.matches(":focus-visible")))
+    await page.keyboard.press("Escape")
+    assert.ok(await card.isHidden())
+    assert.ok(await link.evaluate(link => link.matches(":focus")))
+  }
+})
+
+test("feature copy faces the image with a small top inset and stacks left-aligned on phones", async t => {
+  const page = await open(t)
+  await page.evaluate(() => document.fonts.ready)
+  const layout = () => page.locator("#features article").evaluateAll(rows => rows.map(row => {
+    const image = row.querySelector(".feature-art").getBoundingClientRect()
+    const heading = row.querySelector("h3")
+    const title = heading.getBoundingClientRect()
+    const alignment = [heading, row.querySelector("p")].map(el => getComputedStyle(el).textAlign)
+    return { image, title, inset: title.top + parseFloat(getComputedStyle(heading).paddingTop) - image.top, alignment }
+  }))
+  const rows = await layout()
+  assert.equal(rows.length, 7)
+  for (const [i, { image, title, inset, alignment }] of rows.entries()) {
+    assert.ok(inset >= 8 && inset <= 16)
+    assert.deepEqual(alignment, i % 2 ? ["right", "right"] : ["left", "left"])
+    assert.ok(i % 2 ? title.right < image.left : image.right < title.left)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const { image, title, alignment } of await layout()) {
+    assert.deepEqual(alignment, ["left", "left"])
+    assert.ok(image.bottom < title.top && image.left === title.left)
+  }
+})
+
 test("tabs, keyboard, horizontal scrolling and arrows move the same gallery", async t => {
   const page = await open(t)
-  await page.locator("#original").hover()
-  const skill = page.locator("#skills a")
-  await skill.hover()
-  assert.match(await skill.getAttribute("href"), /mattpocock\/skills\/.*\/grill-me\/SKILL\.md$/)
-  await page.locator("#original").focus()
-  await page.keyboard.press("Tab")
-  assert.ok(await skill.evaluate(link => link.matches(":focus-visible")))
-  await page.keyboard.press("Escape")
-  assert.ok(await page.locator("#skills").isHidden())
-  assert.ok(await page.locator("#original").evaluate(link => link.matches(":focus")))
   const tabs = page.getByRole("tab")
   await selected(page, 0)
   const last = demos.length - 1
@@ -103,12 +303,64 @@ test("tabs, keyboard, horizontal scrolling and arrows move the same gallery", as
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 })
 
+test("the persona pill follows fractional gallery scroll and the first agent change animates", async t => {
+  const page = await open(t)
+  await page.evaluate(() => document.fonts.ready)
+  const moving = await page.locator("#install [role=group]").evaluate(group => {
+    const pill = group.querySelector(".selection-pill")
+    group.querySelector('[data-agent="claude"]').click()
+    return pill.getAnimations().some(animation => animation.transitionProperty === "clip-path")
+  })
+  assert.ok(moving)
+  await page.locator(".track").evaluate(track => {
+    track.style.scrollSnapType = "none"
+    track.scrollLeft = (track.children[1].offsetLeft - track.children[0].offsetLeft) / 2
+  })
+  await page.waitForFunction(() => {
+    const pill = document.querySelector("[role=tablist] .selection-pill")
+    const [a, b] = Array.from(document.querySelectorAll("[role=tab]"), tab => tab.getBoundingClientRect())
+    const box = pill.getBoundingClientRect()
+    const [, right, , left] = getComputedStyle(pill).clipPath.match(/[\d.]+px/g).map(parseFloat)
+    return Math.abs(box.left + left - (a.left + b.left) / 2) < 1 &&
+      Math.abs(box.right - right - (a.right + b.right) / 2) < 1
+  })
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  assert.equal(await page.locator(".selection-pill:visible").count(), 0)
+})
+
+test("the gallery reserves its space and only reveals a ready panel", async t => {
+  const page = await open(t, { reducedMotion: "reduce" })
+  const script = Promise.withResolvers()
+  const panel = Promise.withResolvers()
+  await page.route("**/site.js", async route => { await script.promise; await route.fallback() })
+  await page.route("**/panel.html", async route => { await panel.promise; await route.fallback() })
+  await page.reload({ waitUntil: "commit" })
+  const height = () => page.locator("#demos").evaluate(el => el.offsetHeight)
+  await page.locator(".demo-placeholder").waitFor()
+  const initial = await height()
+  script.resolve()
+  const frame = page.locator("#demo-0 iframe")
+  await frame.waitFor({ state: "attached" })
+  assert.equal(await height(), initial)
+  assert.ok(await frame.evaluate(el => el.inert && getComputedStyle(el).opacity === "0"))
+  await page.locator("#theme").click()
+  panel.resolve()
+  await page.locator('#demo-0[aria-busy="false"]').waitFor()
+  await page.frameLocator("#demo-0 iframe").locator('html[data-theme="dark"] #screen h1').waitFor()
+  assert.ok(await frame.evaluate(el => !el.inert && getComputedStyle(el).opacity === "1"))
+  assert.equal(await height(), initial)
+})
+
 test("scripted interviews run inside the bundled panel and retain separate progress", async t => {
   const page = await open(t, { reducedMotion: "reduce" })
   const frame = page.frameLocator("iframe").first()
   const button = name => frame.getByRole("button", { name, exact: true })
-  await frame.getByRole("textbox").fill("Wait until the end.")
+  await frame.locator("[data-kind=upcoming]").getByText(demos[0].questions[1].question).waitFor()
+  await frame.getByRole("textbox").fill("Let’s all eat together.")
   await frame.getByRole("textbox").press("Enter")
+  await frame.locator("#screen > .loading").filter({ hasText: /Checking what still applies/ }).waitFor()
+  assert.equal(await frame.locator(".loading + .note").textContent(), "Let’s all eat together.")
+  await frame.getByRole("heading", { name: demos[0].questions[0].otherwise.question, exact: true }).waitFor()
   await button("History").waitFor()
   await page.locator("#next").click()
   await selected(page, 1)
@@ -122,11 +374,44 @@ test("scripted interviews run inside the bundled panel and retain separate progr
   await button("Keep going").click()
   await button("Back").click()
   await button("Wrap up").click()
-  await frame.locator(".recap").getByText("Wait until the end.").waitFor()
+  const recap = frame.locator(".recap")
+  await recap.getByText("Let’s all eat together.").waitFor()
+  assert.ok(await recap.evaluate(area => {
+    area.scrollTop = area.scrollHeight
+    const header = document.querySelector("header").getBoundingClientRect()
+    const actions = document.querySelector(".actions.review").getBoundingClientRect()
+    const box = area.getBoundingClientRect()
+    return area.scrollTop > 0 && Math.abs(box.top - header.bottom) < 1 && Math.abs(box.bottom - actions.top) < 1
+  }))
   await button("Confirm decisions").click()
   await frame.getByRole("heading", { name: "Decisions confirmed" }).waitFor()
   await page.locator("#restart").click()
   await frame.locator("#screen").getByText(demos[0].questions[0].question, { exact: true }).waitFor()
+})
+
+test("typing on a phone opens discussion, changes the plan and survives a restart during checking", async t => {
+  const page = await open(t, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  const frame = page.frameLocator("#demo-0 iframe")
+  const type = async text => {
+    await frame.getByRole("textbox").fill(text)
+    await frame.getByRole("button", { name: /Send answer|Send reply/ }).click()
+    await frame.locator("#screen > .loading").waitFor()
+    assert.equal(await frame.locator("#screen > .note").textContent(), text)
+  }
+  await type(await page.locator("#demo-note em").textContent())
+  await frame.locator("#recommendation").filter({ hasText: "Grill 4" }).waitFor()
+  await frame.getByRole("button", { name: "Accept", exact: true }).click()
+  await frame.getByRole("heading", { name: /two batches/ }).waitFor()
+  await type("Why?")
+  await frame.locator(".conversation .reply").filter({ hasText: "Why?" }).waitFor()
+  await frame.getByRole("button", { name: "Eat together", exact: true }).click()
+  await frame.getByRole("heading", { name: /wait for everyone/ }).waitFor()
+  await type("What if it rains?")
+  await page.locator("#restart").click()
+  await frame.getByRole("heading", { name: /two batches/ }).waitFor()
+  await page.waitForTimeout(1200)
+  assert.equal(await frame.locator("#screen h1").textContent(), demos[0].questions[0].question)
+  assert.equal(await page.locator("#demo-note em").textContent(), demos[0].hint)
 })
 
 test("skill links, theme and setup commands work on a phone", async t => {
@@ -153,6 +438,13 @@ test("skill links, theme and setup commands work on a phone", async t => {
     }, await item.elementHandle())
     assert.ok(await item.locator("p").isVisible())
   }
+  for (const link of await page.locator("#faq details:last-child p > a").all()) {
+    await link.tap()
+    const target = page.locator(".hovercard:visible a")
+    assert.equal(await target.getAttribute("href"), await link.getAttribute("href"))
+  }
+  await page.keyboard.press("Escape")
+  assert.equal(await page.locator(".hovercard:visible").count(), 0)
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 })
 

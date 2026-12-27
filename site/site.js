@@ -3,7 +3,7 @@ import { mount } from "./demo.js"
 
 const $ = selector => document.querySelector(selector)
 const icon = (shape, size) => createElement(shape, { width: size, height: size, "aria-hidden": true })
-const icons = { ArrowLeft, ArrowRight, ArrowUpRight, CircleCheck, Copy, Play, RotateCcw }
+const icons = { ArrowLeft, ArrowRight, CircleCheck, Copy, Play, RotateCcw }
 for (const node of document.querySelectorAll("[data-icon]")) {
   const name = node.dataset.icon
   const size = { ArrowLeft: 19, ArrowRight: 19, CircleCheck: 21, Copy: 18 }[name] ?? 14
@@ -20,21 +20,35 @@ const track = $(".track")
 let selected = 0
 let navigating = false
 
+// The first placeholder reserves the gallery's height before this script loads.
+const panelTemplate = track.firstElementChild
+panelTemplate.remove()
 const slides = DEMOS.map((demo, index) => {
   const tab = document.createElement("button")
   tab.id = "persona-" + index
   tab.role = "tab"
   tab.textContent = demo.persona
-  const panel = document.createElement("div")
+  const panel = panelTemplate.cloneNode(true)
   panel.id = "demo-" + index
-  panel.role = "tabpanel"
   tab.setAttribute("aria-controls", panel.id)
   panel.setAttribute("aria-labelledby", tab.id)
   tab.onclick = () => go(index)
   tablist.append(tab)
   track.append(panel)
-  return { tab, panel, ...mount(panel, demo, theme()) }
+  return { tab, panel, ...mount(panel, demo, theme(), updateHint) }
 })
+
+function updateHint() {
+  const hint = slides[selected].hint()
+  const note = $("#demo-note")
+  if (!hint) {
+    note.textContent = ". Answers stay in this tab."
+    return
+  }
+  const example = document.createElement("em")
+  example.textContent = hint
+  note.replaceChildren(". Try typing ", example)
+}
 
 function updateTheme() {
   const dark = theme() === "dark"
@@ -57,10 +71,47 @@ $("#theme").onclick = () => {
 system.onchange = () => switchTheme()
 updateTheme()
 
+// Clip one layer to the button edges so the ends stay round as it resizes.
+// Measure only on layout changes, including font swaps and wrapped rows.
+function selectionPill(group, buttons, onResize) {
+  const pill = document.createElement("span")
+  pill.className = "selection-pill"
+  pill.setAttribute("aria-hidden", "true")
+  group.prepend(pill)
+  let edges, current = 0
+  function draw(position, animate = false) {
+    current = position
+    const index = Math.floor(position)
+    const start = edges[index]
+    const end = edges[index + 1] ?? start
+    const inset = start.map((value, i) => value + (end[i] - value) * (position - index) + "px")
+    pill.classList.toggle("moving", animate)
+    // Apply the transition before changing its target, even on the first click.
+    if (animate) void pill.offsetWidth
+    pill.style.clipPath = `inset(${inset.join(" ")} round 100px)`
+  }
+  function measure() {
+    const origin = group.getBoundingClientRect()
+    const left = origin.left - group.scrollLeft
+    const boxes = Array.from(buttons, button => button.getBoundingClientRect())
+    const right = Math.max(...boxes.map(box => box.right))
+    edges = boxes.map(box => [box.top - origin.top, right - box.right, origin.bottom - box.bottom, box.left - left])
+    pill.style.width = right - left + "px"
+    draw(current, pill.getAnimations().length > 0)
+    onResize?.()
+  }
+  const observer = new ResizeObserver(measure)
+  observer.observe(group)
+  for (const button of buttons) observer.observe(button, { box: "border-box" })
+  measure()
+  return draw
+}
+
 function select(index) {
   const moveFocus = tablist.contains(document.activeElement)
   const inPanel = slides[selected].panel === document.activeElement
   selected = index
+  updateHint()
   slides.forEach(({ tab, panel }, i) => {
     tab.setAttribute("aria-selected", i === index)
     tab.tabIndex = i === index ? 0 : -1
@@ -73,11 +124,6 @@ function select(index) {
   const { tab } = slides[index]
   if (moveFocus) tab.focus({ preventScroll: true })
   if (inPanel) slides[index].panel.focus({ preventScroll: true })
-  const bounds = tab.getBoundingClientRect()
-  const viewport = tablist.getBoundingClientRect()
-  if (bounds.left < viewport.left + 18 || bounds.right > viewport.right - 18) {
-    tablist.scrollBy({ left: bounds.left - viewport.left - (viewport.width - bounds.width) / 2, behavior: behavior() })
-  }
 }
 
 // On phones, fade just the edges that have more personas to scroll to.
@@ -87,7 +133,22 @@ function showOverflow() {
   tablist.classList.toggle("more-right", scrollWidth - clientWidth - scrollLeft > 1)
 }
 tablist.addEventListener("scroll", showOverflow, { passive: true })
-new ResizeObserver(showOverflow).observe(tablist)
+const movePersonaPill = selectionPill(tablist, slides.map(slide => slide.tab), () => {
+  followTabs(selected)
+  showOverflow()
+})
+
+// Keep the tab row in step with the gallery. If someone already scrolled the
+// row to find a tab, start the move there instead of jumping back first.
+function followTabs(position) {
+  const range = tablist.scrollWidth - tablist.clientWidth
+  if (!range || slides.length < 2) return
+  const step = range / (slides.length - 1)
+  if (navigating) {
+    const { from, to, tabs } = navigating
+    tablist.scrollLeft = tabs + (selected * step - tabs) * (track.scrollLeft - from) / (to - from)
+  } else tablist.scrollLeft = position * step
+}
 
 // The first panel starts at the text column. Measure the actual gap and width
 // so touch, trackpad and button navigation all snap to that same left edge.
@@ -96,22 +157,31 @@ function offset(index) {
 }
 function go(index) {
   if (!slides[index]) return
-  navigating = Math.abs(track.scrollLeft - offset(index)) > 1
+  const from = track.scrollLeft
+  const to = offset(index)
+  navigating = Math.abs(from - to) > 1 && { from, to, tabs: tablist.scrollLeft }
   select(index)
-  track.scrollTo({ left: offset(index), behavior: behavior() })
+  track.scrollTo({ left: to, behavior: behavior() })
 }
 function sync() {
+  // Follow the actual scroll, including intermediate tabs on a long jump.
+  const last = slides.length - 1
+  const position = Math.max(0, Math.min(last, track.scrollLeft / offset(last) * last))
+  const nearest = Math.round(position)
+  const snapped = Math.abs(track.scrollLeft - offset(nearest)) <= 1
+  followTabs(snapped ? nearest : position)
+  movePersonaPill(snapped ? nearest : position)
   // Don't select every tab we pass during a programmatic jump.
-  if (navigating && Math.abs(track.scrollLeft - offset(selected)) > 1) return
+  if (navigating && (!snapped || nearest !== selected)) return
   navigating = false
-  const nearest = Math.round(track.scrollLeft / offset(1))
   if (slides[nearest] && nearest !== selected) select(nearest)
 }
 if (slides.length > 1) {
   for (const event of ["pointerdown", "wheel", "touchstart"]) {
     track.addEventListener(event, () => { navigating = false }, { passive: true })
   }
-  track.addEventListener("scroll", sync, { passive: true })
+  // A smooth scroll can advance after its scroll event but before paint.
+  track.addEventListener("scroll", () => requestAnimationFrame(sync), { passive: true })
   // A swipe starting inside the iframe can interrupt a jump without sending
   // a pointer event to this document. Always check where scrolling ended.
   const settle = () => {
@@ -140,42 +210,97 @@ tablist.onkeydown = track.onkeydown = event => {
   go(index)
 }
 
-const original = $("#original")
-const credit = $(".credit")
-const skills = $("#skills")
-let closeTimer
-function positionCard() {
-  if (skills.hidden) return
-  const link = original.getBoundingClientRect()
-  const edge = skills.offsetWidth / 2 + 12
-  const center = Math.max(edge, Math.min(link.left + link.width / 2, root.clientWidth - edge))
-  skills.style.left = center - link.left + "px"
+const previews = {
+  repo: ["schonert/bbq-skill", "Browse the source and setup instructions."],
+  skill: ["mattpocock/skills", "Test a plan one question at a time."],
+  setup: ["schonert/bbq-skill", "Install BBQ and connect your agent."],
+  sessions: ["Session data", "Choose where BBQ saves interviews."],
+  mit: ["MIT License", "Read the terms for Matt Pocock’s skills."],
+  inter: ["Inter font", "Read the SIL Open Font License."],
+  lucide: ["Lucide icons", "Read the Lucide and Feather licenses."],
+  changelog: ["BBQ changelog", "See what changed in each version."],
+  releases: ["BBQ releases", "Download a specific version of BBQ."]
 }
-function toggleCard(open) {
+const touch = matchMedia("(hover: none)")
+let preview, closeTimer
+function positionPreview() {
+  if (!preview) return
+  const { link, card } = preview
+  const bounds = link.getBoundingClientRect()
+  const edge = card.offsetWidth / 2 + 12
+  // Keep the next row of links tappable when the license text or footer wraps.
+  const last = touch.matches ? link.parentElement.querySelector(":scope > a:last-of-type") : link
+  const bottom = last.getBoundingClientRect().bottom
+  const below = root.clientHeight - bottom
+  const above = below < card.offsetHeight + 12 && bounds.top > below
+  card.classList.toggle("above", above)
+  card.style.left = Math.max(edge, Math.min(bounds.left + bounds.width / 2, root.clientWidth - edge)) + "px"
+  card.style.top = (above ? bounds.top - card.offsetHeight - 7 : bottom + 7) + "px"
+}
+function closePreview() {
   clearTimeout(closeTimer)
-  skills.hidden = !open
-  original.setAttribute("aria-expanded", open)
-  positionCard()
+  if (!preview) return
+  preview.link.setAttribute("aria-expanded", false)
+  preview.card.hidePopover()
+  preview = null
 }
-credit.onpointerenter = event => { if (event.pointerType === "mouse") toggleCard(true) }
-credit.onpointerleave = () => {
-  if (!credit.contains(document.activeElement)) closeTimer = setTimeout(() => toggleCard(false), 120)
-}
-credit.addEventListener("focusin", () => toggleCard(true))
-credit.addEventListener("focusout", event => { if (!credit.contains(event.relatedTarget)) toggleCard(false) })
-original.onclick = event => {
-  if (!event.metaKey && !event.ctrlKey && matchMedia("(hover: none)").matches) {
-    event.preventDefault()
-    toggleCard(true)
+for (const [i, link] of document.querySelectorAll("a[data-preview]").entries()) {
+  link.append(icon(ArrowUpRight, 14))
+  if (!link.showPopover) continue
+
+  // Keep the card next in the tab order. The top layer escapes the FAQ's clipping.
+  const [title, description] = previews[link.dataset.preview]
+  const card = document.createElement("span")
+  card.popover = "manual"
+  card.className = "hovercard"
+  card.id = link.dataset.cardId || "preview-" + i
+  const destination = document.createElement("a")
+  destination.href = link.getAttribute("href")
+  const heading = document.createElement("strong")
+  heading.append(title, icon(ArrowUpRight, 14))
+  destination.append(heading, description)
+  card.append(destination)
+  link.after(card)
+  link.setAttribute("aria-controls", card.id)
+  link.setAttribute("aria-expanded", false)
+
+  const contains = target => link.contains(target) || card.contains(target)
+  function show() {
+    clearTimeout(closeTimer)
+    if (preview?.link === link) return
+    closePreview()
+    preview = { link, card, contains }
+    link.setAttribute("aria-expanded", true)
+    card.showPopover()
+    positionPreview()
+  }
+  for (const element of [link, card]) {
+    element.onpointerenter = event => { if (event.pointerType === "mouse") show() }
+    element.onpointerleave = () => {
+      if (preview?.link === link && !contains(document.activeElement)) closeTimer = setTimeout(closePreview, 120)
+    }
+    element.addEventListener("focusin", show)
+    element.addEventListener("focusout", event => {
+      if (preview?.link === link && !contains(event.relatedTarget)) closePreview()
+    })
+  }
+  link.onclick = event => {
+    if (event.detail && !event.metaKey && !event.ctrlKey && touch.matches) {
+      event.preventDefault()
+      show()
+    }
   }
 }
-document.addEventListener("pointerdown", event => { if (!credit.contains(event.target)) toggleCard(false) })
-document.addEventListener("keydown", event => {
-  if (event.key !== "Escape" || skills.hidden) return
-  if (skills.contains(document.activeElement)) original.focus()
-  toggleCard(false)
+document.addEventListener("pointerdown", event => {
+  if (preview && !preview.contains(event.target)) closePreview()
 })
-window.addEventListener("resize", positionCard)
+document.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || !preview) return
+  if (preview.card.contains(document.activeElement)) preview.link.focus({ preventScroll: true })
+  closePreview()
+})
+window.addEventListener("resize", positionPreview)
+window.addEventListener("scroll", positionPreview, { passive: true })
 
 // Measure the text inside each expanding answer so it also fits after a resize.
 const answers = new ResizeObserver(entries => {
@@ -210,14 +335,16 @@ const command = $(".command code")
 const copy = $("#copy")
 const status = $(".command [role=status]")
 const agents = document.querySelectorAll("[data-agent]")
+const moveAgentPill = selectionPill($("#install [role=group]"), agents)
 const prompts = {
   codex: ["Start a new thread in Codex. One sentence is enough.", "$bbq"],
   claude: ["Start a new Claude Code session. One sentence is enough.", "/bbq"],
   "": ["Follow the printed setup steps, then try this prompt.", "Use bbq."]
 }
-for (const button of agents) {
+for (const [index, button] of agents.entries()) {
   button.onclick = () => {
     for (const agent of agents) agent.setAttribute("aria-pressed", agent === button)
+    moveAgentPill(index, true)
     const { agent } = button.dataset
     command.textContent = ("npx github:schonert/bbq-skill setup " + agent).trim()
     const [prompt, prefix] = prompts[agent]

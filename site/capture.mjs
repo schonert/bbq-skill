@@ -2,19 +2,28 @@
 import { readFile } from "node:fs/promises"
 import { chromium } from "playwright"
 import { parse } from "yaml"
-import { interview } from "./demo.js"
+import { interview } from "./interview.js"
 
 const demos = parse(await readFile("site/demos.yml", "utf8"))
-const respond = interview(demos.find(demo => demo.persona === "Pitmaster"))
+const pitmaster = demos.find(demo => demo.persona === "Pitmaster")
+const respond = interview(pitmaster)
 const start = structuredClone(respond({ kind: "read" }))
-const corn = respond({ kind: "yes", id: start.current.id })
-const toppings = respond({ kind: "skip", id: corn.current.id })
-const closing = respond({ kind: "choice", id: toppings.current.id, index: 0 })
+// Show the alternate path after agreeing to wait for the other guests.
+const alternative = interview(pitmaster)
+const revised = alternative({ kind: "read" })
+alternative({ kind: "other", id: revised.current.id, text: "Let’s all eat together." })
+revised.answers[0].kind = "agreed"
+const closing = respond({ kind: "read" })
+for (const index of pitmaster.questions.keys()) {
+  const { id, choices } = closing.current
+  respond({ kind: choices ? "choice" : index === 1 ? "skip" : "yes", id, index: 0 })
+}
 const examples = [
   { name: "prepared", state: start },
+  { name: "reconsidered", state: revised },
   { name: "discussion", state: { ...start, current: {
-    discussion: [{ question: start.current.recommendation, reply: "What if we all want to eat together?" }],
-    question: "Start with chips and salsa. Grill all twelve burgers when the others arrive."
+    discussion: [{ question: "Toast the buns on the grill.", reply: "What if the grill is full?" }],
+    question: "Use the broiler. You can toast all twelve buns on one sheet pan."
   } } },
   { name: "history", state: { ...closing, answers: closing.answers.slice(0, 2) } },
   { name: "saved", state: { ...closing, stopped: true } },
@@ -28,7 +37,7 @@ const examples = [
 const browser = await chromium.launch()
 try {
   for (const theme of ["light", "dark"]) {
-    const page = await browser.newPage({ viewport: { width: 864, height: 900 }, deviceScaleFactor: 2, reducedMotion: "reduce" })
+    const page = await browser.newPage({ viewport: { width: 864, height: 1200 }, deviceScaleFactor: 2, reducedMotion: "reduce" })
     let state
     await page.route("**/*", route => route.request().method() === "POST"
       ? route.fulfill({ json: state }) : route.fulfill({ path: "plugin/dist/panel.html" }))
@@ -57,11 +66,14 @@ try {
       h1, .item h2, .conversation p { text-wrap: balance }
       .paper { padding-block: 20px }
       .stack .neighbor { margin-top: 10px; min-height: 46px; gap: 7px; padding-inline: 12px }
-      .prepared .paper { padding-block: 16px }
-      .prepared .suggestion { margin-top: 10px }
-      .prepared .navigation { margin-top: 6px }
+      :is(.prepared, .reconsidered) .paper { padding-block: 16px }
+      :is(.prepared, .reconsidered) .suggestion { margin-top: 10px }
+      :is(.prepared, .reconsidered) .navigation { margin-top: 6px }
+      .reconsidered .neighbor:first-child { margin: 0 0 10px }
+      .reconsidered [data-kind=upcoming], .reconsidered .agreement { display: none }
+      .reconsidered h1 { margin-top: 0 }
       .neighbor .status { display: none }
-      .prepared .context, .prepared .muted, .prepared .actions, .discussion .response,
+      :is(.prepared, .reconsidered) :is(.context, .muted, .actions), .discussion .response,
       .records .navigation, main header { display: none }
       .saved header { display: flex }
       .conversation { margin-bottom: 14px }

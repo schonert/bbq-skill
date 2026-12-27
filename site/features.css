@@ -1,15 +1,35 @@
-#features { margin-top: clamp(100px, 17vh, 184px) }
+#features { margin-block: clamp(100px, 17vh, 184px) }
+#features h2 { text-wrap: balance }
 .feature-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-  gap: 42px 22px;
-  margin-top: 32px;
+  gap: clamp(44px, 6vw, 72px);
+  margin-top: clamp(32px, 4vw, 48px);
 }
-.feature-grid h3 { margin: 18px 0 6px; font-size: 1.0625rem; font-weight: 550; letter-spacing: -.025em }
-.feature-grid p { font-size: .9375rem; line-height: 1.55; letter-spacing: -.015em; color: var(--subtle); text-wrap: pretty }
-.feature-grid strong { font-weight: 520; color: var(--detail) }
+.feature-grid article { text-align: left }
+.feature-grid h3 {
+  margin: 18px 0 8px;
+  font-size: 1.25rem;
+  font-weight: 520;
+  line-height: 1.2;
+  letter-spacing: -.034em;
+  text-wrap: balance;
+}
+.feature-grid p { font-size: 1rem; line-height: 1.6; letter-spacing: -.015em; color: var(--subtle); text-wrap: pretty }
+@media (min-width: 40rem) {
+  .feature-grid article {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(32px, 5vw, 52px);
+    align-items: start;
+  }
+  .feature-grid .feature-art { grid-area: 1 / 1 / 3; width: 100% }
+  .feature-grid article:nth-child(even) { text-align: right }
+  .feature-grid article:nth-child(even) .feature-art { grid-column: 2 }
+  .feature-grid h3 { margin: 0 0 12px; padding-top: .875rem; font-size: 1.375rem }
+}
 
-/* Both sheets have two columns of three panel views. See capture.mjs. */
+/* Seven views in two columns, captured from the panel in capture.mjs. */
 .feature-art {
   --panel: url("./features-light.png");
   display: grid;
@@ -21,7 +41,7 @@
 .feature-art::before, .feature-art::after {
   content: "";
   grid-area: 1 / 1;
-  background: url("./meadow.webp") var(--frame) / 200% 300% no-repeat;
+  background: url("./meadow.webp") var(--frame) / 200% 400% no-repeat;
 }
 :root[data-theme=dark] .feature-art { --panel: url("./features-dark.png") }
 :root[data-theme=dark] .feature-art::before { filter: brightness(.55) contrast(1.8) brightness(.52) }
@@ -30,8 +50,9 @@
   filter: drop-shadow(0 1px 2px #0000000a) drop-shadow(0 8px 14px #00000017);
 }
 .prepared { --frame: left top }
-.discussion { --frame: right top }
-.history { --frame: left center }
-.saved { --frame: right center }
-.closing { --frame: left bottom }
-.records { --frame: right bottom }
+.reconsidered { --frame: right top }
+.discussion { --frame: left 33.333% }
+.history { --frame: right 33.333% }
+.saved { --frame: left 66.667% }
+.closing { --frame: right 66.667% }
+.records { --frame: left bottom }

@@ -1,74 +1,7 @@
-// A scripted interviewer. The real panel handles rendering, drafts and navigation.
-// Each instance owns only the answers for its frame, in memory.
-export function interview({ title, questions, more }) {
-  const state = {
-    session: crypto.randomUUID(), language: "en", skill: "bbq", title,
-    answers: [], revision: 0, feedback: [], done: false
-  }
-  const { answers } = state
-  const path = questions.slice()
-  const remaining = () => more.filter(q => !path.includes(q))
-
-  function review() {
-    state.current = null
-    const entries = answers.map(a => "## " + a.question + "\n" + (a.text || "Left open"))
-    if (state.feedback.length) entries.push("## Requested changes\n" + state.feedback.join("\n"))
-    state.summary = entries.join("\n\n")
-  }
-
-  function showNext() {
-    const next = path[answers.length]
-    state.summary = null
-    state.upcoming = path.slice(answers.length + 1).map(q => q.question)
-    state.ready = state.upcoming.length
-    if (!next && !remaining().length) return review()
-    state.current = {
-      id: String(state.revision),
-      ...(next || { purpose: "closing" }),
-      ...(next?.choices && { discussion: [] })
-    }
-  }
-
-  showNext()
-  return function respond(input) {
-    const { kind, id, index, text } = input
-    if (kind === "read" || state.done) return state
-    const { current } = state
-    state.revision++
-    if (kind === "confirm") state.done = true
-    else if (kind === "feedback") {
-      state.feedback.push(text)
-      review()
-    } else if (kind === "wrap_up") review()
-    else if (kind === "continue") {
-      state.current = {
-        id: String(state.revision), purpose: "topic", discussion: [],
-        question: "Which question would you like to explore?",
-        choices: remaining().map(q => q.question)
-      }
-    } else if (kind === "back_to_closing") showNext()
-    else if (current?.purpose === "topic") {
-      // A custom topic is an open question in the review, never sent to an AI.
-      if (kind === "choice") path.push(remaining()[index])
-      else path.push({ question: text, choices: ["Leave this open"] })
-      showNext()
-    } else {
-      const editing = answers.findIndex(a => a.id === id)
-      const card = editing < 0 ? current : answers[editing]
-      if (card?.id !== id) return state
-      if (editing >= 0) answers.splice(editing)
-      const answer = kind === "yes" ? card.recommendation : kind === "choice" ? card.choices[index] : text
-      answers.push({ ...card, id: "answer-" + state.revision, kind, text: answer ?? "" })
-      // A revision replays the remaining questions from the new branch.
-      if (card.otherwise) path[answers.length] = kind === "yes" ? questions[answers.length] : card.otherwise
-      showNext()
-    }
-    return state
-  }
-}
+import { interview } from "./interview.js"
 
 // Minimal MCP Apps host, using the same handshake as the panel integration tests.
-export function mount(container, demo, theme) {
+export function mount(container, demo, theme, updateHint) {
   const frame = document.createElement("iframe")
   frame.title = demo.persona + " interview"
   frame.loading = "lazy"
@@ -84,14 +17,46 @@ export function mount(container, demo, theme) {
 
   let respond = interview(demo)
   let connected = false
+  let checking
+  // Give the real panel a turn to show the reply and the empty queue. It
+  // polls for the revised plan. Accepting a prepared answer stays instant.
+  function act(input) {
+    const before = respond({ kind: "read" })
+    if (!input || input.kind === "read") {
+      if (checking && performance.now() < checking.until) return checking.view
+      return before
+    }
+    if (input.kind === "stop") {
+      pause(true)
+      return before
+    }
+    const editing = before.answers.find(answer => answer.id === input.id)
+    const revision = before.revision
+    const label = input.kind === "choice" && editing?.choices?.[input.index]
+    const state = respond(input)
+    if (revision === 0) updateHint()
+    checking = null
+    if (state.revision === revision || !(editing || input.text || input.kind === "skip")) return state
+    const reply = input.text || label || (input.kind === "skip" ? "Skipped" : editing.recommendation)
+    const view = {
+      ...state, current: null, summary: null, upcoming: [], ready: 0,
+      pendingFeedback: true, feedback: [...state.feedback, reply]
+    }
+    checking = { view, until: performance.now() + 850 }
+    return view
+  }
   function send(message) {
     // The sandbox has an opaque origin. Only this specific frame receives replies.
     frame.contentWindow.postMessage({ jsonrpc: "2.0", ...message }, "*")
   }
   function show() {
+    container.setAttribute("aria-busy", "true")
+    frame.inert = true
+    if (!connected) return
     const { session, language } = respond({ kind: "read" })
     send({ method: "ui/notifications/tool-result", params: { structuredContent: { session, language } } })
   }
+  show()
   function pause(value) {
     frame.inert = value
     paused.hidden = !value
@@ -112,19 +77,30 @@ export function mount(container, demo, theme) {
       } })
     } else if (method === "ui/notifications/initialized") {
       connected = true
+      // The visitor may have switched themes during the handshake.
+      send({ method: "ui/notifications/host-context-changed", params: { theme } })
       show()
+    } else if (method === "demo/ready") {
+      if (params.session !== respond({ kind: "read" }).session) return
+      container.setAttribute("aria-busy", "false")
+      frame.inert = !paused.hidden
     } else if (method === "tools/call") {
-      const input = params.arguments.action ?? { kind: "read" }
-      if (input.kind === "stop") pause(true)
-      const state = respond(input.kind === "stop" ? { kind: "read" } : input)
-      send({ id, result: { structuredContent: state } })
+      const current = respond({ kind: "read" })
+      // Discard any answer still in flight when the visitor restarted.
+      const input = params.arguments.session === current.session ? params.arguments.action : null
+      send({ id, result: { structuredContent: act(input) } })
     }
   })
   return {
+    hint() {
+      if (respond({ kind: "read" }).revision === 0) return demo.hint
+    },
     restart() {
       pause(false)
+      checking = null
       respond = interview(demo)
-      if (connected) show()
+      updateHint()
+      show()
     },
     setTheme(next) {
       theme = next
