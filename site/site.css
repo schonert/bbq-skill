@@ -48,8 +48,6 @@ nav {
   align-items: center;
   padding: 3px;
   border-radius: 100px;
-  border: 1px solid var(--line);
-  box-shadow: 0 2px 6px #00000004;
   font-size: .8125rem;
   font-weight: 480;
   letter-spacing: -.015em;
@@ -90,7 +88,7 @@ h1 {
 }
 .intro > p {
   margin: 24px auto 0;
-  max-width: 26em;
+  max-width: 29em;
   font-size: 1.125rem;
   line-height: 1.55;
   letter-spacing: -.027em;
@@ -101,28 +99,24 @@ h1 {
 #original { color: var(--detail); text-decoration-color: color-mix(in srgb, currentColor 50%, transparent) }
 #skills {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 7px);
   left: 50%;
   translate: -50% 0;
-  display: grid;
-  grid-template-columns: 1fr 1.15fr;
-  width: min(25rem, 100vw - var(--gutter) * 2);
-  padding: 5px;
-  border-radius: 16px;
+  width: max-content;
+  max-width: calc(100vw - var(--gutter) * 2);
+  border-radius: 6px;
   border: 1px solid var(--line);
-  box-shadow: 0 4px 8px #00000004, 0 12px 40px -10px #00000021;
+  box-shadow: 0 2px 4px #00000004, 0 6px 18px -5px #00000015;
   background: var(--surface);
   text-align: start;
   text-wrap: initial;
   font-size: .8125rem;
-  line-height: 1.45;
+  line-height: 1.4;
   letter-spacing: -.01em;
 }
-#skills::before { content: ""; position: absolute; inset: -12px 0 100% }
-#skills a { display: block; padding: 8px 11px; text-decoration: none; border-radius: 10px }
-#skills a + a { position: relative }
-#skills a + a::before { content: ""; position: absolute; inset: 12px auto 12px 0; border-left: 1px solid var(--line) }
-#skills strong { display: flex; align-items: center; justify-content: space-between; color: var(--ink); font-size: .875rem; font-weight: 550; margin-bottom: 3px }
+#skills::before { content: ""; position: absolute; inset: -9px 0 100% }
+#skills a { display: block; padding: 7px 10px; text-decoration: none; border-radius: inherit }
+#skills strong { display: flex; align-items: center; justify-content: space-between; color: var(--ink); font-weight: 550; margin-bottom: 1px }
 #skills svg { color: var(--subtle) }
 
 #demos, #install { scroll-margin-block-start: 8vh }
@@ -150,6 +144,9 @@ h1 {
 .arrows [aria-disabled=true] { opacity: .3; cursor: default }
 .track {
   --side: calc((100% - var(--column)) / 2);
+  --fade: min(var(--side), 38rem);
+  --edge: calc(var(--side) - var(--fade));
+  --solid: calc(var(--side) - var(--fade) * .18);
   display: flex;
   column-gap: clamp(12px, 2vw, 28px);
   overflow-x: auto;
@@ -157,13 +154,15 @@ h1 {
   scroll-snap-type: x mandatory;
   scroll-padding-inline: var(--side);
   scrollbar-width: none;
-  mask-image: linear-gradient(90deg, transparent max(0%, var(--side) - 20rem), black var(--side),
-    black calc(100% - var(--side)), transparent min(100%, 100% - var(--side) + 20rem));
+  mask-image: linear-gradient(90deg, transparent var(--edge), black var(--solid),
+    black calc(100% - var(--solid)), transparent calc(100% - var(--edge)));
 }
 [role=tabpanel] {
   flex: 0 0 var(--column);
   position: relative;
-  height: 32rem;
+  /* Frame the stack without shrinking the panel's 32rem viewport. */
+  height: 36rem;
+  padding: 2.5rem 1.5rem 1.5rem;
   border-radius: 26px;
   overflow: clip;
   background: var(--canvas);
@@ -171,7 +170,7 @@ h1 {
 }
 [role=tabpanel]:first-child { margin-left: var(--side) }
 [role=tabpanel]:last-child { margin-right: var(--side) }
-[role=tabpanel][inert] { opacity: .54 }
+[role=tabpanel][inert] { opacity: .7 }
 [role=tabpanel]:focus-visible { outline-offset: -3px }
 [role=tabpanel] iframe { width: 100%; height: 100%; border: none; display: block }
 .resume { position: absolute; inset: 0; display: grid; place-content: center; background: var(--canvas) }
@@ -201,33 +200,49 @@ h2 { font-size: 2rem; font-weight: 500; line-height: 1.15; letter-spacing: -.048
 }
 code { font: .9em/1.6 ui-monospace, "SFMono-Regular", Consolas, monospace; letter-spacing: -.03em }
 .command code { font-size: .875rem; user-select: all; overflow-wrap: anywhere }
-.command button { flex: none; width: 40px; height: 40px; color: var(--detail) }
-.command span { position: absolute; bottom: calc(100% + 6px); right: 0; background: var(--surface); padding: 6px 12px; border-radius: 10px; font-size: .8125rem }
-.command span:empty { padding: 0 }
+.command button { display: grid; place-items: center; flex: none; width: 40px; height: 40px; color: var(--detail) }
+#copy svg { grid-area: 1 / 1 }
+#copy svg:last-child { color: light-dark(#39734e, #88cc9e) }
+#copy svg:last-child circle { fill: currentColor }
+#copy svg:last-child path { stroke: var(--surface); stroke-width: 2.5 }
+#copy:not(.copied) svg:last-child, #copy.copied svg:first-child { opacity: 0 }
+.command [role=status] { position: absolute; font-size: .8125rem }
+#copy.copied + [role=status] { overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%) }
+#copy:not(.copied) + [role=status]:not(:empty) {
+  bottom: calc(100% + 6px);
+  right: 0;
+  padding: 6px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
 blockquote { border-inline-start: 2px solid var(--line); margin-block: 12px 32px; padding-left: 18px; color: var(--ink) }
 .prose a { display: inline-flex; gap: 3px; align-items: center }
 footer { gap: 22px; color: var(--subtle); font-size: .875rem; padding-block-end: 84px; flex-wrap: wrap }
 footer a { text-decoration: none; min-height: 36px }
 @media (hover: hover) {
   a:hover, button:not([aria-disabled=true]):hover, #original:hover { color: var(--ink); text-decoration-color: currentColor }
-  #skills a:hover, .arrows button:not([aria-disabled=true]):hover, nav :is(a, button):hover { background: var(--fill) }
-  .command button:hover { background: var(--surface) }
+  .arrows button:not([aria-disabled=true]):hover, nav :is(a, button):hover { background: var(--fill) }
+  .command button:not(.copied):hover { background: var(--surface) }
 }
 @media (prefers-reduced-motion: no-preference) {
   a, button { transition: background-color .18s, color .18s }
   [role=tabpanel] { transition: opacity .25s }
   @starting-style { #skills:not([hidden]) { opacity: 0; transform: translateY(3px) } }
   #skills { transition: opacity .15s, transform .15s }
+  #copy svg { transition: opacity .12s, scale .2s cubic-bezier(.2, .85, .3, 1.3) }
+  #copy:active svg { scale: .88 }
+  #copy:not(.copied) svg:last-child, #copy.copied svg:first-child { scale: .65 }
 }
 @media (max-width: 660px) {
   header { padding-top: 18px }
   .intro { margin-block: 84px 72px }
   h1 { font-size: clamp(1.68rem, 8.5vw, 3rem); line-height: 1.1 }
-  .intro p { font-size: 1rem; margin-top: 18px; max-width: 23rem }
+  .intro p { font-size: 1rem; margin-top: 18px }
   .toolbar { gap: 8px; margin-bottom: 10px }
   .arrows { gap: 0 }
   [role=tab], [data-agent] { padding-inline: 12px }
-  [role=tabpanel] { border-radius: 21px }
+  [role=tabpanel] { height: clamp(35rem, 72svh, 38rem); padding: 8px 6px; border-radius: 21px }
   .caption span { display: none }
   #install { font-size: 1rem }
   .command code { font-size: .8125rem }
@@ -235,9 +250,6 @@ footer a { text-decoration: none; min-height: 36px }
 }
 @media (max-width: 520px) {
   .wide { display: none }
-  #skills { grid-template-columns: 1fr; max-width: 16rem }
-  #skills a + a::before { inset: 0 11px auto; border-top: 1px solid var(--line); border-left: 0 }
-  [role=tabpanel] { height: clamp(31rem, 68svh, 36rem) }
   .toolbar { gap: 4px }
   [role=tablist] { font-size: clamp(.75rem, 3.35vw, .875rem); gap: 0 }
   [role=tab] { padding-inline: clamp(3px, 4vw - 9px, 12px) }
@@ -245,7 +257,7 @@ footer a { text-decoration: none; min-height: 36px }
   .arrows svg { width: 17px }
 }
 @media (max-width: 360px) {
-  [role=tabpanel] { height: 40rem }
+  [role=tabpanel] { height: 41rem; padding-inline: 0 }
   [role=tab] { padding-inline: 3px }
 }
 @media (pointer: coarse) {
@@ -254,3 +266,29 @@ footer a { text-decoration: none; min-height: 36px }
 @media (forced-colors: active) {
   [aria-selected=true], [aria-pressed=true] { text-decoration: underline }
 }
+
+#faq { margin-block-end: 96px; letter-spacing: -.018em; scroll-margin-block-start: 8vh }
+#faq h2 { margin-block-end: 24px }
+#faq details { border-bottom: 1px solid var(--line) }
+#faq summary {
+  position: relative;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  list-style: none;
+  padding: 18px 32px 18px 0;
+  font-weight: 480;
+  line-height: 1.45;
+}
+#faq summary::-webkit-details-marker { display: none }
+#faq summary::before, #faq summary::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  width: 14px;
+  border-top: 1.5px solid var(--subtle);
+}
+#faq summary::before { transform: rotate(90deg) }
+#faq details[open] summary::before { display: none }
+#faq p { padding-bottom: 20px; color: var(--detail); line-height: 1.65; text-wrap: pretty }
+#faq a { display: inline }

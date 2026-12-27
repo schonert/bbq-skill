@@ -1,12 +1,12 @@
-import { createElement, ArrowLeft, ArrowRight, ArrowUpRight, Copy, Moon, Play, RotateCcw, Sun } from "lucide"
+import { createElement, ArrowLeft, ArrowRight, ArrowUpRight, CircleCheck, Copy, Moon, Play, RotateCcw, Sun } from "lucide"
 import { mount } from "./demo.js"
 
 const $ = selector => document.querySelector(selector)
 const icon = (shape, size) => createElement(shape, { width: size, height: size, "aria-hidden": true })
-const icons = { ArrowLeft, ArrowRight, ArrowUpRight, Copy, Play, RotateCcw }
+const icons = { ArrowLeft, ArrowRight, ArrowUpRight, CircleCheck, Copy, Play, RotateCcw }
 for (const node of document.querySelectorAll("[data-icon]")) {
   const name = node.dataset.icon
-  const size = { ArrowLeft: 19, ArrowRight: 19, Copy: 17 }[name] ?? 14
+  const size = { ArrowLeft: 19, ArrowRight: 19, CircleCheck: 21, Copy: 18 }[name] ?? 14
   node.replaceWith(icon(icons[name], size))
 }
 
@@ -162,6 +162,7 @@ document.addEventListener("keydown", event => {
 window.addEventListener("resize", positionCard)
 
 const command = $(".command code")
+const copy = $("#copy")
 const status = $(".command [role=status]")
 const agents = document.querySelectorAll("[data-agent]")
 const prompts = {
@@ -177,18 +178,28 @@ for (const button of agents) {
     const [prompt, prefix] = prompts[agent]
     $("#prompt").textContent = prompt
     $("blockquote span").textContent = prefix
-    status.textContent = ""
+    clearCopy()
   }
 }
 let copyTimer
-$("#copy").onclick = async () => {
+function clearCopy() {
   clearTimeout(copyTimer)
+  copy.classList.remove("copied")
+  status.textContent = ""
+}
+copy.onclick = async () => {
+  const value = command.textContent
+  clearCopy()
   try {
-    await navigator.clipboard.writeText(command.textContent)
+    await navigator.clipboard.writeText(value)
+    if (value !== command.textContent) return
+    copy.classList.add("copied")
     status.textContent = "Copied"
+    copyTimer = setTimeout(clearCopy, 2200)
   } catch {
+    if (value !== command.textContent) return
     window.getSelection().selectAllChildren(command)
     status.textContent = "Select and copy the command"
+    copyTimer = setTimeout(clearCopy, 5000)
   }
-  copyTimer = setTimeout(() => { status.textContent = "" }, 2400)
 }

@@ -70,10 +70,12 @@ async function selected(page, i) {
 test("tabs, keyboard, horizontal scrolling and arrows move the same gallery", async t => {
   const page = await open(t)
   await page.locator("#original").hover()
-  await page.locator("#skills a").first().hover()
+  const skill = page.locator("#skills a")
+  await skill.hover()
+  assert.match(await skill.getAttribute("href"), /mattpocock\/skills\/.*\/grill-me\/SKILL\.md$/)
   await page.locator("#original").focus()
   await page.keyboard.press("Tab")
-  assert.ok(await page.locator("#skills a").first().evaluate(link => link.matches(":focus-visible")))
+  assert.ok(await skill.evaluate(link => link.matches(":focus-visible")))
   await page.keyboard.press("Escape")
   assert.ok(await page.locator("#skills").isHidden())
   assert.ok(await page.locator("#original").evaluate(link => link.matches(":focus")))
@@ -142,4 +144,31 @@ test("skill links, theme and setup commands work on a phone", async t => {
     const suffix = { "Claude Code": " claude", Other: "", Codex: " codex" }[name]
     assert.equal(await page.locator(".command code").innerText(), "npx github:schonert/bbq-skill setup" + suffix)
   }
+  for (const item of await page.locator("#faq details").all()) {
+    await item.locator("summary").tap()
+    assert.ok(await item.locator("p").isVisible())
+  }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+})
+
+test("the copy checkmark reflects a successful copy of the selected command", async t => {
+  const page = await open(t, { reducedMotion: "reduce" })
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: async text => { window.copiedText = text } }
+  }))
+  const button = page.getByRole("button", { name: "Copy install command" })
+  const status = page.locator(".command [role=status]")
+  const visible = () => button.locator("svg").evaluateAll(icons => icons.map(icon => getComputedStyle(icon).opacity === "1"))
+  await button.press("Enter")
+  assert.equal(await page.evaluate(() => window.copiedText), "npx github:schonert/bbq-skill setup codex")
+  assert.equal(await status.textContent(), "Copied")
+  assert.deepEqual(await visible(), [false, true])
+  await page.getByRole("button", { name: "Claude Code" }).click()
+  assert.deepEqual(await visible(), [true, false])
+  assert.equal(await status.textContent(), "")
+  await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw Error("Permission denied") } })
+  await button.click()
+  assert.deepEqual(await visible(), [true, false])
+  assert.match(await status.textContent(), /select and copy/i)
+  assert.equal(await page.evaluate(() => getSelection().toString()), "npx github:schonert/bbq-skill setup claude")
 })

@@ -22,6 +22,7 @@
     } catch {}
   </script>
   <link rel="stylesheet" href="./site.css">
+  <link rel="stylesheet" href="./features.css">
   <script src="./site.js" defer></script>
 </head>
 <body>
@@ -36,17 +37,13 @@
   <main>
     <div class="intro">
       <h1>Think it through,<br>one question at a time.</h1>
-      <p>BBQ is an interactive interview with your AI agent,<br class="wide">
-        built on Matt Pocock’s
-        <span class="credit"><a id="original" href="https://github.com/mattpocock/skills" aria-expanded="false" aria-controls="skills">original skills</a>
+      <p>Your AI agent prepares the next question as you answer.<br class="wide">
+        BBQ adds an interactive panel to Matt Pocock’s
+        <span class="credit"><a id="original" href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md" aria-expanded="false" aria-controls="skills">grill-me skill</a>
           <span id="skills" hidden>
-            <a href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md">
-              <strong>grilling<i data-icon="ArrowUpRight"></i></strong>
-              Tests your assumptions.
-            </a>
-            <a href="https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/SKILL.md">
-              <strong>domain-modeling<i data-icon="ArrowUpRight"></i></strong>
-              Records terms and decisions.
+            <a href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md">
+              <strong>mattpocock/skills<i data-icon="ArrowUpRight"></i></strong>
+              Test a plan one question at a time.
             </a>
           </span>
         </span>.</p>
@@ -68,6 +65,65 @@
       </div>
     </section>
 
+    <section id="features" class="column" aria-labelledby="features-title">
+      <h2 id="features-title">How BBQ works</h2>
+      <div class="feature-grid">
+        <article>
+          <div class="feature-art feature-stack" aria-hidden="true">
+            <div class="sample-row"><span class="sample-check"></span>Who’s invited?</div>
+            <div class="sample-card">
+              <strong>Should we have a potluck?</strong>
+              <p>Yes. Ask everyone to bring a dish.</p>
+              <span class="sample-queue">
+                <svg viewBox="0 0 20 20"><path d="m2 7 8-4 8 4-8 4zM2 12l8 4 8-4"/></svg>
+                2 prepared
+              </span>
+            </div>
+            <div class="sample-row"><span class="sample-open"></span>How do we avoid six desserts?</div>
+          </div>
+          <h3>Keep your train of thought</h3>
+          <p>Your agent can prepare up to five follow-ups as you read. Accept a suggestion and the next prepared question appears instantly.</p>
+        </article>
+        <article>
+          <div class="feature-art feature-chat" aria-hidden="true">
+            <div class="sample-card">What if a guest can’t cook?</div>
+            <div class="sample-card">Give guests a choice. They can bring a dish or help set the table.</div>
+          </div>
+          <h3>Question the suggestion</h3>
+          <p>Ask why, offer a different answer or talk through a concern. Your reply shapes what your agent asks next.</p>
+        </article>
+        <article>
+          <div class="feature-art feature-history" aria-hidden="true">
+            <div class="sample-card">
+              <strong>Your answers</strong>
+              <div class="sample-row">
+                <span class="sample-check"></span>
+                <div>Where should we meet?<p>In the garden.</p></div>
+                <svg viewBox="0 0 20 20"><path d="m3 13 10-10a2.8 2.8 0 0 1 4 4L7 17l-5 1zM11 5l4 4"/></svg>
+              </div>
+              <div class="sample-row">
+                <span class="sample-open"></span>
+                <div>Which evening works?<p>Skipped</p></div>
+              </div>
+            </div>
+          </div>
+          <h3>Change your mind</h3>
+          <p>Edit an earlier answer in History. Your agent checks which later decisions still hold so you can carry on without starting over.</p>
+        </article>
+        <article>
+          <div class="feature-art feature-review" aria-hidden="true">
+            <div class="sample-card">
+              <strong>Review your decisions</strong>
+              <p>We’ll host a garden potluck. Bring a dish or help set the table.</p>
+              <p>We still need to choose a date.</p>
+            </div>
+          </div>
+          <h3>See where you landed</h3>
+          <p>Review what you decided and what’s still open. Ask for a change or explore another question before you confirm.</p>
+        </article>
+      </div>
+    </section>
+
     <section id="install" class="prose" aria-labelledby="install-title">
       <h2 id="install-title">Install BBQ</h2>
       <p>Choose your agent and run the command in your terminal. You’ll need Node.js 24 or newer, npm, Git and tar.</p>
@@ -78,13 +134,37 @@
       </div>
       <div class="command">
         <code>npx github:schonert/bbq-skill setup codex</code>
-        <button id="copy" aria-label="Copy install command"><i data-icon="Copy"></i></button>
+        <button id="copy" aria-label="Copy install command"><i data-icon="Copy"></i><i data-icon="CircleCheck"></i></button>
         <span role="status"></span>
       </div>
       <p id="prompt">Start a new thread in Codex. One sentence is enough.</p>
       <blockquote>“<span>$bbq</span> Help me start a supper club without leaving all the work to the host.”</blockquote>
       <p>Use <code>bbq</code> to talk through a decision. Choose <code>bbq-with-docs</code> if you’d also like your agent to keep a glossary and ask before writing each decision record.</p>
       <p><a href="https://github.com/schonert/bbq-skill/blob/main/docs/setup.md">Read the setup guide<i data-icon="ArrowUpRight"></i></a></p>
+    </section>
+
+    <section id="faq" class="prose" aria-labelledby="faq-title">
+      <h2 id="faq-title">Frequently asked questions</h2>
+      <details>
+        <summary>Do the demos use AI?</summary>
+        <p>No. Each demo follows a script in your browser. Answers stay in this tab until you restart the demo or reload the page.</p>
+      </details>
+      <details>
+        <summary>Where does BBQ run?</summary>
+        <p>BBQ runs on the machine where you install it. Your AI agent leads the interview. You answer in the conversation or open a temporary link in a browser on the same machine.</p>
+      </details>
+      <details>
+        <summary>Who can see my answers?</summary>
+        <p>After installation, BBQ <a href="https://github.com/schonert/bbq-skill#session-data">saves interviews locally</a> and shares your answers with your agent. If your agent uses a cloud model, its provider may process your answers. Keep temporary links private. Anyone who can open one can access that interview.</p>
+      </details>
+      <details>
+        <summary>How does BBQ relate to grill-me?</summary>
+        <p>Matt Pocock wrote <a href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md">grill-me</a>. BBQ uses the same interview instructions and adds a panel where you can preview follow-ups, edit answers and review your decisions.</p>
+      </details>
+      <details>
+        <summary>How is BBQ licensed?</summary>
+        <p>The BBQ repository has no project-wide license. Matt Pocock’s bundled skills use the <a href="https://github.com/schonert/bbq-skill/blob/main/plugin/assets/Matt-Pocock-skills-LICENSE.txt">MIT License</a>. The <a href="./Inter-OFL.txt">Inter font</a> and <a href="./Lucide-LICENSE.txt">Lucide icons</a> have their own licenses.</p>
+      </details>
     </section>
   </main>
   <footer class="prose">
