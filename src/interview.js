@@ -6,23 +6,31 @@ import { DatabaseSync } from "node:sqlite"
 import { setTimeout as sleep } from "node:timers/promises"
 import { z } from "zod"
 import { command } from "./host.js"
+import { languages } from "./locales.js"
 
 const text = z.string().trim().min(1)
 const question = z.object({
   question: text.max(1600).describe("One short, self-contained decision question. Put background in context."),
   context: text.max(1600).optional().describe("Brief scenario or constraints shown below the question, if needed."),
-  recommendation: text.max(1600).describe("Give a standalone answer to this question alone. Accept saves it verbatim. Omit settled decisions and move any choice the user could make separately to its own card."),
+  recommendation: text.max(1600).describe(
+    "Lead with the decision in the user's language. Prefer Yes, No or Depends when they fit. Use other wording when clearer. " +
+    "State any condition up front. Give a short, standalone answer to this question alone. The button saves it verbatim. " +
+    "Omit settled decisions and give each independent choice its own card."
+  ),
   why: text.max(2400).optional().describe("Explain the main reason or trade-off for this answer without introducing another decision.")
 }).strict()
 const session = z.string().uuid()
 const revision = z.number().int().nonnegative()
 const skill = z.enum(["bbq", "bbq-with-docs"]).describe("The skill invoked by the user. Only bbq-with-docs includes documentation edits.")
+const language = z.enum(languages).optional().describe(
+  "Panel language. Choose the user's language when available. Omit to use the host or browser on start, or keep the saved choice on resume."
+)
 const branch = z.array(question).min(1).max(6).describe(
   "Ordered path. Each question must apply if the user accepts every earlier recommendation. Stop before any uncertain step."
 )
 
 export const start = z.object({
-  skill: skill.optional(), title: text.max(160), questions: branch
+  skill: skill.optional(), language, title: text.max(160), questions: branch
 }).strict()
 export const plan = z.object({
   session, revision,
@@ -51,7 +59,7 @@ export const review = z.object({
   summary: text.max(10000).describe("Summarize the outcomes briefly. For several topics, put each short heading on its own line starting with ## and follow it with one or two sentences. History already contains the questions and answers."),
   retain: z.array(z.string().uuid()).optional()
 }).strict()
-export const resume = z.object({ session, revision, skill: skill.optional() }).strict()
+export const resume = z.object({ session, revision, skill: skill.optional(), language }).strict()
 export const watch = z.object({ session, after: revision.optional() }).strict()
 export const action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("read") }),
@@ -75,6 +83,7 @@ export function panelState(state) {
   const { session, skill, title, revision, current, answers, summary, done, stopped, feedback, pendingFeedback } = state
   const view = { session, skill, title, revision, current, answers, summary, done, stopped, feedback, pendingFeedback, discussion: state.discussion, ready: state.ahead.length }
   if (state.host) view.host = state.host
+  if (state.language) view.language = state.language
   if (!stopped) view.upcoming = state.ahead.map(card => card.question)
   return view
 }
@@ -201,6 +210,7 @@ export function openStore(directory = sessionDirectory()) {
     const [current, ...ahead] = prepare(input.questions)
     const state = { session: randomUUID(), skill: input.skill ?? "bbq", title: input.title, revision: 1, current, ahead,
       answers: [], feedback: [], summary: null, done: false, ...(host && { host }) }
+    if (input.language) state.language = input.language
     db.prepare("INSERT INTO interviews(id, version, data, agent) VALUES(?,?,?,?)")
       .run(state.session, state.revision, JSON.stringify(state), Date.now())
     return state
@@ -249,11 +259,12 @@ export function openStore(directory = sessionDirectory()) {
 
   // Only an explicit resume can restart a stopped interview. Keep the question,
   // pending corrections and review intact, and invalidate pre-stop revisions.
-  function resumeInterview({ session, revision, skill }, host) {
+  function resumeInterview({ session, revision, skill, language }, host) {
     const state = read(session)
     if (skill && state.skill !== skill) throw new Error("Resume this interview with " + command(state.skill, host))
     if (!state.stopped || state.revision !== revision) return { ...state, conflict: true }
     delete state.stopped
+    if (language) state.language = language
     if (host) state.host = host
     else delete state.host
     if (!write(state)) return { ...read(session), conflict: true }
@@ -317,7 +328,9 @@ export function openStore(directory = sessionDirectory()) {
     const state = read(id)
     if (reopening) db.prepare("UPDATE interviews SET seen = NULL WHERE id = ?").run(id)
     if (scope) db.prepare("INSERT OR REPLACE INTO panels (scope, id) VALUES (?,?)").run(scope, id)
-    return { session: state.session, title: state.title }
+    const view = { session: state.session, title: state.title }
+    if (state.language) view.language = state.language
+    return view
   }
 
   return { create, read, publish, resume: resumeInterview, interact, wait, panel, close: () => db.close() }

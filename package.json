@@ -1,6 +1,6 @@
 {
   "name": "bbq-skill",
-  "version": "0.12.2",
+  "version": "0.13.0",
   "private": true,
   "description": "Two interview skills, a local MCP server and an interactive panel for thinking through decisions.",
   "repository": "github:schonert/bbq-skill",
@@ -62,6 +62,7 @@
     "lucide": "1.88.0",
     "mattpocock-skills": "github:mattpocock/skills#main",
     "playwright": "1.65.2",
+    "yaml": "2.9.1",
     "zod": "4.6.6"
   },
   "allowScripts": {

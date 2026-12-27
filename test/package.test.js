@@ -9,6 +9,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import pkg from "../package.json" with { type: "json" }
 import { openStore } from "../src/interview.js"
+import { languages } from "../src/locales.js"
 import { originals } from "./release-fixture.js"
 
 const json = path => JSON.parse(readFileSync(path,"utf8"))
@@ -85,8 +86,10 @@ test("the archive installs private skills offline and updates after npx cache re
     env:runtime,input:JSON.stringify(input)
   }))
   assert.deepEqual(call("get_release_check",{}),{releaseCheck})
+  assert.deepEqual(call("list_languages",{}),{languages})
   assert.equal(existsSync(data),false)
-  const interview = call("start_interview",sample)
+  const interview = call("start_interview",{...sample,language:"da"})
+  assert.equal(interview.language,"da")
   assert.equal(existsSync(join(data,"updates.sqlite")),false)
   const stale = join(root,"plugin/dist/old-file")
   writeFileSync(stale,"remove on update")
@@ -133,17 +136,26 @@ test("the archive installs private skills offline and updates after npx cache re
     assert.deepEqual(check._meta.ui.visibility,["model"])
     const starter = tools.find(tool=>tool.name==="start_interview")
     const planner = tools.find(tool=>tool.name==="plan_questions")
+    const resumer = tools.find(tool=>tool.name==="resume_interview")
+    for (const {inputSchema} of [starter,resumer]) {
+      assert.deepEqual(inputSchema.properties.language.enum,languages)
+      assert.ok(!inputSchema.required.includes("language"))
+    }
+    const available = await client.callTool({name:"list_languages",arguments:{}})
+    assert.deepEqual(available.structuredContent,{languages})
     assert.match(starter.description,/get_release_check/)
     const card = starter.inputSchema.properties.questions.items
     assert.deepEqual(planner.inputSchema.properties.questions.items,card)
     for (const field of ["question","context","recommendation","why"]) {
       assert.ok(card.properties[field].description?.trim(), "Missing guidance for " + field)
     }
+    assert.match(card.properties.recommendation.description,/Prefer .*\bYes\b.*\bNo\b.*\bDepends\b/)
     const before = await client.callTool({name:check.name,arguments:{}})
     assert.deepEqual(before.structuredContent,{releaseCheck})
     assert.deepEqual(JSON.parse(before.content[0].text),{releaseCheck})
-    const start = await client.callTool({name:"start_interview",arguments:sample})
+    const start = await client.callTool({name:"start_interview",arguments:{...sample,language:"en"}})
     const {session,revision} = start.structuredContent
+    assert.equal(start.structuredContent.language,"en")
     assert.deepEqual(start.structuredContent.releaseCheck,releaseCheck)
     assert.deepEqual(JSON.parse(start.content[0].text).releaseCheck,releaseCheck)
     const stop = await client.callTool({name:"interview_panel",arguments:{session,action:{kind:"stop"}}})
@@ -153,6 +165,7 @@ test("the archive installs private skills offline and updates after npx cache re
     assert.equal(stop.structuredContent.releaseCheck,undefined)
     assert.equal(end.structuredContent.releaseCheck,undefined)
     const resume = await client.callTool({name:"resume_interview",arguments:{session,revision:end.structuredContent.revision}})
+    assert.equal(resume.structuredContent.language,"en")
     assert.equal(resume.structuredContent.current.question,sample.questions[0].question)
     assert.deepEqual(resume.structuredContent.releaseCheck,releaseCheck)
   } finally { await client.close() }

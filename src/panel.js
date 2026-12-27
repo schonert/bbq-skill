@@ -9,7 +9,7 @@ import { renderStack, updatePreview } from "./stack.js"
 import { localize } from "./copy.js"
 import { version } from "../plugin/plugin.json"
 
-let locale = navigator.language, host
+let locale = navigator.language, host, language
 let t = localize(locale)
 const screen = document.querySelector("#screen")
 const paper = screen.parentElement
@@ -88,21 +88,22 @@ function saveDrafts() {
   } catch { /* Storage is unavailable or full. */ }
 }
 
-function useHost(next) {
-  if (next?.name === host?.name && next?.sign === host?.sign) return
-  host = next
-  t = localize(locale, host)
+function usePanelSettings({ host: nextHost, language: nextLanguage } = {}) {
+  if (nextLanguage === language && nextHost?.name === host?.name && nextHost?.sign === host?.sign) return
+  host = nextHost
+  language = nextLanguage
+  t = localize(locale, host, language)
 }
 
 function accept(next) {
   if (state && next.revision < state.revision) return
   if (!state || next.session !== state.session) drafts = loadDrafts(next.session)
-  useHost(next.host)
+  usePanelSettings(next)
   const pathChanged = state?.revision !== next.revision
   if (pathChanged) reviewTop = 0
   const reading = !atEnd && state?.discussion && next.current?.discussion && !inHistory
   // Feedback targets one review revision, even if the new summary reads the same.
-  const changed = !state || next.current?.id !== state.current?.id || next.summary !== state.summary ||
+  const changed = !state || next.language !== state.language || next.current?.id !== state.current?.id || next.summary !== state.summary ||
     (pathChanged && (previewOffset || next.summary)) ||
     next.discussion?.length !== state.discussion?.length || next.stopped !== state.stopped ||
     next.done !== state.done || next.answers.length !== state.answers.length ||
@@ -378,7 +379,7 @@ function question(card, mobile) {
   label.setAttribute("aria-hidden", "true")
   suggestion.append(label, copy)
   screen.append(suggestion)
-  const acceptButton = button(t.accept, () => submit({ kind: "yes", id: card.id }), "primary")
+  const acceptButton = button(t.accept(card.recommendation), () => submit({ kind: "yes", id: card.id }), "primary")
   acceptButton.setAttribute("aria-describedby", "recommendation")
   if (!editing) {
     acceptButton.setAttribute("aria-keyshortcuts", "Enter")
@@ -764,7 +765,7 @@ async function open() {
       if (state.stopped) refresh()
       return
     }
-    useHost(result.structuredContent?.host)
+    usePanelSettings(result.structuredContent)
     if (!session) return resetInterview(element("p", t.empty, "note"))
     resetInterview(loading(t.loading))
     request = async action => {
@@ -780,7 +781,7 @@ async function open() {
   await app.connect()
   const ctx = app.getHostContext()
   locale = ctx?.locale || navigator.language
-  t = localize(locale, host)
+  t = localize(locale, host, language)
   theme(ctx)
   const client = app.getHostVersion()
   if (client?.name?.toLowerCase().includes("desktop") && (!host || host.name === "Codex") && /^\d{2}\.\d+\.\d+$/.test(client.version)

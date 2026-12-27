@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { DatabaseSync } from "node:sqlite"
-import { openStore, start, plan, action, review, discuss, agreement } from "../src/interview.js"
+import { openStore, start, plan, action, review, discuss, agreement, resume } from "../src/interview.js"
 import { serve } from "../src/browser.js"
 
 function setup(t) {
@@ -77,6 +77,30 @@ test("the selected skill survives replanning and Stop, and a different skill can
     assert.ok(store.read(session).stopped)
     assert.equal(reopened.resume({session,revision,skill}).skill,skill)
   }
+})
+
+test("the panel language belongs to one interview and can change on a valid resume", t => {
+  const {store,dir} = setup(t)
+  assert.throws(() => start.parse({...sample,language:"unavailable"}))
+  const {session,current,revision} = store.create(start.parse({...sample,language:"da"}))
+  assert.equal(store.panel("thread",session).language,"da")
+  assert.equal(store.publish({session,revision,questions:[]}).language,"da")
+  const stopped = store.interact(session,{kind:"stop"})
+  assert.equal(stopped.language,"da")
+  const reopened = openStore(dir)
+  t.after(() => reopened.close())
+  const input = {session,revision:stopped.revision}
+  assert.throws(() => resume.parse({...input,language:"unavailable"}))
+  assert.equal(reopened.resume(resume.parse(input)).language,"da")
+  const again = reopened.interact(session,{kind:"stop"})
+  assert.ok(reopened.resume({...input,language:"en"}).conflict)
+  assert.equal(store.read(session).language,"da")
+  const updated = reopened.resume(resume.parse({session,revision:again.revision,language:"en"}))
+  assert.deepEqual(updated.current,current)
+  assert.equal(store.interact(session,{kind:"read"}).language,"en")
+  assert.equal(store.panel("thread").language,"en")
+  const fresh = store.create(start.parse(sample))
+  assert.deepEqual(store.panel("thread",fresh.session),{session:fresh.session,title:sample.title})
 })
 
 test("interviews saved before the skill choice resume with documentation", t => {

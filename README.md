@@ -57,13 +57,21 @@ Choose a skill using your agent’s usual syntax and tell it what you’re think
 
 With `bbq-with-docs`, Matt’s [`domain-modeling` skill][domain-modeling] helps your agent clarify terminology, update your glossary and identify decisions worth recording. The agent follows your documentation conventions, including architecture decision records (ADRs) where applicable.
 
+### Panel language
+
+Your agent can match the panel controls to your conversation in English (`en`) or [Danish (`da`)](docs/danish.png). You can also ask for a specific panel language when you start or resume. BBQ saves that choice with the interview. Changing the controls leaves your questions and answers as written.
+
+If your language is unavailable, the agent can still interview you in it. Without a saved choice, the panel uses the host or browser language and falls back to English.
+
 ## How BBQ uses Matt’s skills
 
 Both BBQ modes use the same [`grilling` instructions][grilling] that [`grill-me`][grill-me-source] calls. [`grill-with-docs`][with-docs] and `bbq-with-docs` also use [`domain-modeling`][domain-modeling]. GitHub Actions checks those files daily and publishes a new BBQ patch release after changes pass both browser suites. Each release includes the [tested skill files](docs/setup.md#private-skill-dependencies).
 
-BBQ presents each round one card at a time and adds **prepared follow-ups, editable answers and saved sessions**. While you read, your agent can prepare up to five questions. Choose **Accept** to save the recommendation as your answer and see the next prepared question immediately. If you skip, disagree or revise an answer, your agent checks which questions still apply.
+BBQ presents each round one card at a time and adds **prepared follow-ups, editable answers and saved sessions**. While you read, your agent can prepare up to five questions.
 
-Follow one team invitation through the [interview](docs/interview.png) and [discussion](docs/discussion.png). On a phone, see the [same discussion](docs/discussion-mobile.png) and the [next question](docs/mobile.png).
+The button next to **Other** says **Yes** or **No** when the recommendation starts with that word. For **Depends** and other openings, it says **Accept**. Choosing it saves the full recommendation as your answer and shows the next prepared question immediately. If you skip, disagree or revise an answer, your agent checks which questions still apply.
+
+Follow Sam’s invitation through the [interview](docs/interview.png) and the discussion on [desktop](docs/discussion.png) or [mobile](docs/discussion-mobile.png). Then see [what happens when Sam opens the old link](docs/mobile.png) and [when an admin needs to help](docs/conditional.png).
 
 ## Talk through a decision
 
@@ -136,6 +144,8 @@ npm test
 
 The tests rebuild the plugin and exercise the session store, MCP tools, panel, browser fallback and setup using temporary data. Use `npm run bundle` to rebuild without installing. For panel changes, refresh the browser tab after rebuilding. For server changes, restart `serve` and open the new link.
 
+To add a panel language, copy [`en.json`](src/locales/en.json) or [`da.yml`](src/locales/da.yml) into [`src/locales`](src/locales) under a new language code, such as `fr.yml`. Use one `.json`, `.yml` or `.yaml` file per language. Translate the values, keep all keys and placeholders, then run `npm run bundle`. The build validates the translations and supplies the available `language` choices for `start_interview` and `resume_interview`. To list them over MCP or the CLI, call `list_languages` with `{}`.
+
 Run `npm run pack:release` to build the release archive. You can [try it locally](docs/setup.md#install-the-package) before publishing.
 
 [`package.json`](package.json) lists both external skills as `latest` under `bbq.externalSkills`. They follow the `main` branch of [mattpocock/skills](https://github.com/mattpocock/skills). `npm ci` uses the exact Git commit in `package-lock.json`. The build bundles the four unmodified Markdown files, the MIT notice and a manifest with the commit and file checksums.
@@ -155,7 +165,7 @@ If Playwright reports missing system libraries on Linux, `npx playwright install
 
 ### Publish a release
 
-Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.12.2`.
+Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.13.0`.
 
 ```sh
 tag="v$(node -p "require('./package.json').version")"

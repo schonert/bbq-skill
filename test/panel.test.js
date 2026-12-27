@@ -126,19 +126,26 @@ test("the empty panel offers both skills and a paused panel names only its own s
   }
 })
 
-test("a reused panel can switch from a stopped interview to a fresh one and back to empty", async t => {
+test("a reused panel switches from a saved language to the host default for a fresh interview", async t => {
   const {page,dir} = await setup(t)
   const client = await connectClient(t, dir, "codex")
   const start = async data => {
     const {session} = (await client.callTool({name:"start_interview",arguments:data})).structuredContent
     return client.callTool({name:"show_interview",arguments:{session}})
   }
-  const {frame,show} = await appHost(page,client,await start(sample))
+  const first = await start({...sample,language:"da"})
+  assert.equal(first.structuredContent.language,"da")
+  const {frame,show} = await appHost(page,client,first)
+  await frame.getByRole("button",{name:"Acceptér",exact:true}).waitFor()
+  assert.equal(await frame.locator("html").getAttribute("lang"),"da")
   await frame.getByRole("button",{name:"Stop",exact:true}).click()
-  await frame.getByRole("heading",{name:"Interview stopped"}).waitFor()
+  await frame.getByRole("heading",{name:"Interviewet er stoppet"}).waitFor()
+  assert.ok(await frame.getByText("med $bbq i denne samtale.").isVisible())
   const next = await start({title:"New project",questions:[followUp,sample.questions[0]]})
   await show(next)
   await frame.getByRole("heading",{name:followUp.question}).waitFor()
+  assert.equal(await frame.locator("html").getAttribute("lang"),"en")
+  assert.ok(await frame.getByRole("button",{name:"Accept",exact:true}).isVisible())
   assert.equal(await frame.locator("head title").textContent(),"New project · BBQ")
   const input = frame.getByRole("textbox")
   await input.fill("Keep my draft")
@@ -419,22 +426,63 @@ test("reloading a phone link picks up a rebuilt panel for the same interview", a
   assert.equal(store.read(session).answers.length,0)
 })
 
-test("Accept saves a negative recommendation verbatim on a phone", async t => {
+test("the phone button follows the recommendation and saves the full answer for every label", async t => {
   const {dir,page} = await setup(t,"en-US","dark",phone)
-  const first = {
-    question:"Should moving or deleting an event in Google change the booking?",
-    recommendation:"No. Leave the booking unchanged and link back to it from the Google event.",
-    why:"Moving a calendar event should never cancel a paid appointment."
-  }
-  const {url,store,session} = await browserTab(t,dir,{...sample,questions:[first,followUp]})
+  const questions = [
+    {question:"Should replying save a new sender in Contacts?",recommendation:"No. Replying alone doesn’t create a contact.",why:"One-off questions stay out of the client list."},
+    {question:"Should a booking save the sender?",recommendation:"yes when the booking is confirmed."},
+    {question:"Should we email the customer about edits?",recommendation:"Depends. Notify them about time changes, but skip typo fixes."},
+    {question:"Who else can see the customer's email?",recommendation:"Nobody outside the studio."},
+    followUp
+  ]
+  const {url,store,session} = await browserTab(t,dir,{title:"Contacts",questions})
   await page.goto(url)
-  const description = first.recommendation + " " + first.why
-  const accept = page.getByRole("button",{name:"Accept",description,exact:true})
-  await accept.waitFor()
-  assert.ok(await page.getByText("If you accept",{exact:true}).isHidden())
-  await accept.tap()
-  await page.getByRole("heading",{name:followUp.question}).waitFor()
-  assert.equal(store.read(session).answers[0].text,first.recommendation)
+  for (const [index,name] of ["No","Yes","Accept","Accept"].entries()) {
+    const {recommendation,why} = questions[index]
+    const description = [recommendation,why].filter(Boolean).join(" ")
+    const accept = page.getByRole("button",{name,description,exact:true})
+    await accept.waitFor()
+    assert.ok(await page.getByText("If you accept",{exact:true}).isHidden())
+    await accept.tap()
+    await page.getByRole("heading",{name:questions[index+1].question}).waitFor()
+    const answer = store.read(session).answers[index]
+    assert.equal(answer.kind,"yes")
+    assert.equal(answer.text,recommendation)
+  }
+})
+
+test("Danish answer labels follow the opening word even when the interview language differs", async t => {
+  const {dir,page} = await setup(t,"da-DK","light",{reducedMotion:"reduce"})
+  const questions = [
+    {question:"Skal vi gemme kunden?",recommendation:"Ja, når bookingen er bekræftet."},
+    {question:"Skal vi sende en mail?",recommendation:"Nej. Vis bekræftelsen i appen."},
+    {question:"Should the artist get an alert?",recommendation:"YES—notify the artist."},
+    {question:"When should a reminder go out?",recommendation:"Send it the day before."}
+  ]
+  const {url} = await browserTab(t,dir,{title:"Bookinger",questions})
+  await page.goto(url)
+  for (const name of ["Ja","Nej","Ja"]) await page.getByRole("button",{name,exact:true}).click()
+  await page.getByRole("button",{name:"Acceptér",exact:true}).waitFor()
+})
+
+test("the browser honors the agent's language across reloads and a change on resume", async t => {
+  const {dir,page} = await setup(t,"da-DK","light",phone)
+  const question = {question:"Skal vi gemme kunden?",recommendation:"Nej. Gem kun bookingen."}
+  const {url,store,session} = await browserTab(t,dir,{...sample,language:"en",questions:[question]})
+  await page.goto(url)
+  const no = page.getByRole("button",{name:"No",exact:true})
+  await no.waitFor()
+  assert.equal(await page.locator("html").getAttribute("lang"),"en")
+  await page.reload()
+  await no.waitFor()
+  await page.getByRole("button",{name:"Stop",exact:true}).click()
+  await page.getByRole("heading",{name:"Interview stopped"}).waitFor()
+  store.resume({session,revision:store.read(session).revision,language:"da"})
+  await page.reload()
+  await page.getByRole("button",{name:"Nej",exact:true}).click()
+  assert.equal(await page.locator("html").getAttribute("lang"),"da")
+  await page.getByRole("listitem").getByText(question.recommendation,{exact:true}).waitFor()
+  assert.equal(store.read(session).answers[0].text,question.recommendation)
 })
 
 async function reachable(control) {
@@ -1424,7 +1472,7 @@ test("long questions and answers share a bounded column and Stop preserves the i
   assert.equal(wide.width,advice.width)
   assert.equal((await page.locator(".actions").boundingBox()).width,wide.width)
   await screenshot(page,"wide")
-  await page.getByRole("button",{name:"Accept",exact:true}).click()
+  await page.getByRole("button",{name:"Yes",exact:true}).click()
   await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
   await page.getByRole("textbox").fill("Unsent idea")
   const active = store.read(session)
@@ -1543,11 +1591,13 @@ test("the decision leads, with the scenario separate and the full recommendation
   assert.ok(await page.getByText(first.why).isVisible())
   assert.ok(await page.evaluate(()=>document.querySelector(".interview").getBoundingClientRect().bottom <= innerHeight))
   await screenshot(page,"decision")
-  await page.getByRole("button",{name:"Accept",exact:true}).click()
+  await page.getByRole("button",{name:"Yes",exact:true}).click()
   await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
+  assert.ok(await page.getByRole("button",{name:"Accept",exact:true}).isVisible())
   assert.equal(await context.count(),0)
   await page.getByRole("button",{name:"Previous"}).click()
   await heading.waitFor()
+  assert.ok(await page.getByRole("button",{name:"Yes",exact:true}).isVisible())
   assert.ok(await context.isVisible())
 })
 

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.13.0
+
+- Both interview modes prefer “Yes”, “No” or “Depends” up front, with any condition stated right away. Agents can choose other wording when it reads better.
+- The answer button mirrors an opening **Yes** or **No** and stays **Accept** for **Depends** or any other wording. It always saves the full recommendation.
+- Agents can select a panel language when starting or resuming an interview. BBQ remembers the choice and discovers available languages from JSON and YAML locale files.
+- The README screenshots show the **Yes**, **No** and **Accept** buttons in one interview, plus an example in Danish.
+
 ## 0.12.2
 
 - On phones, each question starts just below the header. Questions slide sideways as you move between them, while answer choices and the reply field stay at the bottom. With reduced motion enabled, questions crossfade in place.

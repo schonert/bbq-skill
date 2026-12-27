@@ -8,6 +8,7 @@ import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from "@model
 import { openStore, action, start, plan, discuss, agreement, review, resume, watch } from "./interview.js"
 import { serve } from "./browser.js"
 import { identify, identifyShell } from "./host.js"
+import { languages } from "./locales.js"
 import pkg from "../plugin/plugin.json"
 import { latestReleaseUrl } from "../release.mjs"
 
@@ -29,6 +30,10 @@ function opened(state) {
 }
 
 const operations = {
+  list_languages: {
+    description: "List available panel language codes for start_interview and resume_interview.",
+    schema: z.object({}).strict(), readOnly: true, run: () => ({ languages })
+  },
   get_release_check: {
     description: "Get the running BBQ version and release URL before a new interview. If releaseCheck is false, skip the check. Otherwise use the harness to check once. For a newer stable package, ask whether to update and wait for the user before starting.",
     schema: z.object({}).strict(), readOnly: true, run: () => ({ releaseCheck })
