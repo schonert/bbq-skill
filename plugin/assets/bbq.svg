@@ -23,24 +23,21 @@
     M45 7H83C98 7 106 8 113 15S121 30 121 45V83C121 98 120 106 113 113
     S98 121 83 121H45C30 121 22 120 15 113S7 98 7 83V45C7 30 8 22 15 15S30 7 45 7Z"/>
   <g id="bbq-mark" fill="#f5f5f5">
-    <path transform="translate(43 29)" d="
+    <path transform="translate(32.5 29) scale(1.5)" fill-rule="evenodd" d="
       M2 31 Q0 31 0 29 V17 Q0 15 2 15 H5 Q7 15 7 17
       V19 Q7 21 9 21 H12 Q14 21 14 19 V10 Q14 8 12 8
       H10 Q8 8 8 6 V2 Q8 0 10 0 H19 Q21 0 21 2
       V4 Q21 6 23 6 H26 Q28 6 28 8 V15 Q28 17 30 17
       H33 Q35 17 35 15 V13 Q35 11 37 11 H40 Q42 11 42 13
-      V29 Q42 31 40 31 H27 Q25 31 25 29 V25 Q25 23 23 23
-      H19 Q17 23 17 25 V29 Q17 31 15 31 Z"/>
-    <path transform="translate(33 66)" d="
-      M0 2 Q0 0 2 0 H60 Q62 0 62 2 V7 Q62 9 60 9
-      H56 Q54 9 54 11 V14 Q54 16 52 16 H49 Q47 16 47 18
-      V19 Q47 21 49 21 H51 Q53 21 53 23 V27 Q53 29 51 29
-      H40 Q38 29 38 27 V19 Q38 17 36 17 H26 Q24 17 24 19
-      V27 Q24 29 22 29 H11 Q9 29 9 27 V23 Q9 21 11 21
-      H13 Q15 21 15 19 V18 Q15 16 13 16 H10 Q8 16 8 14
-      V11 Q8 9 6 9 H2 Q0 9 0 7 Z"/>
+      V29 Q42 31 40 31 H38 Q36 31 36 33 V36 Q36 38 34 38
+      H33 Q31 38 31 40 V42 Q31 44 29 44 H13 Q11 44 11 42
+      V40 Q11 38 9 38 H8 Q6 38 6 36 V33 Q6 31 4 31 Z
+      M17 25 Q17 23 19 23 H23 Q25 23 25 25 V29 Q25 31 27 31
+      Q29 31 29 33 V35 Q29 37 27 37 H15 Q13 37 13 35 V33
+      Q13 31 15 31 Q17 31 17 29 Z"/>
   </g>
   <!-- Align the smallest mark to the 16-pixel grid. -->
-  <path id="bbq-mark-small" display="none" fill="#f5f5f5" transform="translate(-7.36 -7.36) scale(8.92)"
-        d="M6 3H8V4H9V5H10V4.5H11V7H9V6H7V7H5V5H6V5.75H7V4H6Z M4 8H12V9H11V10H10V11H11V12H9V10H7V12H5V11H6V10H5V9H4Z"/>
+  <path id="bbq-mark-small" display="none" fill="#f5f5f5" fill-rule="evenodd" transform="translate(-7.36 -7.36) scale(8.92)"
+        d="M5 3H8V4H9.5V6.5H11V5H12V9H11V11H10V12H6V11H5V9H4V6H5.5V7H7V5H5Z
+           M7 8H9V9H9.5V10.5H6.5V9H7Z"/>
 </svg>
