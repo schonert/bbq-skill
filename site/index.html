@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BBQ — The grill feast without the waiting</title>
-  <meta name="description" content="Turn a rough idea into a series of decisions with your AI agent. Try a short, interactive BBQ interview and install the skills for Codex, Claude Code or another agent.">
+  <meta name="description" content="BBQ lets your AI agent prepare the next question while you answer. Try a short, interactive interview and install BBQ for Codex, Claude Code or another agent.">
   <link rel="canonical" href="https://schonert.github.io/bbq-skill/">
   <meta property="og:url" content="https://schonert.github.io/bbq-skill/">
   <meta property="og:type" content="website">
@@ -37,7 +37,7 @@
   <main>
     <div class="intro">
       <h1>The grill feast<br>without the waiting.</h1>
-      <p>Your AI agent prepares the next question as you answer.<br class="wide">
+      <p>While you answer, your AI agent cooks up the next question.<br class="wide">
         BBQ adds an interactive panel to Matt Pocock’s
         <span class="credit"><a id="original" href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md" aria-expanded="false" aria-controls="skills">grill-me skill</a>
           <span id="skills" hidden>
@@ -66,60 +66,37 @@
     </section>
 
     <section id="features" class="column" aria-labelledby="features-title">
-      <h2 id="features-title">How BBQ works</h2>
+      <h2 id="features-title">Why you’ll love this BBQ</h2>
       <div class="feature-grid">
         <article>
-          <div class="feature-art feature-stack" aria-hidden="true">
-            <div class="sample-row"><span class="sample-check"></span>Who’s invited?</div>
-            <div class="sample-card">
-              <strong>Should we have a potluck?</strong>
-              <p>Yes. Ask everyone to bring a dish.</p>
-              <span class="sample-queue">
-                <svg viewBox="0 0 20 20"><path d="m2 7 8-4 8 4-8 4zM2 12l8 4 8-4"/></svg>
-                2 prepared
-              </span>
-            </div>
-            <div class="sample-row"><span class="sample-open"></span>How do we avoid six desserts?</div>
-          </div>
-          <h3>Keep your train of thought</h3>
-          <p>Your agent can prepare up to five follow-ups as you read. Accept a suggestion and the next prepared question appears instantly.</p>
+          <div class="feature-art prepared" aria-hidden="true"></div>
+          <h3>The next course is on the grill</h3>
+          <p>Your agent can prepare up to five follow-ups while you answer. Accept a recommendation and the next prepared question appears right away.</p>
         </article>
         <article>
-          <div class="feature-art feature-chat" aria-hidden="true">
-            <div class="sample-card">What if a guest can’t cook?</div>
-            <div class="sample-card">Give guests a choice. They can bring a dish or help set the table.</div>
-          </div>
-          <h3>Question the suggestion</h3>
-          <p>Ask why, offer a different answer or talk through a concern. Your reply shapes what your agent asks next.</p>
+          <div class="feature-art discussion" aria-hidden="true"></div>
+          <h3>Stir up a conversation</h3>
+          <p>“What if we all want to eat together?” Ask a question in <strong>Other</strong> and talk it through with your agent before you decide.</p>
         </article>
         <article>
-          <div class="feature-art feature-history" aria-hidden="true">
-            <div class="sample-card">
-              <strong>Your answers</strong>
-              <div class="sample-row">
-                <span class="sample-check"></span>
-                <div>Where should we meet?<p>In the garden.</p></div>
-                <svg viewBox="0 0 20 20"><path d="m3 13 10-10a2.8 2.8 0 0 1 4 4L7 17l-5 1zM11 5l4 4"/></svg>
-              </div>
-              <div class="sample-row">
-                <span class="sample-open"></span>
-                <div>Which evening works?<p>Skipped</p></div>
-              </div>
-            </div>
-          </div>
-          <h3>Change your mind</h3>
-          <p>Edit an earlier answer in History. Your agent checks which later decisions still hold so you can carry on without starting over.</p>
+          <div class="feature-art history" aria-hidden="true"></div>
+          <h3>Flip an earlier decision</h3>
+          <p>Change an answer in <strong>History</strong>. Your agent checks which later decisions still hold, so you can pick up where you left off.</p>
         </article>
         <article>
-          <div class="feature-art feature-review" aria-hidden="true">
-            <div class="sample-card">
-              <strong>Review your decisions</strong>
-              <p>We’ll host a garden potluck. Bring a dish or help set the table.</p>
-              <p>We still need to choose a date.</p>
-            </div>
-          </div>
-          <h3>See where you landed</h3>
-          <p>Review what you decided and what’s still open. Ask for a change or explore another question before you confirm.</p>
+          <div class="feature-art saved" aria-hidden="true"></div>
+          <h3>Save your seat</h3>
+          <p>Choose <strong>Stop</strong> to save your place. Use the command your agent gives you to resume the interview, even in a new conversation.</p>
+        </article>
+        <article>
+          <div class="feature-art closing" aria-hidden="true"></div>
+          <h3>Wrap it up or go back for seconds</h3>
+          <p>Choose <strong>Wrap up</strong> to review your decisions and open questions, or <strong>Keep going</strong> to explore another angle.</p>
+        </article>
+        <article>
+          <div class="feature-art records" aria-hidden="true"></div>
+          <h3>Keep the recipe</h3>
+          <p>With <code>bbq-with-docs</code>, your agent keeps a glossary and records what you decided and why. You approve each record before it’s written.</p>
         </article>
       </div>
     </section>
@@ -138,8 +115,8 @@
         <span role="status"></span>
       </div>
       <p id="prompt">Start a new thread in Codex. One sentence is enough.</p>
-      <blockquote>“<span>$bbq</span> Help me start a supper club without leaving all the work to the host.”</blockquote>
-      <p>Use <code>bbq</code> to talk through a decision. Choose <code>bbq-with-docs</code> if you’d also like your agent to keep a glossary and ask before writing each decision record.</p>
+      <blockquote>“<span>$bbq</span> Help me host a backyard BBQ for twelve without spending the whole evening at the grill.”</blockquote>
+      <p>Use <code>bbq</code> to talk through a decision or <code>bbq-with-docs</code> to document it as you go.</p>
       <p><a href="https://github.com/schonert/bbq-skill/blob/main/docs/setup.md">Read the setup guide<i data-icon="ArrowUpRight"></i></a></p>
     </section>
 

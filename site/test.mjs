@@ -146,9 +146,39 @@ test("skill links, theme and setup commands work on a phone", async t => {
   }
   for (const item of await page.locator("#faq details").all()) {
     await item.locator("summary").tap()
+    await page.waitForFunction(el => {
+      const answer = el.querySelector("p")
+      return el.open && answer.getBoundingClientRect().bottom <= el.getBoundingClientRect().bottom &&
+        !el.getAnimations({ subtree: true }).length
+    }, await item.elementHandle())
     assert.ok(await item.locator("p").isVisible())
   }
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+})
+
+test("reopening a closing FAQ answer keeps it open", async t => {
+  const page = await open(t)
+  const item = page.locator("#faq details").first()
+  const toggle = item.locator("summary")
+  await toggle.press("Enter")
+  await page.waitForFunction(() => {
+    const answer = document.querySelector("#faq .answer")
+    return answer.clientHeight > 0 && !answer.getAnimations().length
+  })
+  await item.evaluate(el => {
+    const summary = el.querySelector("summary")
+    summary.click()
+    // Reverse during the close without depending on the test runner's frame rate.
+    for (const animation of el.getAnimations({ subtree: true })) {
+      animation.currentTime = animation.effect.getTiming().duration / 2
+    }
+    summary.click()
+  })
+  await item.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished)))
+  assert.ok(await item.evaluate(el => el.open && el.querySelector(".answer").clientHeight > 0))
+  await toggle.press("Space")
+  await page.waitForFunction(() => !document.querySelector("#faq details").open)
+  assert.ok(await item.locator("p").isHidden())
 })
 
 test("the copy checkmark reflects a successful copy of the selected command", async t => {
@@ -158,7 +188,10 @@ test("the copy checkmark reflects a successful copy of the selected command", as
   }))
   const button = page.getByRole("button", { name: "Copy install command" })
   const status = page.locator(".command [role=status]")
-  const visible = () => button.locator("svg").evaluateAll(icons => icons.map(icon => getComputedStyle(icon).opacity === "1"))
+  const visible = () => button.evaluate(async el => {
+    await Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished))
+    return [...el.querySelectorAll("svg")].map(icon => getComputedStyle(icon).opacity === "1")
+  })
   await button.press("Enter")
   assert.equal(await page.evaluate(() => window.copiedText), "npx github:schonert/bbq-skill setup codex")
   assert.equal(await status.textContent(), "Copied")
@@ -169,6 +202,6 @@ test("the copy checkmark reflects a successful copy of the selected command", as
   await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw Error("Permission denied") } })
   await button.click()
   assert.deepEqual(await visible(), [true, false])
-  assert.match(await status.textContent(), /select and copy/i)
+  assert.match(await status.textContent(), /copy the selected command/i)
   assert.equal(await page.evaluate(() => getSelection().toString()), "npx github:schonert/bbq-skill setup claude")
 })

@@ -21,7 +21,11 @@ for (const demo of demos) {
 
 const out = "site/dist"
 await mkdir(out, { recursive: true })
-for (const file of ["site/index.html", "site/site.css", "site/features.css", "docs/cover.jpg", "plugin/assets/Inter-OFL.txt", "plugin/assets/Lucide-LICENSE.txt"]) {
+for (const file of [
+  "site/index.html", "site/site.css", "site/features.css",
+  "site/features-light.png", "site/features-dark.png", "site/meadow.webp",
+  "docs/cover.jpg", "plugin/assets/Inter-OFL.txt", "plugin/assets/Lucide-LICENSE.txt"
+]) {
   await copyFile(file, out + "/" + file.split("/").at(-1))
 }
 await copyFile("node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2", out + "/inter.woff2")

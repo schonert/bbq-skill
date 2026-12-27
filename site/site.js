@@ -38,16 +38,23 @@ const slides = DEMOS.map((demo, index) => {
 
 function updateTheme() {
   const dark = theme() === "dark"
+  root.dataset.theme = theme()
   $("#theme").replaceChildren(icon(dark ? Moon : Sun, 16))
   $("#theme").setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode")
   slides.forEach(slide => slide.setTheme(theme()))
 }
-$("#theme").onclick = () => {
-  root.style.colorScheme = theme() === "dark" ? "light" : "dark"
+function switchTheme(next) {
+  root.classList.add("changing-theme")
+  if (next) root.style.colorScheme = next
   updateTheme()
+  void document.body.offsetHeight
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("changing-theme")))
+}
+$("#theme").onclick = () => {
+  switchTheme(theme() === "dark" ? "light" : "dark")
   try { localStorage.setItem("bbq-theme", theme()) } catch {}
 }
-system.onchange = updateTheme
+system.onchange = () => switchTheme()
 updateTheme()
 
 function select(index) {
@@ -68,10 +75,19 @@ function select(index) {
   if (inPanel) slides[index].panel.focus({ preventScroll: true })
   const bounds = tab.getBoundingClientRect()
   const viewport = tablist.getBoundingClientRect()
-  if (bounds.left < viewport.left || bounds.right > viewport.right) {
+  if (bounds.left < viewport.left + 18 || bounds.right > viewport.right - 18) {
     tablist.scrollBy({ left: bounds.left - viewport.left - (viewport.width - bounds.width) / 2, behavior: behavior() })
   }
 }
+
+// On phones, fade just the edges that have more personas to scroll to.
+function showOverflow() {
+  const { scrollLeft, scrollWidth, clientWidth } = tablist
+  tablist.classList.toggle("more-left", scrollLeft > 1)
+  tablist.classList.toggle("more-right", scrollWidth - clientWidth - scrollLeft > 1)
+}
+tablist.addEventListener("scroll", showOverflow, { passive: true })
+new ResizeObserver(showOverflow).observe(tablist)
 
 // The first panel starts at the text column. Measure the actual gap and width
 // so touch, trackpad and button navigation all snap to that same left edge.
@@ -161,6 +177,35 @@ document.addEventListener("keydown", event => {
 })
 window.addEventListener("resize", positionCard)
 
+// Measure the text inside each expanding answer so it also fits after a resize.
+const answers = new ResizeObserver(entries => {
+  for (const { target, borderBoxSize } of entries) {
+    const height = borderBoxSize[0].blockSize
+    if (height) target.parentElement.style.setProperty("--height", height + "px")
+  }
+})
+for (const item of document.querySelectorAll("#faq details")) {
+  const text = item.querySelector("p")
+  const answer = document.createElement("div")
+  answer.className = "answer"
+  item.append(answer)
+  answer.append(text)
+  answers.observe(text, { box: "border-box" })
+
+  // WebKit hides the contents as soon as open is removed. Let the native
+  // control open normally, and defer closing until the transition finishes.
+  item.querySelector("summary").onclick = async event => {
+    if (!item.open) return
+    event.preventDefault()
+    if (!item.classList.toggle("collapsing")) return
+    await Promise.allSettled(answer.getAnimations().map(animation => animation.finished))
+    if (item.classList.contains("collapsing")) {
+      item.open = false
+      item.classList.remove("collapsing")
+    }
+  }
+}
+
 const command = $(".command code")
 const copy = $("#copy")
 const status = $(".command [role=status]")
@@ -199,7 +244,7 @@ copy.onclick = async () => {
   } catch {
     if (value !== command.textContent) return
     window.getSelection().selectAllChildren(command)
-    status.textContent = "Select and copy the command"
+    status.textContent = "Couldn’t copy. Copy the selected command."
     copyTimer = setTimeout(clearCopy, 5000)
   }
 }

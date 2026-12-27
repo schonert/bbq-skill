@@ -40,3 +40,7 @@ BBQ_BROWSER=webkit node --test site/test.mjs
 ```
 
 The [Pages workflow](../.github/workflows/pages.yml) runs both browser checks before deploying changes from `main`. Publishing the site does not require a BBQ version tag.
+
+## Refresh the feature images
+
+The six previews come from the real panel in light and dark mode. After changing the panel or the Pitmaster example, run `npm run bundle`, then `node site/capture.mjs` with Playwright Chromium installed. Review both `site/features-*.png` files and run `npm run site` to preview them. The screenshots ship with the site so a regular build can run without a browser.

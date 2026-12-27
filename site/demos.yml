@@ -1,3 +1,27 @@
+- persona: Pitmaster
+  title: The backyard BBQ
+  questions:
+    - question: Should you grill the burgers in two batches?
+      context: Six guests are here. Six more are half an hour away.
+      recommendation: Yes. Grill six now and six when the others arrive.
+      why: Everyone gets a hot burger, and you get a break between batches.
+      otherwise:
+        question: What can you serve while you wait for everyone?
+        recommendation: Put out chips and a bowl of fresh salsa.
+        why: You can sit down with your guests and keep the grill free.
+    - question: When should the corn go on?
+      recommendation: Put it on between batches.
+      why: The late arrivals can start with corn while their burgers cook.
+    - question: Which toppings should go on the table?
+      choices: [Pickled onions, Smoky salsa, Both]
+  more:
+    - question: What if it rains?
+      recommendation: Set the table indoors and switch to the stovetop.
+    - question: Who takes over when you sit down?
+      recommendation: Ask a friend to take a turn at the grill so you can eat with your guests.
+    - question: What’s for dessert?
+      recommendation: Grill halved peaches and serve them with vanilla ice cream.
+
 - persona: Storyteller
   title: The last letter
   questions:

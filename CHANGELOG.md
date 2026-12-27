@@ -4,6 +4,7 @@
 
 - Added a GitHub Pages site with scripted interviews for storytellers, developers, lawyers and designers. Persona tabs follow the gallery even when a swipe interrupts navigation. Edit the examples in `site/demos.yml`.
 - The site now highlights how BBQ prepares follow-ups, with a new headline, illustrated examples and a FAQ on privacy, setup and licensing. Demos have more space and a wider fade. Simplified the menu and `grill-me` preview, and added a checkmark after copying an install command.
+- Added a Pitmaster demo and six examples from the BBQ panel, including saved interviews and decision records. Spaced out the menu and smoothed the FAQ and copy transitions.
 
 ## 0.14.0
 
