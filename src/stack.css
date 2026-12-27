@@ -90,8 +90,8 @@ main.stack:has(.reviewing) { min-height: 0 }
   main.stack { row-gap: 8px; padding-top: calc(8px + var(--safe-top, env(safe-area-inset-top))) }
 }
 
-/* Use the space between the two titles for reading and keep the answer
-   under the thumb. A narrow desktop sidebar still reserves the top row. */
+/* Phones give the whole stack to the current card. A narrow desktop
+   sidebar keeps both neighboring titles and reserves the top row. */
 @media (max-width: 480px), (pointer: coarse) and ((max-width: 600px) or (max-height: 500px)) {
   :root { --body: 1rem; --heading: clamp(1.1875rem, 5.5vw, 1.375rem); --pad: 16px }
   main.stack {
@@ -149,8 +149,9 @@ main.stack:has(.reviewing) { min-height: 0 }
   .reviewing .review { margin-block-start: auto }
   .reviewing :is(.recap, .decisions) { min-height: 2lh }
   .response textarea { max-block-size: min(5lh + 20px, 35cqh) }
-  /* Expand on the first tap, before the keyboard changes the viewport. */
   @media (pointer: coarse) {
+    .stack .neighbor { display: none }
+    /* Expand on the first tap, before the keyboard changes the viewport. */
     .response:has(form:focus-within) .primary { display: none }
     .response form:focus-within textarea { max-block-size: min(5lh + 20px, 50cqh) }
   }

@@ -1,0 +1,30 @@
+# BBQ changelog
+
+## 0.12.0
+
+### Interviews
+
+- Phones show only the current question, even with the keyboard closed. Use **Previous** or **History** to revisit an answer. Desktop panels keep the neighboring cards.
+- **Yes** is now **Accept** and sits to the right of **Other**. It saves the recommendation exactly as written, even when the recommendation starts with “No.”
+- The answer field expands on the first tap. Replies and focused choices stay in view as the phone keyboard opens or moves.
+- In a development checkout, refresh the browser after rebuilding the panel to see the changes on the same private link.
+
+### Updates
+
+- Before a new interview, your agent offers a choice when a newer stable version is available. You can update or continue on your current version. Resuming a saved interview shows an update notice without pausing.
+- The new read-only `get_release_check` command returns the running version and release URL through MCP or the CLI without creating a session or opening the interview database.
+
+## 0.10.0
+
+- Your agent checks for updates once when you start or resume an interview. The local background updater and its cache were removed.
+- GitHub Actions checks the bundled skills daily at noon Copenhagen time.
+
+## 0.9.0
+
+- BBQ bundles Matt Pocock’s original `grilling` and `domain-modeling` instructions privately, so offline setup includes both.
+- Changes to the bundled skills trigger a patch release after the Chromium and WebKit tests pass.
+
+## 0.8.0
+
+- Both skills, the panel and the local MCP server share one installation across harnesses.
+- Setup and updates support verified GitHub releases and offline archives. Saved interviews stay separate from the installation.

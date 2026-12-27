@@ -431,7 +431,7 @@ test("Accept saves a negative recommendation verbatim on a phone", async t => {
   const description = first.recommendation + " " + first.why
   const accept = page.getByRole("button",{name:"Accept",description,exact:true})
   await accept.waitFor()
-  assert.ok(await page.getByText("If you accept",{exact:true}).isVisible())
+  assert.ok(await page.getByText("If you accept",{exact:true}).isHidden())
   await accept.tap()
   await page.getByRole("heading",{name:followUp.question}).waitFor()
   assert.equal(store.read(session).answers[0].text,first.recommendation)
@@ -446,7 +446,7 @@ async function reachable(control) {
   }),String(control))
 }
 
-test("phone readers can scroll long questions, preview, reply and revisit answers by touch", async t => {
+test("phone readers can scroll long questions, reply and revisit answers by touch", async t => {
   const {page,dir} = await setup(t,"en-US","light",phone)
   const first = {...sample.questions[0],context:"Customers need to understand the deposit terms. ".repeat(20)}
   const {url,store,session} = await browserTab(t,dir,{...sample,questions:[first,...sample.questions.slice(1)]})
@@ -454,15 +454,17 @@ test("phone readers can scroll long questions, preview, reply and revisit answer
   const accept = page.getByRole("button",{name:"Accept",exact:true})
   const input = page.getByRole("textbox")
   const paper = page.locator(".paper")
-  const preview = page.locator(".neighbor[data-kind=upcoming]")
   await accept.waitFor()
   await page.evaluate(()=>document.fonts.ready)
   for (const [width,height] of [[430,932],[375,667],[320,568]]) {
     await page.setViewportSize({width,height})
-    for (const control of [accept,input,page.locator(".send"),preview,page.locator("#stop"),page.getByText("Skip",{exact:true})]) {
+    assert.equal(await page.locator(".neighbor:visible").count(),0)
+    for (const control of [accept,input,page.locator(".send"),page.locator("#stop"),page.getByText("Skip",{exact:true})]) {
       await reachable(control)
     }
     const position = await accept.boundingBox()
+    const actions = await page.locator(".response .actions").boundingBox()
+    assert.equal(position.x + position.width,actions.x + actions.width)
     assert.ok(position.y > height/2)
     assert.ok(await paper.evaluate(el=>el.scrollHeight>el.clientHeight))
     await paper.evaluate(el=>el.scrollTop=el.scrollHeight)
@@ -472,11 +474,12 @@ test("phone readers can scroll long questions, preview, reply and revisit answer
     await paper.evaluate(el=>el.scrollTop=0)
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight))
   }
-  await preview.tap()
-  await reachable(page.locator(".preview-back"))
-  await page.locator(".preview-back").tap()
-  assert.equal(store.read(session).answers.length,0)
   await accept.tap()
+  await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
+  await page.getByRole("button",{name:"Previous",exact:true}).tap()
+  await page.getByRole("heading",{name:sample.questions[0].question}).waitFor()
+  assert.equal(await page.locator(".neighbor:visible").count(),0)
+  await page.getByText("Cancel",{exact:true}).tap()
   await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
   await reachable(page.locator("#history"))
   await page.locator("#history").tap()
@@ -501,19 +504,31 @@ test("phone readers can scroll long questions, preview, reply and revisit answer
   assert.deepEqual(store.read(session).answers.map(a=>a.kind),["yes","other"])
 })
 
-test("the phone answer expands on first tap and stays in view as the keyboard pans", async t => {
+test("phones keep both neighboring cards hidden before, during and after typing", async t => {
   const {page,dir} = await setup(t,"en-US","dark",phone)
   const {url,store,session} = await browserTab(t,dir,sample)
+  const first = store.interact(session,{kind:"yes",id:store.read(session).current.id})
   await page.goto(url)
   const input = page.getByRole("textbox")
   const form = page.locator(".response form")
   const accept = page.getByRole("button",{name:"Accept",exact:true})
+  const neighbors = page.locator(".neighbor:visible")
+  const card = page.locator(".interview")
   const fullWidth = () => form.evaluate(el => el.offsetWidth === el.parentElement.clientWidth)
   const inView = () => form.evaluate(el => {
     const {top,bottom} = el.getBoundingClientRect()
     return top >= visualViewport.offsetTop && bottom <= visualViewport.offsetTop + visualViewport.height
   })
   await reachable(accept)
+  for (const [width,height] of [[844,390],[375,720]]) {
+    await page.setViewportSize({width,height})
+    assert.equal(await neighbors.count(),0)
+    assert.ok(await card.evaluate(el => {
+      const stack = el.parentElement
+      const style = getComputedStyle(stack)
+      return el.offsetHeight === stack.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+    }),"The current question uses the full height between the safe areas")
+  }
   await input.tap()
   assert.ok(await fullWidth(), "Expand before the browser reports a keyboard resize")
 
@@ -523,12 +538,14 @@ test("the phone answer expands on first tap and stays in view as the keyboard pa
   await page.keyboard.insertText(draft)
   await setVisualViewport(page,{offsetTop:290},"scroll")
   await waitForLayout(page)
+  assert.equal(await neighbors.count(),0)
   assert.ok(await inView())
   assert.ok(await input.evaluate(el => el.scrollHeight <= el.clientHeight))
   await reachable(page.getByRole("button",{name:"Send answer"}))
   await input.blur()
   await setVisualViewport(page,{height:null,offsetTop:null})
   await reachable(accept)
+  assert.equal(await neighbors.count(),0)
   assert.ok(await inView())
   await input.tap()
   await setVisualViewport(page,{height:300,offsetTop:320})
@@ -536,7 +553,7 @@ test("the phone answer expands on first tap and stays in view as the keyboard pa
   assert.ok(await fullWidth())
   assert.ok(await inView())
   assert.equal(await input.inputValue(),draft)
-  assert.equal(store.read(session).answers.length,0)
+  assert.deepEqual(store.read(session).answers,first.answers)
 })
 
 test("a phone tab recovers the right draft and reconnects without replaying a failed answer", async t => {
@@ -1122,7 +1139,10 @@ test("Danish keyboard and mobile layouts, dark theme and safe rendering of free 
     await page.setViewportSize({width,height})
     await waitForLayout(page)
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-    assert.equal((await accept.boundingBox()).y,(await page.locator(".response form").boundingBox()).y)
+    const button = await accept.boundingBox()
+    const form = await page.locator(".response form").boundingBox()
+    assert.equal(button.y,form.y)
+    assert.ok(button.x >= form.x + form.width)
     assert.ok(await page.getByText(sample.questions[0].why).isVisible())
     await screenshot(page,"da-"+width)
   }

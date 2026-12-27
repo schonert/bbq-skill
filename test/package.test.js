@@ -43,7 +43,7 @@ test("the archive installs private skills offline and updates after npx cache re
   }
   const [pack] = JSON.parse(execFileSync("npm",["pack","--json","--ignore-scripts","--pack-destination",home],{env}))
   const files = pack.files.map(entry=>entry.path)
-  for (const file of ["cli.mjs","release.mjs","upstream.mjs",".agents/plugins/marketplace.json","plugin/dist/bbq.cjs","plugin/dist/panel.html","plugin/dist/upstream.json",
+  for (const file of ["CHANGELOG.md","cli.mjs","release.mjs","upstream.mjs",".agents/plugins/marketplace.json","plugin/dist/bbq.cjs","plugin/dist/panel.html","plugin/dist/upstream.json",
     "plugin/skills/interview/SKILL.md","skills/bbq/SKILL.md","skills/bbq-with-docs/SKILL.md"]) {
     assert.ok(files.includes(file),file)
   }
@@ -84,6 +84,8 @@ test("the archive installs private skills offline and updates after npx cache re
   const call = (tool,input) => JSON.parse(execFileSync(process.execPath,[server,tool],{
     env:runtime,input:JSON.stringify(input)
   }))
+  assert.deepEqual(call("get_release_check",{}),{releaseCheck})
+  assert.equal(existsSync(data),false)
   const interview = call("start_interview",sample)
   assert.equal(existsSync(join(data,"updates.sqlite")),false)
   const stale = join(root,"plugin/dist/old-file")
@@ -125,6 +127,14 @@ test("the archive installs private skills offline and updates after npx cache re
   await client.connect(new StdioClientTransport({...bbq,cwd:home,env:{...env,...runtime}}))
   try {
     assert.deepEqual(client.getServerVersion(),{name:"bbq",version:pkg.version})
+    const {tools} = await client.listTools()
+    const check = tools.find(tool=>tool.name==="get_release_check")
+    assert.ok(check.annotations.readOnlyHint)
+    assert.deepEqual(check._meta.ui.visibility,["model"])
+    assert.match(tools.find(tool=>tool.name==="start_interview").description,/get_release_check/)
+    const before = await client.callTool({name:check.name,arguments:{}})
+    assert.deepEqual(before.structuredContent,{releaseCheck})
+    assert.deepEqual(JSON.parse(before.content[0].text),{releaseCheck})
     const start = await client.callTool({name:"start_interview",arguments:sample})
     const {session,revision} = start.structuredContent
     assert.deepEqual(start.structuredContent.releaseCheck,releaseCheck)
@@ -177,6 +187,8 @@ test("checkout and installed shell interviews never check for updates or spawn a
       const call = (args,input,extra = {}) => JSON.parse(execFileSync(process.execPath,[server,...args],{
         env:{...env,...extra},input:JSON.stringify(input),timeout:5000
       }))
+      assert.deepEqual(call(["get_release_check"],{}),{releaseCheck})
+      assert.deepEqual(call(["get_release_check"],{},{BBQ_NO_UPDATE_CHECK:"1"}),{releaseCheck:false})
       const started = call(["start_interview"],sample)
       const {session,revision} = started
       assert.deepEqual(started.releaseCheck,releaseCheck)

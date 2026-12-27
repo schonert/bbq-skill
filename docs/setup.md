@@ -12,7 +12,7 @@ npx github:schonert/bbq-skill setup
 
 npm fetches the launcher from the public GitHub repository. The launcher downloads the latest stable [BBQ release](https://github.com/schonert/bbq-skill/releases), checks its SHA-256 digest against GitHub’s release metadata and runs the installer from that archive. You don’t need a GitHub or npm account.
 
-For an offline install or a specific version, use the prebuilt `.tgz` attached to the release. You can also build one locally with `npm ci` and `npm run pack:release` in the checkout. In the examples below, replace `github:schonert/bbq-skill` with the archive path, for example `npx --offline ./bbq-skill-0.11.0.tgz setup`. A local archive needs only Node.js and npm.
+For an offline install or a specific version, use the prebuilt `.tgz` attached to the release. You can also build one locally with `npm ci` and `npm run pack:release` in the checkout. In the examples below, replace `github:schonert/bbq-skill` with the archive path, for example `npx --offline ./bbq-skill-0.12.0.tgz setup`. A local archive needs only Node.js and npm.
 
 If you prefer a global command, run `npm install -g github:schonert/bbq-skill` once, then `bbq-skill setup`. The global command fetches the latest stable package each time you run `bbq-skill setup` or `bbq-skill update`.
 
@@ -97,7 +97,7 @@ To continue a saved interview, use `$bbq resume SESSION_ID` or `$bbq-with-docs r
 
 ## Update or remove
 
-Run the following command on the machine where you installed BBQ. To update offline, use `npx --offline ./bbq-skill-0.11.0.tgz update` with the new archive’s filename.
+Run the following command on the machine where you installed BBQ. To update offline, use `npx --offline ./bbq-skill-0.12.0.tgz update` with the new archive’s filename.
 
 ```sh
 npx github:schonert/bbq-skill update
@@ -107,7 +107,12 @@ You can also invoke `bbq update` in your harness’s usual syntax. For a package
 
 One update replaces both skills, the shared workflow, the panel and the server for every harness using this installation. The updater also refreshes cached plugins in Codex profiles registered by the package. Restart running BBQ servers and open a fresh conversation. Your interviews stay in the separate [session directory](../README.md#session-data).
 
-At the start of a new or resumed BBQ session, the server gives your harness its running version and the GitHub Releases URL. The skill asks the harness to read the latest BBQ release metadata once and offer `bbq update` if a newer stable release is available. The request contains no interview data. If your harness cannot reach GitHub, the interview continues offline.
+Before creating a new interview, your agent calls `get_release_check` over MCP or the bundled CLI to get the running version and GitHub Releases URL. Your harness reads the release metadata once, without sending interview data. If a newer stable package is available, the agent shows both versions and waits for your choice.
+
+- **Update now** authorizes the same update as `bbq update`. After updating, restart the server and start your interview in a new conversation.
+- **Continue** starts your interview on the current version.
+
+If GitHub is unreachable or there’s no newer stable package, the interview starts without a prompt. When you resume a saved interview, your agent checks once and mentions any available update without waiting for a reply.
 
 The local server and panel never check for updates. No periodic downloads or installs run on your machine. Only an explicit setup or update request runs the installer. To skip the harness check, set `BBQ_NO_UPDATE_CHECK=1` in your harness’s MCP and shell environments.
 

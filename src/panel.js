@@ -208,9 +208,8 @@ function answerForm(card, primary) {
   send.type = "button"
   form.append(input, send)
   const actions = element("div", "", card ? "actions" : "actions review")
-  if (primary && card) actions.append(primary)
   actions.append(form)
-  if (!card) actions.append(primary)
+  if (primary) actions.append(primary)
   if (card) {
     const response = element("div", "", "response")
     response.append(actions)

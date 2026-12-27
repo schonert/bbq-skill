@@ -30,7 +30,7 @@ If you have relevant notes, drafts, data or code, point your agent to them. You 
 
 ## Install
 
-Install the latest stable [GitHub release](https://github.com/schonert/bbq-skill/releases) with Node.js 24 or newer, npm, Git and `tar`. No account or API key is required.
+Install the latest stable [GitHub release](https://github.com/schonert/bbq-skill/releases) with Node.js 24 or newer, npm, Git and `tar`. No account or API key is required. See the [changelog](CHANGELOG.md) for what’s new.
 
 ```sh
 npx github:schonert/bbq-skill setup
@@ -84,7 +84,9 @@ Pick an option or type your decision to continue. A clear written decision appea
 | **1**, **2**, **3** | Choose a numbered option in a discussion when the text field is unfocused. |
 | **Escape** | Return from a preview or cancel an edit. |
 
-Select the title above the question to revisit an answer, or the title below to preview a possible follow-up. Browsing preserves your draft. The arrow keys move the cursor when you’re editing text.
+On desktop, select the title above the question to revisit an answer or the title below to preview a possible follow-up. Phones show only the current card. Use **Previous** or **History** to revisit answers.
+
+Browsing preserves your draft. The arrow keys move the cursor when you’re editing text.
 
 </details>
 
@@ -120,7 +122,9 @@ Ask your agent to run `bbq update`. For a [development checkout](docs/setup.md#s
 npx github:schonert/bbq-skill update
 ```
 
-When you start or resume a BBQ session, your harness checks GitHub’s latest BBQ release once and offers to update if it’s newer. BBQ runs no periodic checks, downloads or installs on your machine. Set `BBQ_NO_UPDATE_CHECK=1` to skip the startup check. [Updating or removing BBQ](docs/setup.md#update-or-remove) leaves saved sessions on disk.
+Before a new interview, your agent checks GitHub once for a newer stable BBQ release. If one is available, the agent asks whether to update and waits for your answer. If you decline, the interview starts on your current version. If you approve, restart the BBQ server after the update and start the interview in a new conversation.
+
+When you resume, the agent mentions available updates without pausing the interview. BBQ runs no periodic checks or automatic installs. Set `BBQ_NO_UPDATE_CHECK=1` to skip the check. [Updating or removing BBQ](docs/setup.md#update-or-remove) leaves saved sessions on disk.
 
 ## Development
 
@@ -151,7 +155,7 @@ If Playwright reports missing system libraries on Linux, `npx playwright install
 
 ### Publish a release
 
-Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.11.0`.
+Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.12.0`.
 
 ```sh
 tag="v$(node -p "require('./package.json').version")"
