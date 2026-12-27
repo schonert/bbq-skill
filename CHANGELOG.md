@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.14.0
+
+- A new closing card offers **Wrap up** to review your decisions or **Keep going** to open a chat with three follow-ups on the current topic. You can also type your own.
+- Added a GitHub repository description highlighting BBQ’s uninterrupted interview flow and its roots in Matt Pocock’s `grilling` skill.
+
 ## 0.13.0
 
 - Both interview modes prefer “Yes”, “No” or “Depends” up front, with any condition stated right away. Agents can choose other wording when it reads better.

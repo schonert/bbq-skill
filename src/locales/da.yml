@@ -47,6 +47,13 @@ accepted: Accepteret
 custom: Dit svar
 checking: Tjekker, hvad der stadig gælder…
 preparing: Forbereder næste trin…
+closingQuestion: Klar til at runde af?
+closingHint: Se dine svar, eller gå i dybden.
+wrapUp: Rund af
+keepGoing: Fortsæt
+keepGoingHint: Gå i dybden med emnet
+topicPrompt: Hvad vil du gerne gå mere i dybden med?
+topicReply: Dit eget spørgsmål…
 review: Gennemgå dine beslutninger
 confirm: Bekræft beslutninger
 changes: Foreslå en ændring…

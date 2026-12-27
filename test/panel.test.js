@@ -29,6 +29,8 @@ const sample = {
   ]
 }
 const followUp = {question:"How should clients request a change?", recommendation:"Let them message the studio."}
+const changeTopics = ["Who reads change requests","How soon the studio replies","Withdrawing a request"]
+const cancellationTopics = ["Late cancellations","Exceptions to the deadline","Cancellation reminders"]
 
 async function setup(t, locale="en-US", colorScheme="light", options={}) {
   const browser = await browserType.launch()
@@ -272,7 +274,9 @@ test("MCP Apps panel delivers rapid clicks, waits for a new plan after Other, th
   await frame.getByRole("button",{name:"Accept",exact:true}).click()
   const revised=await call("wait_for_answer",{session,after:updated.revision})
   assert.equal(revised.answers.at(-1).text,followUp.recommendation)
-  const review = await call("review_interview",{session,revision:revised.revision,summary:"Clients can message the studio."})
+  const closing = await call("review_interview",{session,revision:revised.revision,summary:"Clients can message the studio.",topics:changeTopics})
+  await frame.getByRole("button",{name:"Wrap up"}).click()
+  const review = await call("wait_for_answer",{session,after:closing.revision})
   await frame.getByRole("heading",{name:"Review your decisions"}).waitFor()
   await screenshot(page,"review")
   const finishing = call("wait_for_answer",{session,after:review.revision})
@@ -788,7 +792,9 @@ test("the embedded phone panel keeps chat and review above the host keyboard and
   await assertChatAtBottom(frame)
   await choice.tap()
   await frame.getByRole("listitem").waitFor()
-  store.publish({session,revision:store.read(session).revision,summary:"Kunden får en besked. ".repeat(80)})
+  store.publish({session,revision:store.read(session).revision,summary:"Kunden får en besked. ".repeat(80),
+    topics:["Valg af kanal","Tidspunkt for beskeden","Hvis beskeden ikke når frem"]})
+  await frame.getByRole("button",{name:"Rund af"}).tap()
   const feedback = frame.getByPlaceholder("Foreslå en ændring…")
   await feedback.tap()
   await keyboard(340)
@@ -1016,7 +1022,10 @@ test("the stack keeps the card in place through replanning, chat, the next quest
   assert.ok(await page.getByRole("button",{name:"Change · Keep the deposit"}).isVisible())
   await page.getByRole("button",{name:"Accept",exact:true}).click()
   await check(page.getByRole("status").filter({hasText:"Preparing"}))
-  await publish({summary:"Keep the deposit and refund the balance."})
+  await publish({summary:"Keep the deposit and refund the balance.",topics:["Failed refunds","Refund timing","Refund receipts"]})
+  const wrapUp = page.getByRole("button",{name:"Wrap up"})
+  await check(wrapUp)
+  await wrapUp.click()
   const confirm = page.getByRole("button",{name:"Confirm decisions"})
   await check(confirm)
   await confirm.click()
@@ -1291,9 +1300,10 @@ test("a narrow panel keeps the topic readable and lets you return from history w
   await page.getByText("Skipped",{exact:true}).waitFor()
   await page.getByRole("button",{name:"History"}).click()
   await page.getByRole("heading",{name:"Your answers"}).waitFor()
-  store.publish({session,revision:store.read(session).revision,summary:"Review the outstanding cancellation alert."})
+  store.publish({session,revision:store.read(session).revision,summary:"Review the outstanding cancellation alert.",topics:cancellationTopics})
   await page.waitForResponse(response => response.url().endsWith("/action"))
   await page.getByRole("button",{name:"Back"}).click()
+  await page.getByRole("button",{name:"Wrap up"}).click()
   await page.getByRole("heading",{name:"Review your decisions"}).waitFor()
   assert.ok(await page.getByRole("button",{name:"Confirm decisions"}).isVisible())
 })
@@ -1312,14 +1322,16 @@ test("a long review keeps actions in reach and makes the full answer history sea
   const summary = "## Booking changes\nKeep payments with the booking.\n\n" +
     "The artist can move a session without changing the others.\n\n".repeat(18) +
     "## Open questions\nKeep <draft> visible."
-  store.publish({session,revision:state.revision,summary})
+  store.publish({session,revision:state.revision,summary,topics:changeTopics})
   await page.goto(url)
+  await page.getByRole("button",{name:"Wrap up"}).click()
   await page.getByRole("heading",{name:"Review your decisions"}).waitFor()
   assert.equal(await page.getByRole("listitem").count(),0)
   assert.ok(await page.getByRole("heading",{name:"Booking changes"}).isVisible())
   const recap = page.getByRole("region",{name:"Review your decisions"})
   const confirm = page.getByRole("button",{name:"Confirm decisions"})
   const feedback = page.getByPlaceholder("Request a change…")
+  await waitForLayout(page)
   for (const [width,scale] of [[320,2],[320,1],[740,1]]) {
     await page.setViewportSize({width,height:620})
     await page.evaluate(scale => document.documentElement.style.fontSize = scale*100+"%",scale)
@@ -1365,14 +1377,122 @@ test("a long review keeps actions in reach and makes the full answer history sea
   assert.equal(await page.getByRole("button",{name:/^Change/}).count(),0)
 })
 
+test("the last card offers Wrap up or Keep going before review and never answers a decision", async t => {
+  const {page,dir} = await setup(t)
+  const client = await connectClient(t,dir)
+  const call = async (name,args) => {
+    const result = await client.callTool({name,arguments:args})
+    assert.ok(!result.isError,JSON.stringify(result.content).slice(0,500))
+    return result.structuredContent
+  }
+  const record = {question:"Should I write a decision record about booking links?",recommendation:"Yes. Document who can use a link."}
+  const {session} = await call("start_interview",{skill:"bbq-with-docs",title:sample.title,questions:[record]})
+  const shown = await client.callTool({name:"show_interview",arguments:{session}})
+  const {frame} = await appHost(page,client,shown)
+  const button = name => frame.getByRole("button",{name,exact:true})
+  await button("Yes").waitFor()
+  assert.equal(await button("Wrap up").count(),0)
+  await button("Skip").click()
+  await frame.getByRole("listitem").waitFor()
+  const first = await call("wait_for_answer",{session})
+  const topics = ["When a forwarded link expires","Revoking a link shared by mistake","Two people using the same link"]
+  const summary = "The decision record is still open."
+  for (const invalid of [undefined,topics.slice(1)]) {
+    const result = await client.callTool({name:"review_interview",arguments:{session,revision:first.revision,summary,topics:invalid}})
+    assert.ok(result.isError)
+  }
+  await call("review_interview",{session,revision:first.revision,summary,topics})
+  const closing = frame.getByRole("heading",{name:"Ready to wrap up?"})
+  await closing.waitFor()
+  assert.ok(await button("Wrap up").isVisible())
+  assert.ok(await button("Keep going").isVisible())
+  for (const label of ["Skip","Yes","Confirm decisions",topics[0]]) assert.equal(await button(label).count(),0)
+  assert.equal(await frame.getByText(summary,{exact:true}).count(),0)
+  assert.equal(await frame.getByRole("textbox").count(),0)
+  await screenshot(page,"closing")
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("Enter")
+  assert.ok(await closing.isVisible())
+  await button("Keep going").click()
+  await frame.getByText("Discussion",{exact:true}).waitFor()
+  await frame.getByRole("group",{name:"Agent"}).getByText("What would you like to explore further?").waitFor()
+  assert.equal(await frame.getByRole("group",{name:"Choose a direction"}).getByRole("button").count(),3)
+  for (const topic of topics) assert.ok(await button(topic).isVisible())
+  assert.equal(await button("Skip").count(),0)
+  await screenshot(page,"topics")
+  await page.keyboard.press("Escape")
+  await closing.waitFor()
+  await button("Keep going").click()
+  await button(topics[1]).waitFor()
+  await page.keyboard.press("2")
+  await frame.getByRole("group",{name:"You"}).getByText(topics[1]).waitFor()
+  const pending = await call("wait_for_answer",{session})
+  assert.equal(pending.nextTopic,topics[1])
+  assert.equal(pending.done,false)
+  assert.deepEqual(pending.answers,first.answers)
+  const revoke = {question:"Who can revoke a shared booking link?",recommendation:"Let the studio revoke it."}
+  await call("plan_questions",{session,revision:pending.revision,questions:[revoke]})
+  await frame.getByRole("heading",{name:revoke.question}).waitFor()
+  assert.ok(await frame.getByText("Question 2",{exact:true}).isVisible())
+  await button("Accept").click()
+  await frame.getByRole("listitem").waitFor()
+  const second = await call("wait_for_answer",{session})
+  const extensions = ["Requesting revocation","Replacing a revoked link","What a revoked link displays"]
+  await call("review_interview",{session,revision:second.revision,summary:revoke.recommendation,topics:extensions})
+  await button("Keep going").click()
+  await button(extensions[0]).waitFor()
+  for (const topic of extensions) assert.ok(await button(topic).isVisible())
+  for (const topic of topics) assert.equal(await button(topic).count(),0)
+  await button("Back").click()
+  await button("Wrap up").click()
+  await frame.getByRole("heading",{name:"Review your decisions"}).waitFor()
+  assert.equal(await button("Keep going").count(),0)
+  assert.equal(await button("Wrap up").count(),0)
+  assert.ok(await frame.getByPlaceholder("Request a change…").isVisible())
+  await button("Confirm decisions").click()
+  await frame.getByRole("heading",{name:"Decisions confirmed"}).waitFor()
+  const done = await call("wait_for_answer",{session})
+  assert.equal(done.done,true)
+  assert.deepEqual(done.answers.map(answer=>answer.kind),["skip","yes"])
+})
+
+test("a Danish phone can go back to the closing card or type a new direction", async t => {
+  const {page,dir} = await setup(t,"da-DK","dark",phone)
+  const {url,store,session} = await browserTab(t,dir,sample)
+  const first = store.interact(session,{kind:"skip",id:store.read(session).current.id})
+  const topics = ["Fristen i weekenden","Forlængelse af fristen","Påmindelser før fristen"]
+  store.publish({session,revision:first.revision,summary:"Fristen er åben.",topics})
+  await page.setViewportSize({width:320,height:568})
+  await page.goto(url)
+  const more = page.getByRole("button",{name:"Fortsæt",exact:true})
+  await page.getByRole("heading",{name:"Klar til at runde af?"}).waitFor()
+  await reachable(more)
+  await reachable(page.getByRole("button",{name:"Rund af",exact:true}))
+  await more.tap()
+  await page.getByRole("button",{name:topics[0]}).waitFor()
+  await page.reload()
+  const back = page.getByRole("button",{name:"Tilbage",exact:true})
+  await back.waitFor()
+  await reachable(back)
+  await back.tap()
+  await more.tap()
+  const field = page.getByRole("textbox",{name:"Dit eget spørgsmål…"})
+  await field.fill("Hvad hvis kunden er syg?")
+  await page.getByRole("button",{name:"Send besked"}).tap()
+  await page.getByText("Hvad hvis kunden er syg?",{exact:true}).waitFor()
+  assert.equal(store.read(session).nextTopic,"Hvad hvis kunden er syg?")
+  assert.deepEqual(store.read(session).answers,first.answers)
+})
+
 async function reviewTab(t) {
   const {page,dir} = await setup(t)
   const {url,store,session} = await browserTab(t,dir,sample)
   const skipped = store.interact(session,{kind:"skip",id:store.read(session).current.id})
-  const review = store.publish({session,revision:skipped.revision,summary:"The deadline is open."})
+  store.publish({session,revision:skipped.revision,summary:"The deadline is open.",topics:cancellationTopics})
   await page.goto(url)
+  await page.getByRole("button",{name:"Wrap up"}).click()
   await page.getByRole("heading",{name:"Review your decisions"}).waitFor()
-  return {page,store,session,review}
+  return {page,store,session,review:store.read(session)}
 }
 
 test("confirming a review elsewhere closes an open history editor", async t => {
@@ -1413,7 +1533,8 @@ test("skip, review feedback and a second review require fresh confirmation", asy
   const snapshot = store.read(session)
   assert.equal(snapshot.current,null)
   assert.equal(snapshot.ahead.length,0)
-  store.publish({session,revision:snapshot.revision,summary:"Cancellation is still open."})
+  store.publish({session,revision:snapshot.revision,summary:"Cancellation is still open.",topics:cancellationTopics})
+  await page.getByRole("button",{name:"Wrap up"}).click()
   await page.getByRole("heading",{name:"Review your decisions"}).waitFor()
   const changes = page.getByRole("textbox",{name:"Request a change…"})
   await page.keyboard.press("ArrowUp")
@@ -1855,7 +1976,9 @@ test("Codex and the user can keep discussing after choices appear, then follow t
   await frame.getByRole("button",{name:"Edit the request"}).click()
   const revised = await call("wait_for_answer",{session,after:chosen.revision+1})
   assert.equal(revised.answers.at(-1).text,"Edit the request")
-  await call("review_interview",{session,revision:revised.revision,summary:"The team edits the request."})
+  await call("review_interview",{session,revision:revised.revision,summary:"The team edits the request.",
+    topics:["Which fields can change","Recovering an edit","Who sees previous edits"]})
+  await frame.getByRole("button",{name:"Wrap up"}).click()
   await frame.getByRole("heading",{name:"Review your decisions"}).waitFor()
   assert.equal(await frame.getByRole("listitem").count(),0)
   assert.ok(await frame.getByText("The team edits the request.",{exact:true}).isVisible())

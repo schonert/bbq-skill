@@ -90,13 +90,20 @@ Pick an option or type your decision to continue. A clear written decision appea
 | **↑** | Focus **Other**, the discussion reply field, or **Request a change** on the review page. Use **Shift + Enter** for a new line. |
 | **←** / **→** | On the current question, go to **Previous** or **Skip**. While browsing, move between cards without submitting anything. |
 | **1**, **2**, **3** | Choose a numbered option in a discussion when the text field is unfocused. |
-| **Escape** | Return from a preview or cancel an edit. |
+| **Escape** | Return from a preview, cancel an edit or go back to the closing card from the topic suggestions. |
 
 On desktop, select the title above the question to revisit an answer or the title below to preview a possible follow-up. Phones show only the current card. Use **Previous** or **History** to revisit answers.
 
 Browsing preserves your draft. The arrow keys move the cursor when you’re editing text.
 
 </details>
+
+## Wrap up or keep going
+
+After the last decision, BBQ asks **Ready to wrap up?** on a separate card. If you’re using BBQ with Docs, a question about writing a decision record only asks for permission to write that record.
+
+- **Wrap up** opens your review. You can still change your answers.
+- **Keep going** opens a discussion with three ways to explore the current topic further. Pick one or type your own to get more questions in the same interview. **Back** returns to the closing card.
 
 ## Review or resume
 
@@ -165,7 +172,7 @@ If Playwright reports missing system libraries on Linux, `npx playwright install
 
 ### Publish a release
 
-Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.13.0`.
+Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.14.0`.
 
 ```sh
 tag="v$(node -p "require('./package.json').version")"

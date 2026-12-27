@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite"
 import { setTimeout as sleep } from "node:timers/promises"
 import { z } from "zod"
 import { command } from "./host.js"
-import { languages } from "./locales.js"
+import { languages, locales } from "./locales.js"
 
 const text = z.string().trim().min(1)
 const question = z.object({
@@ -28,6 +28,8 @@ const language = z.enum(languages).optional().describe(
 const branch = z.array(question).min(1).max(6).describe(
   "Ordered path. Each question must apply if the user accepts every earlier recommendation. Stop before any uncertain step."
 )
+const choices = minimum => z.array(text.max(100)).min(minimum).max(3)
+  .refine(labels => new Set(labels.map(label => label.toLowerCase())).size === labels.length, "Use distinct choices")
 
 export const start = z.object({
   skill: skill.optional(), language, title: text.max(160), questions: branch
@@ -43,9 +45,7 @@ export const discuss = z.object({
   message: text.max(4000).optional().describe("One plain chat reply. Answer directly, then explain briefly. No title. Ask one follow-up only if the answer changes the decision."),
   question: text.max(1600).optional().describe("Legacy field. Use message for new replies."),
   context: text.max(2400).optional().describe("Legacy field for question only."),
-  choices: z.array(text.max(100)).min(1).max(3)
-    .refine(labels => new Set(labels.map(label => label.toLowerCase())).size === labels.length, "Use distinct choices")
-    .optional().describe("Offer one to three short actions as soon as the direction or alternatives are clear, recommended first. The user can keep typing.")
+  choices: choices(1).optional().describe("Offer one to three short actions as soon as the direction or alternatives are clear, recommended first. The user can keep typing.")
 }).strict().refine(input => input.message ? !input.question && !input.context : Boolean(input.question),
   "Send a single chat message, or a legacy question with optional context")
 export const agreement = z.object({
@@ -57,6 +57,7 @@ export const agreement = z.object({
 export const review = z.object({
   session, revision,
   summary: text.max(10000).describe("Summarize the outcomes briefly. For several topics, put each short heading on its own line starting with ## and follow it with one or two sentences. History already contains the questions and answers."),
+  topics: choices(3).describe("Exactly three short, distinct follow-ups that all extend the current subject. Ground each in the latest substantive decision and the user's answers. Skip generic prompts, documentation approvals and unrelated subjects."),
   retain: z.array(z.string().uuid()).optional()
 }).strict()
 export const resume = z.object({ session, revision, skill: skill.optional(), language }).strict()
@@ -70,6 +71,9 @@ export const action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("choice"), id: session, index: z.number().int().min(0).max(3) }).strict(),
   z.object({ kind: z.literal("skip"), id: session }),
   z.object({ kind: z.literal("confirm"), revision }),
+  z.object({ kind: z.literal("wrap_up"), id: session }).strict(),
+  z.object({ kind: z.literal("continue"), id: session, language }).strict(),
+  z.object({ kind: z.literal("back_to_closing"), id: session }).strict(),
   z.object({ kind: z.literal("feedback"), revision, text: text.max(8000) })
 ])
 
@@ -84,6 +88,7 @@ export function panelState(state) {
   const view = { session, skill, title, revision, current, answers, summary, done, stopped, feedback, pendingFeedback, discussion: state.discussion, ready: state.ahead.length }
   if (state.host) view.host = state.host
   if (state.language) view.language = state.language
+  if (state.nextTopic) view.nextTopic = state.nextTopic
   if (!stopped) view.upcoming = state.ahead.map(card => card.question)
   return view
 }
@@ -95,7 +100,7 @@ function discussQuestion(state, { answerId, message, question, context, choices 
   const discussion = state.discussion ?? []
   if (answerId) {
     const last = state.answers.at(-1)
-    if (state.discussion || state.pendingFeedback || last?.id !== answerId || last.kind !== "other") {
+    if (state.discussion || state.pendingFeedback || state.nextTopic || last?.id !== answerId || last.kind !== "other") {
       throw new Error("Only the latest exploratory Other answer can start a discussion")
     }
     discussion.push(exchange(last, last.text))
@@ -134,6 +139,45 @@ function settle(state, retain = []) {
   delete state.pendingFeedback
 }
 
+// The agent knows when the interview is complete. An empty queue alone
+// can also mean the agent is preparing the next round.
+function closingCard() {
+  return { id: randomUUID(), purpose: "closing" }
+}
+
+function topicPrompt(state, language) {
+  const copy = locales[state.language ?? language] ?? locales.en
+  return {
+    question: copy.topicPrompt,
+    choices: state.pendingReview.topics
+  }
+}
+
+// Neither the closing card nor its topic picker is a decision. Keep the
+// prepared summary private until Wrap up, and discard it for a new round.
+function closeQuestions(state, input) {
+  const { current } = state
+  if (current.purpose === "closing") {
+    if (input.kind === "continue") {
+      state.current = { id: randomUUID(), purpose: "topic", discussion: [], ...topicPrompt(state, input.language) }
+      return true
+    }
+    if (input.kind !== "wrap_up") return false
+    state.summary = state.pendingReview.summary
+  } else {
+    if (input.kind === "back_to_closing") {
+      state.current = closingCard()
+      return true
+    }
+    if (input.kind === "choice" && current.choices[input.index]) state.nextTopic = current.choices[input.index]
+    else if (input.kind === "other") state.nextTopic = input.text
+    else return false
+  }
+  delete state.pendingReview
+  state.current = null
+  return true
+}
+
 function applyAnswer(state, input) {
   if (state.done || state.stopped) return false
   if (input.kind === "stop") {
@@ -147,6 +191,7 @@ function applyAnswer(state, input) {
     else {
       state.feedback.push(input.text)
       state.pendingFeedback = true
+      state.revising = true
       state.summary = null
     }
     return true
@@ -154,6 +199,8 @@ function applyAnswer(state, input) {
   const editing = state.answers.findIndex(answer => answer.id === input.id)
   const card = editing >= 0 ? state.answers[editing] : state.current
   if (!card || card.id !== input.id) return false
+  if (card.purpose) return closeQuestions(state, input)
+  if (["wrap_up", "continue", "back_to_closing"].includes(input.kind)) return false
   if (card.discussion && input.kind === "yes") return false
   if (input.kind === "choice" && !card.choices?.[input.index]) return false
   if (editing >= 0) {
@@ -161,7 +208,13 @@ function applyAnswer(state, input) {
     // that still hold without asking the same questions a second time.
     state.reconsider = [...state.answers.splice(editing + 1), ...(state.reconsider || [])]
     state.answers.pop()
+    if (state.summary) state.revising = true
     state.summary = null
+    if (state.pendingReview) {
+      delete state.pendingReview
+      state.current = null
+    }
+    delete state.nextTopic
     // The edit is now the latest reply. Keep earlier review requests in feedback.
     delete state.pendingFeedback
   }
@@ -233,7 +286,7 @@ export function openStore(directory = sessionDirectory()) {
 
   function publish(input) {
     const state = read(input.session)
-    if (state.revision !== input.revision || state.done || state.stopped || state.summary) return { ...state, conflict: true }
+    if (state.revision !== input.revision || state.done || state.stopped || state.summary || state.current?.purpose === "closing") return { ...state, conflict: true }
     if (input.decision) {
       recordAgreement(state, input)
     } else if (input.message || input.question) {
@@ -241,17 +294,24 @@ export function openStore(directory = sessionDirectory()) {
     } else {
       if (state.discussion || state.current?.discussion) throw new Error("Finish the discussion before planning or reviewing")
       if (input.summary && state.current) throw new Error("The displayed question has no answer yet")
+      if (input.summary && state.nextTopic) throw new Error("Ask about the requested topic before reviewing again")
       if (state.current && input.questions.length > 5) throw new Error("Up to five unseen questions fit behind the displayed one")
       if (!input.summary && !state.current && !input.questions.length) throw new Error("Ask the next question or send a review")
       settle(state, input.retain)
-      if (input.summary) {
+      if (input.summary && state.revising) {
+        // Changes to a review the user already opened go straight back to it.
+        delete state.revising
         state.summary = input.summary
+      } else if (input.summary) {
+        state.pendingReview = { summary: input.summary, topics: review.shape.topics.parse(input.topics) }
+        state.current = closingCard()
       } else {
         const cards = prepare(input.questions)
         state.current ??= cards.shift()
         state.ahead = cards
       }
     }
+    delete state.nextTopic
     if (!write(state)) return { ...read(input.session), conflict: true }
     markActive(input.session)
     return state
@@ -264,7 +324,10 @@ export function openStore(directory = sessionDirectory()) {
     if (skill && state.skill !== skill) throw new Error("Resume this interview with " + command(state.skill, host))
     if (!state.stopped || state.revision !== revision) return { ...state, conflict: true }
     delete state.stopped
-    if (language) state.language = language
+    if (language) {
+      state.language = language
+      if (state.current?.purpose === "topic") Object.assign(state.current, topicPrompt(state))
+    }
     if (host) state.host = host
     else delete state.host
     if (!write(state)) return { ...read(session), conflict: true }

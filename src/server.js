@@ -59,11 +59,11 @@ const operations = {
     schema: agreement, run: data => getStore().publish(data)
   },
   review_interview: {
-    description: "Offer a final summary in the panel once all relevant branches are settled. Wait for confirmation or corrections.",
+    description: "Prepare the summary and exactly three follow-ups, each extending the same topic the user just explored. The panel first asks whether to wrap up or keep going. Wrap up opens the review. Keep going opens the topic discussion. Revised summaries open directly.",
     schema: review, run: data => getStore().publish(data)
   },
   wait_for_answer: {
-    description: "Read a BBQ interview. Set after to the latest revision to wait for an answer or confirmation (up to 40 seconds). If stopped, end the interview without confirming or waiting again. If unchanged, wait again. If unopened, use the browser fallback.",
+    description: "Read a BBQ interview. Set after to the latest revision to wait up to 40 seconds. If stopped, stop without confirming or waiting again. Wait again on unchanged or while current.purpose is closing or topic. When nextTopic appears, ask about it in the same interview. If unopened, use the browser fallback.",
     schema: watch, readOnly: true, run: (data, host, signal) => getStore().wait(data, signal)
   }
 }
@@ -74,7 +74,7 @@ function result(value) {
 
 async function connect() {
   const server = new McpServer({ name: pkg.name, version: pkg.version }, {
-    instructions: "Follow the BBQ panel skill and read its private grilling instructions before starting or resuming. Before start_interview, call get_release_check and use the harness to check releaseCheck.url once if provided. Only for a newer stable package, ask whether to update and wait for the reply before creating a session. Never install automatically or interrupt a resume. For bbq-with-docs also read its domain-modeling instructions. Leave the user's files untouched for bbq. A rough idea is enough to start. No project or repository is required. Use plain chat replies in discuss_question. Offer choices as soon as the alternatives are clear. A button or explicit typed decision settles a discussion. Use record_agreement for the latter and continue without asking again. Keep checking wait_for_answer until the user confirms or stops. A stopped interview stays saved until explicitly resumed."
+    instructions: "Follow the BBQ panel skill and read its private grilling instructions before starting or resuming. Before start_interview, call get_release_check and use the harness to check releaseCheck.url once if provided. Only for a newer stable package, ask whether to update and wait for the reply before creating a session. Never install automatically or interrupt a resume. For bbq-with-docs also read its domain-modeling instructions. Leave the user's files untouched for bbq. A rough idea is enough to start. No project or repository is required. Use plain chat replies in discuss_question. Offer choices as soon as the alternatives are clear. A decision button or explicit typed decision settles a discussion. Use record_agreement for the latter and continue without asking again. Supply three distinct follow-ups on the latest substantive decision with each review. Keep all three on the current subject, even after a documentation approval. Keep going opens the topic discussion automatically. When nextTopic appears, ask about it without counting it as a decision. Keep checking wait_for_answer until the user confirms or stops. A stopped interview stays saved until explicitly resumed."
   })
   const host = () => identify(server.server.getClientVersion())
   for (const [name, op] of Object.entries(operations)) {

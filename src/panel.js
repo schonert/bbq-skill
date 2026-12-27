@@ -1,7 +1,7 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps"
 import {
   createElement, ArrowLeft, ArrowRight, ArrowUp, CircleCheck, CircleDashed, CircleUserRound,
-  CornerDownLeft, History, Layers2, Pencil, Search, Square
+  CornerDownLeft, History, Layers2, MessageCirclePlus, Pencil, Search, Square
 } from "lucide"
 import "@openai/mcp-extensions/app/styles.css"
 import "./panel.css"
@@ -198,6 +198,7 @@ function answerForm(card, primary) {
   input.maxLength = 8000
   input.placeholder = card ? t.other : t.changes
   if (card?.discussion) input.placeholder = card.choices || card.kind === "agreed" ? t.discuss : t.reply
+  if (card?.purpose === "topic") input.placeholder = t.topicReply
   const label = card && !card.discussion ? t.otherLabel : input.placeholder
   input.setAttribute("aria-label", label)
   if (card) input.id = "other"
@@ -273,6 +274,14 @@ function navigation(card, response) {
     return
   }
   const nav = element("div", "", "navigation")
+  if (card.purpose === "topic") {
+    const back = button(t.back, () => submit({ kind: "back_to_closing", id: card.id }))
+    back.setAttribute("aria-keyshortcuts", (document.dir === "rtl" ? "ArrowRight" : "ArrowLeft") + " Escape")
+    back.prepend(icon(ArrowLeft))
+    nav.append(back)
+    response.append(nav)
+    return
+  }
   const count = element("div")
   count.id = "ready"
   count.append(icon(Layers2), element("span"))
@@ -331,13 +340,14 @@ function discussion(turns, card) {
   if (turns.length) screen.append(transcript(turns))
   if (!card) return screen.append(loading(t.replying))
   if (card.choices) {
+    const topics = card.purpose === "topic"
     const prompt = element("div", "", "decision")
     prompt.setAttribute("role", "group")
     prompt.setAttribute("aria-label", t.choices)
     prompt.append(chatMessage(card))
-    const choices = element("div", "", "choices")
+    const choices = element("div", "", topics ? "choices topics" : "choices")
     card.choices.forEach((label, index) => {
-      const option = button(label, () => submit({ kind: "choice", id: card.id, index }), index === 0 ? "primary" : "secondary")
+      const option = button(label, () => submit({ kind: "choice", id: card.id, index }), index === 0 && !topics ? "primary" : "secondary")
       if (index < 3) {
         const key = String(index + 1)
         const hint = element("kbd", key)
@@ -354,6 +364,22 @@ function discussion(turns, card) {
     screen.append(card.kind === "agreed" ? agreementNote(card) : chatMessage(card))
   }
   answerForm(card)
+}
+
+function closingQuestion({ id }) {
+  heading(t.closingQuestion)
+  screen.append(element("p", t.closingHint, "context"))
+  const response = element("div", "", "response")
+  const actions = element("div", "", "actions closing")
+  const more = button(t.keepGoing, () => submit({ kind: "continue", id, language: document.documentElement.lang }), "secondary")
+  more.prepend(icon(MessageCirclePlus, 17))
+  more.title = t.keepGoingHint
+  const wrapUp = button(t.wrapUp, () => submit({ kind: "wrap_up", id }), "primary")
+  wrapUp.append(icon(ArrowRight, 17))
+  wrapUp.title = t.review
+  actions.append(more, wrapUp)
+  response.append(actions)
+  screen.append(response)
 }
 
 function question(card, mobile) {
@@ -509,7 +535,7 @@ function questionIndex() {
 function render(readingPosition) {
   const index = questionIndex()
   const active = state.answers[index] ?? state.current
-  const showNeighbors = !inHistory && !state.stopped && state.current && !active?.discussion
+  const showNeighbors = !inHistory && !state.stopped && state.current && !state.current.purpose && !active?.discussion
   renderStack(showNeighbors ? index : null, state, t, selectQuestion, options => renderPanel(readingPosition, options))
 }
 
@@ -528,8 +554,8 @@ function renderPanel(readingPosition, { mobile = false, fade = true } = {}) {
   topic.textContent = state.title
   contentSize.observe(topic)
   const returnToQuestions = Boolean(inHistory || editing)
-  const discussing = state.current?.discussion || state.discussion
-  step.hidden = state.stopped || (!state.current && !discussing) || returnToQuestions
+  const discussing = state.current?.discussion || state.discussion || state.nextTopic
+  step.hidden = state.stopped || state.current?.purpose === "closing" || (!state.current && !discussing) || returnToQuestions
   step.textContent = step.hidden ? "" : discussing ? t.discussion : previewOffset ? t.preview : t.question + " " + (state.answers.length + 1)
   stopButton.hidden = state.done || state.stopped
   stopButton.replaceChildren(icon(Square, 11), t.stop)
@@ -562,11 +588,13 @@ function renderPanel(readingPosition, { mobile = false, fade = true } = {}) {
   } else if (editing) question(state.answers.find(item => item.id === editing), mobile)
   else if (inHistory) answerHistory()
   else if (state.summary) review()
+  else if (state.current?.purpose === "closing") closingQuestion(state.current)
   else if (state.current) {
     const last = state.answers.at(-1)
     if (last?.kind === "agreed" && !discussing) screen.append(agreementNote(last))
     question(state.current)
-  } else if (state.discussion) discussion(state.discussion)
+  } else if (state.nextTopic) discussion([{question: t.topicPrompt, reply: state.nextTopic}])
+  else if (state.discussion) discussion(state.discussion)
   else {
     const last = state.answers.at(-1)
     if (last?.kind === "agreed" && !state.pendingFeedback) {
@@ -585,7 +613,8 @@ function renderPanel(readingPosition, { mobile = false, fade = true } = {}) {
   }
   const prompt = screen.querySelector(":scope > .prompt, :scope > .decision > .prompt")
   const response = screen.querySelector(".response")
-  chatOpen = Boolean(prompt || screen.querySelector(":scope > .conversation"))
+  // Start the topic list at the prompt even when the choices span several screens.
+  chatOpen = Boolean(prompt || screen.querySelector(":scope > .conversation")) && !screen.querySelector(".topics")
   if (response) contentSize.observe(response)
   if (chatOpen || response) contentSize.observe(paper)
   if (chatOpen) contentSize.observe(screen)
@@ -646,7 +675,7 @@ function navigateByArrow(event) {
   }
   const action = back && (inHistory || editing)
     ? history
-    : screen.querySelector(`.directions [aria-keyshortcuts="${event.key}"]`)
+    : screen.querySelector(`.navigation [aria-keyshortcuts~="${event.key}"]`)
   if (!action) return
   event.preventDefault()
   if (!event.repeat) action.click()
@@ -665,6 +694,10 @@ document.addEventListener("keydown", event => {
     else inHistory = false
     return render()
   }
+  if (event.key === "Escape" && state?.current?.purpose === "topic") {
+    if (!event.repeat) screen.querySelector('.navigation [aria-keyshortcuts~="Escape"]')?.click()
+    return
+  }
   if (event.key === "ArrowUp" && !event.shiftKey) {
     const input = screen.querySelector('textarea[aria-keyshortcuts="ArrowUp"]')
     if (!input || event.target === input) return
@@ -679,7 +712,7 @@ document.addEventListener("keydown", event => {
     return
   }
   if (event.key !== "Enter" || event.shiftKey || event.target !== document.body) return
-  if (!state?.current || state.current.discussion || state.stopped || editing || inHistory) return
+  if (!state?.current || state.current.discussion || state.current.purpose || state.stopped || editing || inHistory) return
   event.preventDefault()
   if (!event.repeat) screen.querySelector(".primary")?.click()
 })

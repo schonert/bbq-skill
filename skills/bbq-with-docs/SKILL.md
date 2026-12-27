@@ -10,7 +10,7 @@ Follow the [panel instructions](../../plugin/skills/interview/SKILL.md) with `sk
 
 Use `domain-modeling` for terminology, glossary entries and decision records. Follow the user’s documentation conventions. If the destination is unclear, establish it through the panel before writing. Keep the next question available while documenting settled decisions.
 
-- Get explicit approval through the panel before writing, replacing or deleting each decision record.
+- Get explicit approval through the panel before writing, replacing or deleting each decision record. Ask as the decision settles, before the closing review. Neither **Wrap up** nor choosing a topic approves a record.
 - Pause documentation during a discussion. Leave tentative messages, unselected choices and skipped decisions out of the docs. Reconcile affected definitions and records after corrections. Preserve unrelated work.
 - Include documentation changes in the final review. After confirmation, report the changed files and unresolved decisions. Do not carry out the plan.
 

@@ -16,6 +16,16 @@ function setup(t) {
 }
 const q = n => ({ question: "Question " + n, recommendation: "Accept " + n, why: "Reason " + n })
 const sample = { title: "Booking changes", questions: [1, 2, 3, 4, 5, 6].map(q) }
+const dateTopics = ["Time of day", "Holidays", "Backup dates"]
+const waitlistTopics = ["Waitlist priority", "When waitlist offers expire", "Leaving the waitlist"]
+
+function wrapUp(store, { session, current }) {
+  assert.equal(current.purpose,"closing")
+  const opened = store.interact(session,action.parse({kind:"wrap_up",id:current.id}))
+  assert.ok(opened.summary)
+  assert.equal(opened.done,false)
+  return opened
+}
 
 test("a BBQ interview can start in an empty folder and saves its session separately", t => {
   const { dir, store } = setup(t)
@@ -252,7 +262,8 @@ test("resending an earlier written answer starts one discussion and holds later 
   assert.throws(()=>store.publish({session,revision:pending.revision,questions:[q(5)]}),/discussion/i)
   const prompt = store.publish({session,revision:pending.revision,question:"Which links?",choices:["Both","Newest"]})
   const choice = store.interact(session,{kind:"choice",id:prompt.current.id,index:0})
-  const reviewed = store.publish({session,revision:choice.revision,retain:[second.id],summary:"Keep both."})
+  const reviewed = store.publish({session,revision:choice.revision,retain:[second.id],summary:"Keep both.",
+    topics:["When links expire","Replacing a link","Forwarded links"]})
   assert.deepEqual(reviewed.answers.map(a=>a.text),["Both",second.text])
   assert.deepEqual(reviewed.answers[0].discussion,pending.discussion)
 })
@@ -260,14 +271,16 @@ test("resending an earlier written answer starts one discussion and holds later 
 test("review requires a settled question, accepts feedback, and only explicit confirmation freezes it", t => {
   const {store} = setup(t)
   const {session, current} = store.create({title:"Review",questions:[q(1)]})
-  const send = revision => store.publish(review.parse({session,revision,summary:"We agreed."}))
+  const send = revision => store.publish(review.parse({session,revision,summary:"We agreed.",topics:dateTopics}))
   assert.throws(()=>send(1), /no answer/)
   let panel = store.interact(session, {kind:"yes", id:current.id})
-  const first = send(panel.revision)
+  const first = wrapUp(store,send(panel.revision))
   panel = store.interact(session, {kind:"feedback",revision:first.revision,text:"Check holidays"})
   assert.equal(panel.summary, null)
   assert.equal(panel.feedback.at(-1), "Check holidays")
   const second = send(panel.revision)
+  assert.equal(second.summary,"We agreed.")
+  assert.equal(second.current,null)
   assert.ok(store.interact(session, {kind:"confirm",revision:first.revision}).conflict)
   panel = store.interact(session, {kind:"confirm",revision:second.revision})
   assert.equal(panel.done, true)
@@ -275,11 +288,126 @@ test("review requires a settled question, accepts feedback, and only explicit co
   assert.ok(send(panel.revision).conflict)
 })
 
+test("Keep going opens a saved discussion and starts another round without recording a decision", async t => {
+  const {store,dir} = setup(t)
+  const {session,current} = store.create({...sample,skill:"bbq-with-docs"})
+  const answer = store.interact(session,{kind:"other",id:current.id,text:"Use a waitlist"})
+  const topics = waitlistTopics
+  const first = store.publish(review.parse({session,revision:answer.revision,summary:"Use a waitlist.",topics}))
+  const more = action.parse({kind:"continue",id:first.current.id})
+  const closing = store.interact(session,{kind:"read"})
+  assert.equal(closing.current.purpose,"closing")
+  assert.equal(closing.summary,null)
+  assert.equal(closing.pendingReview,undefined)
+  assert.ok(!JSON.stringify(closing).includes(topics[0]))
+  for (const invalid of [{kind:"skip"},{kind:"yes"},{kind:"other",text:"Yes"},{kind:"choice",index:0}]) {
+    assert.ok(store.interact(session,{...invalid,id:first.current.id}).conflict)
+  }
+  assert.ok(store.interact(session,{kind:"confirm",revision:first.revision}).conflict)
+  assert.ok(store.publish({session,revision:first.revision,questions:[q(7)]}).conflict)
+  const chat = store.interact(session,more)
+  assert.equal(chat.done,false)
+  assert.equal(chat.summary,null)
+  assert.equal(chat.current.purpose,"topic")
+  assert.deepEqual(chat.current.discussion,[])
+  assert.deepEqual(chat.current.choices,topics)
+  assert.deepEqual(chat.answers,answer.answers)
+  assert.ok(store.interact(session,more).conflict)
+  assert.ok(store.interact(session,{kind:"confirm",revision:first.revision}).conflict)
+  const id = chat.current.id
+  for (const invalid of [{kind:"yes",id},{kind:"skip",id},{kind:"choice",id,index:3},{kind:"back_to_closing",id:current.id}]) {
+    assert.ok(store.interact(session,invalid).conflict)
+  }
+  assert.throws(()=>store.publish({session,revision:chat.revision,questions:[q(7)]}),/discussion/)
+  const stopped = store.interact(session,{kind:"stop"})
+  const tab = openStore(dir)
+  t.after(()=>tab.close())
+  const resumed = tab.resume({session,revision:stopped.revision})
+  assert.deepEqual(resumed.current,chat.current)
+  const back = tab.interact(session,action.parse({kind:"back_to_closing",id}))
+  assert.equal(back.current.purpose,"closing")
+  assert.equal(back.summary,null)
+  assert.equal(back.done,false)
+  assert.deepEqual(back.answers,first.answers)
+  assert.ok(store.interact(session,more).conflict)
+  const again = tab.interact(session,{kind:"continue",id:back.current.id})
+  assert.deepEqual(again.current.choices,topics)
+  assert.ok(store.interact(session,{kind:"choice",id,index:1}).conflict)
+  const waiting = store.wait({session,after:again.revision},undefined,1000)
+  tab.interact(session,{kind:"choice",id:again.current.id,index:1})
+  const picked = await waiting
+  assert.equal(picked.nextTopic,topics[1])
+  assert.equal(picked.current,null)
+  assert.equal(picked.pendingReview,undefined)
+  assert.deepEqual(picked.answers,answer.answers)
+  assert.deepEqual(picked.feedback,[])
+  assert.throws(()=>store.publish({session,revision:picked.revision,summary:"Use a waitlist."}),/topic/)
+  assert.throws(()=>store.publish({session,revision:picked.revision,answerId:answer.answers[0].id,message:"Which?"}),/exploratory/)
+  const expiry = {question:"When should a waitlist offer expire?", recommendation:"Expire offers at noon."}
+  const next = store.publish({session,revision:picked.revision,questions:[expiry]})
+  assert.equal(next.nextTopic,undefined)
+  assert.equal(next.current.question,expiry.question)
+  const later = tab.interact(session,{kind:"yes",id:next.current.id})
+  const extensions = ["Which time zone sets noon","Reminders before noon","Extending the deadline"]
+  const updated = store.publish({session,revision:later.revision,summary:expiry.recommendation,topics:extensions})
+  const newChat = tab.interact(session,{kind:"continue",id:updated.current.id})
+  assert.deepEqual(newChat.current.choices,extensions)
+  const last = wrapUp(store,tab.interact(session,{kind:"back_to_closing",id:newChat.current.id}))
+  assert.equal(last.summary,"Expire offers at noon.")
+  assert.ok(tab.interact(session,{kind:"continue",id:again.current.id}).conflict)
+  assert.ok(tab.interact(session,{kind:"confirm",revision:first.revision}).conflict)
+  assert.ok(tab.interact(session,{kind:"confirm",revision:last.revision}).done)
+})
+
+test("the three follow-ups survive a language change and a typed topic can start a new chat after resume", t => {
+  const {store} = setup(t)
+  const {session,current} = store.create(sample)
+  const skipped = store.interact(session,{kind:"skip",id:current.id})
+  const topics = ["Fristen i weekenden","Forlængelse af fristen","Påmindelser før fristen"]
+  const closing = store.publish({session,revision:skipped.revision,summary:"Fristen er åben.",topics})
+  const chat = store.interact(session,{kind:"continue",id:closing.current.id,language:"da"})
+  assert.equal(chat.current.question,"Hvad vil du gerne gå mere i dybden med?")
+  assert.deepEqual(chat.current.choices,topics)
+  const paused = store.interact(session,{kind:"stop"})
+  const changed = store.resume({session,revision:paused.revision,language:"en"})
+  assert.equal(changed.current.question,"What would you like to explore further?")
+  assert.deepEqual(changed.current.choices,topics)
+  const text = "Hvad sker der ved sygdom?"
+  const requested = store.interact(session,{kind:"other",id:changed.current.id,text})
+  assert.equal(requested.nextTopic,text)
+  assert.deepEqual(requested.answers,skipped.answers)
+  const stopped = store.interact(session,{kind:"stop"})
+  const resumed = store.resume({session,revision:stopped.revision})
+  assert.equal(resumed.nextTopic,text)
+  const next = store.publish({session,revision:resumed.revision,message:"Hvem er syg?"})
+  assert.equal(next.nextTopic,undefined)
+  assert.deepEqual(next.current.discussion,[])
+  assert.ok(store.interact(session,{kind:"back_to_closing",id:next.current.id}).conflict)
+})
+
+test("changing an answer from the closing card invalidates the prepared review", t => {
+  const {store} = setup(t)
+  const {session,current} = store.create(sample)
+  assert.ok(store.interact(session,{kind:"wrap_up",id:current.id}).conflict)
+  const answer = store.interact(session,{kind:"skip",id:current.id})
+  const closing = store.publish({session,revision:answer.revision,summary:"No date yet.",topics:dateTopics})
+  const paused = store.interact(session,{kind:"stop"})
+  assert.ok(store.interact(session,{kind:"wrap_up",id:closing.current.id}).conflict)
+  const resumed = store.resume({session,revision:paused.revision})
+  assert.deepEqual(resumed.current,closing.current)
+  const edit = store.interact(session,{kind:"other",id:answer.answers[0].id,text:"Monday"})
+  assert.equal(store.read(session).pendingReview,undefined)
+  assert.ok(store.interact(session,{kind:"wrap_up",id:closing.current.id}).conflict)
+  const updated = wrapUp(store,store.publish({session,revision:edit.revision,summary:"Meet Monday.",topics:dateTopics}))
+  assert.equal(updated.summary,"Meet Monday.")
+  assert.equal(updated.answers.length,1)
+})
+
 test("editing an answer after review feedback can open a discussion without losing the feedback", t => {
   const {store} = setup(t)
   const {session,current} = store.create(sample)
   const first = store.interact(session,{kind:"other",id:current.id,text:"Use a waitlist"})
-  const review = store.publish({session,revision:first.revision,summary:"Use a waitlist."})
+  const review = wrapUp(store,store.publish({session,revision:first.revision,summary:"Use a waitlist.",topics:waitlistTopics}))
   const feedback = store.interact(session,{kind:"feedback",revision:review.revision,text:"Explain who gets notified."})
   const prompt = {session,revision:feedback.revision,answerId:first.answers[0].id,message:"The first person gets a message."}
   assert.throws(()=>store.publish(prompt),/latest exploratory/)
@@ -326,6 +454,11 @@ test("reject empty, unbounded and forged submissions", () => {
   for (const choices of [[],["Same"," same "],["A"," "],["A","B","C","D"]]) {
     assert.throws(()=>discuss.parse({...prompt,choices}))
   }
+  for (const topics of [undefined,[],["One"],["A","B"],["A"," a ","C"],["A"," ","C"],["A","B","C","D"],["A","B".repeat(101),"C"]]) {
+    assert.throws(()=>review.parse({session:id,revision:1,summary:"Ready.",topics}))
+  }
+  assert.throws(()=>action.parse({kind:"continue"}))
+  assert.throws(()=>action.parse({kind:"continue",id,topics:["An injected topic"]}))
   assert.throws(()=>action.parse({kind:"choice",id,index:-1}))
   assert.throws(()=>action.parse({kind:"choice",id,index:0,text:"Unlisted"}))
   assert.throws(()=>action.parse({kind:"other",id,text:"   "}))
@@ -416,7 +549,7 @@ test("stopping while replanning or reviewing can never confirm an interview", t 
   assert.ok(store.publish({session,revision:pending.revision,summary:"Too late"}).conflict)
   const resumed = store.resume({session,revision:stopped.revision})
   assert.equal(resumed.discarded.length,5)
-  const review = store.publish({session,revision:resumed.revision,summary:"Use a waitlist"})
+  const review = wrapUp(store,store.publish({session,revision:resumed.revision,summary:"Use a waitlist",topics:waitlistTopics}))
   const paused = store.interact(session,{kind:"stop"})
   assert.equal(paused.summary,review.summary)
   assert.equal(paused.done,false)
@@ -479,7 +612,8 @@ test("recording a typed agreement requires the latest reply and preserves the co
   assert.equal(saved.current,null)
   assert.equal(saved.discussion,undefined)
   assert.equal(saved.done,false)
-  const reviewed = store.publish({session,revision:saved.revision,retain:[second.answers[1].id],summary:decision})
+  const reviewed = store.publish({session,revision:saved.revision,retain:[second.answers[1].id],summary:decision,
+    topics:["Editing linked offers","Unlinking an offer","Linking multiple offers"]})
   assert.equal(reviewed.answers.length,2)
   assert.equal(reviewed.done,false)
   const reopened = store.interact(session,{kind:"other",id:saved.answers[0].id,text:"Actually, can we revisit that?"})
@@ -559,5 +693,7 @@ test("discussion survives Stop, resume and a change to the chosen direction", t 
   const last = tab.publish({session,revision:again.revision,question:"How many?"})
   const skipped = tab.interact(session,{kind:"skip",id:last.current.id})
   assert.equal(skipped.answers.at(-1).kind,"skip")
-  assert.equal(tab.publish({session,revision:skipped.revision,summary:"Unresolved."}).summary,"Unresolved.")
+  const closing = tab.publish({session,revision:skipped.revision,summary:"Unresolved.",
+    topics:["Assigning split jobs","Dividing the work","Recombining jobs"]})
+  assert.equal(wrapUp(tab,closing).summary,"Unresolved.")
 })

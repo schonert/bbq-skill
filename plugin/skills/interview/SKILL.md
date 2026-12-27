@@ -102,7 +102,7 @@ If the user is exploring an idea, challenges the premise or asks to talk it thro
 
 ### Recognize a decision once
 
-- A button records a `choice` immediately. A `skip` leaves the decision open. Neither needs another confirmation.
+- In a decision discussion, a button records a `choice` immediately. A `skip` leaves the decision open. Neither needs another confirmation. The topic suggestions after **Keep going** only set the direction for more questions.
 - If the latest typed reply explicitly chooses an outcome or accepts one clear proposal, call `record_agreement` with `session`, the latest `revision`, the full verbatim `reply` and a brief declarative `decision`. The panel displays that statement with a check mark. For “Yes, let people pick a role,” write “Guests can bring a dish or help with setup and cleanup.” Do not ask how to record it, repeat the choices or request another click.
 - Resolve meaning from the conversation. Acknowledging an explanation, agreeing with only part of a proposal, asking a follow-up or saying “yes” when several directions are equally plausible leaves the decision open. Continue with `discuss_question` and clarify only the missing point. Never match keywords alone.
 - After a choice or recorded agreement, recheck dependent decisions and immediately call `plan_questions` or `review_interview` with the returned revision. Preserve corrections using `retain` as appropriate. Agreement covers just this decision. It does not confirm the whole review or grant unrelated approvals.
@@ -114,7 +114,15 @@ If the user is exploring an idea, challenges the premise or asks to talk it thro
 3. Call `wait_for_answer` with `session` and `after` set to the last revision. Wait inside the tool. Repeat on `unchanged`. On `unopened` use the browser fallback. Continue waiting between answers without requiring a chat reply. Respect an explicit pause or stop. On `disconnected` the panel has been absent for five minutes. Leave the interview saved and give the matching resume command. On a conflict, work from the returned state immediately. Never replay a stale plan.
 4. Read **all** new answers, even when the user accepts several recommendations in a row. Recheck the remaining path, add newly relevant follow-ups and remove or rewrite obsolete ones. Other, Skip and corrections suspend the path. Review `discarded` before sending a fresh plan. A skip leaves a decision unsettled. Revisit it when useful or call it out in the final review. Ask clarifications through the panel. When earlier decisions change, inspect `reconsider` and include in `retain` only the IDs of later answers that still apply. Reopen dependent questions. Acknowledge and reconcile any `feedback` added to a review.
 5. Keep the next step available first. For `bbq-with-docs` only, apply `domain-modeling` to settled decisions. Reconcile documentation after corrections and preserve unrelated work.
-6. When no relevant questions or discussions remain and `current` is null, call `review_interview` with `session`, `revision`, a concise `summary` and any `retain` IDs. Continue waiting for edits or feedback. Only `done: true` confirms the review. Briefly report the outcome and stop. Confirmation applies to the decisions alone.
+6. When no relevant questions or discussions remain and `current` is null, call `review_interview` with `session`, `revision`, a concise `summary`, `topics` and any `retain` IDs. For BBQ with Docs, request individual record approvals first. The panel adds its own closing card before showing the review. Never ask whether to finish as a numbered question.
+
+## Wrap up or keep going
+
+- Supply exactly three distinct follow-ups in `topics`, in the language of the interview. All three must extend the same subject the user just explored. Use the latest substantive decision and the user's answers, looking past any permission to write a decision record.
+- Give each follow-up a short label that names a specific question still worth exploring. For a booking link that anyone can forward, suggest “When a forwarded link expires”, “Revoking a link shared by mistake” and “Two people using the same link”. Avoid generic prompts, unrelated parts of the project and questions already settled. Keep the suggestions out of the summary.
+- Wait while `current.purpose` is `"closing"` or `"topic"`, including after resume. **Keep going** opens a discussion with those suggestions and a reply field. **Back** returns to the closing card. The panel handles both steps automatically.
+- When `nextTopic` appears, start another round in this session. Call `plan_questions` with the first relevant question or `discuss_question` to answer a question or clarify the direction. Never treat a topic as a decision, agreement or documentation approval. When the round ends, prepare a fresh summary and three follow-ups that extend the branch just explored.
+- **Wrap up** opens the prepared review. Wait for edits, feedback or **Confirm decisions**. After corrections, a revised review opens directly. Only `done: true` confirms the decisions. Briefly report the outcome and stop.
 
 ## Write the review
 
