@@ -90,6 +90,11 @@ test("tabs, keyboard, horizontal scrolling and arrows move the same gallery", as
   await selected(page, last - 1)
   await page.locator(".track").evaluate(track => { track.scrollLeft = 0 })
   await selected(page, 0)
+  // Interrupt a longer smooth jump, just as a gesture in the embedded frame can.
+  await tabs.last().click()
+  await page.waitForFunction(() => document.querySelector(".track").scrollLeft > 60)
+  await page.locator(".track").evaluate(track => { track.scrollLeft = 0 })
+  await selected(page, 0)
   await page.setViewportSize({ width: 320, height: 760 })
   await tabs.first().press("End")
   await selected(page, last)

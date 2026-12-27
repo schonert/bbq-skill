@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Added a GitHub Pages site with interactive, scripted BBQ interviews for storytellers, developers, lawyers and designers. Edit the examples in `site/demos.yml`.
+- Added a GitHub Pages site with scripted interviews for storytellers, developers, lawyers and designers. Persona tabs follow the gallery even when a swipe interrupts navigation. Edit the examples in `site/demos.yml`.
 
 ## 0.14.0
 

@@ -92,10 +92,24 @@ function sync() {
   if (slides[nearest] && nearest !== selected) select(nearest)
 }
 if (slides.length > 1) {
-  for (const event of ["pointerdown", "wheel", "touchstart", "scrollend"]) {
+  for (const event of ["pointerdown", "wheel", "touchstart"]) {
     track.addEventListener(event, () => { navigating = false }, { passive: true })
   }
   track.addEventListener("scroll", sync, { passive: true })
+  // A swipe starting inside the iframe can interrupt a jump without sending
+  // a pointer event to this document. Always check where scrolling ended.
+  const settle = () => {
+    navigating = false
+    sync()
+  }
+  if ("onscrollend" in track) track.addEventListener("scrollend", settle)
+  else {
+    let timer
+    track.addEventListener("scroll", () => {
+      clearTimeout(timer)
+      timer = setTimeout(settle, 120)
+    }, { passive: true })
+  }
   new ResizeObserver(() => track.scrollTo({ left: offset(selected), behavior: "instant" })).observe(track)
 }
 select(0)
