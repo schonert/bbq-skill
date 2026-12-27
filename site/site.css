@@ -84,13 +84,22 @@ nav a[href="#demos"] svg { width: 10px; height: 10px; fill: currentColor }
 .intro {
   position: relative;
   z-index: 1;
-  margin-block: clamp(96px, 14vh, 166px) clamp(76px, 12vh, 136px);
+  margin-block: clamp(64px, 10vh, 132px) clamp(76px, 12vh, 136px);
 }
 h1 {
   font-size: clamp(2rem, 6.8vw, 3.625rem);
   line-height: 1.08;
   font-weight: 450;
   letter-spacing: -.048em;
+}
+h1 span {
+  display: block;
+  margin-bottom: 16px;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -.018em;
+  color: var(--detail);
 }
 .intro > p {
   margin-top: 24px;
@@ -130,8 +139,21 @@ a[data-preview] { display: inline-flex; align-items: center; gap: 3px }
 .hovercard svg { color: var(--subtle) }
 
 #demos, #install { scroll-margin-block-start: 8vh }
+#demos h2 { margin-bottom: 24px }
+#demos noscript p { color: var(--detail); line-height: 1.65 }
+#demos noscript img {
+  display: block;
+  margin-top: 20px;
+  height: auto;
+  max-height: 28rem;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 12px;
+}
 @media (scripting: none) {
-  #demos > div { display: none }
+  #demos > div, #theme, #install [role=group], #copy { display: none }
+  nav > a:last-of-type { margin-inline-start: auto }
+  .command { margin-top: 12px }
 }
 .toolbar, .arrows, [role=tablist], [role=group], .caption, .command, footer { display: flex; align-items: center }
 .toolbar, .caption { justify-content: space-between; color: var(--subtle) }
@@ -316,7 +338,7 @@ footer > a { text-decoration: none; min-height: 36px }
 }
 @media (max-width: 660px) {
   header { padding-top: 18px }
-  .intro { margin-block: 84px 72px }
+  .intro { margin-block: 56px 72px }
   h1 { font-size: clamp(1.68rem, 8.5vw, 3rem); line-height: 1.1 }
   .intro p { margin-top: 18px; letter-spacing: -.027em }
   .toolbar { gap: 8px; margin-bottom: 10px }

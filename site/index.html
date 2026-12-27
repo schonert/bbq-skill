@@ -3,16 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BBQ — The grill feast without the waiting</title>
-  <meta name="description" content="BBQ lets your AI agent prepare and reevaluate questions while you answer. Try an interactive interview and install BBQ for Codex, Claude Code or another agent.">
+  <title>BBQ — AI interview skill for Codex and Claude Code</title>
+  <meta name="description" content="Test a plan with Codex or Claude Code. BBQ adds an interactive panel to Matt Pocock’s grill-me skill so you can preview follow-ups and edit answers.">
+  <meta name="robots" content="max-image-preview:large">
   <link rel="canonical" href="https://schonert.github.io/bbq-skill/">
   <meta property="og:url" content="https://schonert.github.io/bbq-skill/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="BBQ — The grill feast without the waiting">
-  <meta property="og:description" content="Try an interactive interview, then bring your own idea to your AI agent.">
+  <meta property="og:site_name" content="BBQ">
+  <meta property="og:title" content="BBQ — AI interview skill for Codex and Claude Code">
+  <meta property="og:description" content="Try a scripted interview in your browser. Preview follow-ups, edit your answers and review decisions in BBQ’s interactive panel for Matt Pocock’s grill-me skill.">
   <meta property="og:image" content="https://schonert.github.io/bbq-skill/cover.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="2480">
+  <meta property="og:image:height" content="1240">
   <meta property="og:image:alt" content="BBQ asks whether the newest team invitation should replace an older one.">
   <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareSourceCode",
+      "name": "BBQ",
+      "alternateName": "bbq-skill",
+      "description": "BBQ gives Codex, Claude Code and other AI agents an interactive panel for testing ideas one question at a time.",
+      "url": "https://schonert.github.io/bbq-skill/",
+      "image": "https://schonert.github.io/bbq-skill/cover.jpg",
+      "codeRepository": "https://github.com/schonert/bbq-skill",
+      "programmingLanguage": "JavaScript",
+      "runtimePlatform": "Node.js 24 or newer"
+    }
+  </script>
   <link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
   <link rel="preload" href="./inter.woff2" as="font" type="font/woff2" crossorigin>
   <script>
@@ -38,9 +57,9 @@
   </header>
   <main>
     <div class="intro prose">
-      <h1>The grill feast<br>without the waiting.</h1>
-      <p>While you answer, your AI agent <span>cooks up</span> and reevaluates the next questions.
-        BBQ simply adds an interactive panel to <span>Matt Pocock’s
+      <h1><span>BBQ for Codex and Claude Code</span> The grill feast<br> without the waiting.</h1>
+      <p>While you answer, your AI agent <span>cooks up</span> and revises <span>follow-up</span> questions.
+        BBQ adds an interactive interview panel to <span>Matt Pocock’s
         <a id="original" data-preview="skill" data-card-id="skills" href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md">grill-me skill.</a></span></p>
     </div>
 
@@ -52,6 +71,7 @@
         <button data-agent="claude" aria-pressed="false">Claude Code</button>
         <button data-agent="" aria-pressed="false">Other</button>
       </div>
+      <noscript><p>Codex</p></noscript>
       <div class="command">
         <code>npx github:schonert/bbq-skill setup codex</code>
         <button id="copy" aria-label="Copy install command"><i data-icon="Copy"></i><i data-icon="CircleCheck"></i></button>
@@ -59,12 +79,24 @@
       </div>
       <p id="prompt">Start a new thread in Codex. One sentence is enough.</p>
       <blockquote><span>$bbq</span> Help me host a backyard BBQ for twelve without spending the whole evening at the grill.</blockquote>
+      <noscript>
+        <p>Claude Code</p>
+        <div class="command"><code>npx github:schonert/bbq-skill setup claude</code></div>
+        <p>Start a new Claude Code session and type <code>/bbq</code> followed by your topic.</p>
+        <p>Other agents</p>
+        <div class="command"><code>npx github:schonert/bbq-skill setup</code></div>
+        <p>Follow the setup steps printed in your terminal.</p>
+      </noscript>
       <p>Use <code>bbq</code> to talk through a decision or <code>bbq-with-docs</code> to document it as you go.</p>
       <p><a id="setup-guide" data-preview="setup" data-card-id="setup-card" href="https://github.com/schonert/bbq-skill/blob/main/docs/setup.md">Read the setup guide</a></p>
     </section>
 
-    <section id="demos" aria-label="Try a scripted interview">
-      <noscript>Enable JavaScript to try the interactive demos.</noscript>
+    <section id="demos" aria-labelledby="demos-title">
+      <h2 id="demos-title" class="column">Try a BBQ interview</h2>
+      <noscript>
+        <p class="column">When Sam’s role changes from editor to viewer, should the old invitation still work? Enable JavaScript to try this and other scripted interviews.</p>
+        <img class="column" src="./cover.jpg" width="2480" height="1240" loading="lazy" alt="BBQ recommends canceling an older invitation so it can’t give a viewer editing rights.">
+      </noscript>
       <div class="toolbar column">
         <div role="tablist" aria-label="Interview persona"></div>
         <div class="arrows">
@@ -84,7 +116,7 @@
     </section>
 
     <section id="features" class="column" aria-labelledby="features-title">
-      <h2 id="features-title">Why you’ll love this BBQ</h2>
+      <h2 id="features-title">How BBQ interviews work</h2>
       <div class="feature-grid">
         <article>
           <div class="feature-art prepared" aria-hidden="true"></div>
@@ -126,6 +158,14 @@
 
     <section id="faq" class="prose" aria-labelledby="faq-title">
       <h2 id="faq-title">Frequently asked questions</h2>
+      <details>
+        <summary>What can I use BBQ for?</summary>
+        <p>Bring a decision you’re stuck on, a plan you want to test or a story you’re writing. For example, should readers know that a letter is a forgery before the main character does? Your agent suggests an answer, explains the trade-offs and adapts the next question to your reply.</p>
+      </details>
+      <details>
+        <summary>Which AI agents work with BBQ?</summary>
+        <p>BBQ includes installers for Codex and Claude Code. You can also <a data-preview="setup" href="https://github.com/schonert/bbq-skill/blob/main/docs/setup.md#manual-setup">set up BBQ manually</a> for agents that can read skill instructions and either call a local MCP server or run shell commands.</p>
+      </details>
       <details>
         <summary>Do the demos use AI?</summary>
         <p>No. Each demo runs in your browser. It recognizes phrases about the scenario and offers choices when your reply could mean several things. Your answers stay in this tab until you restart the demo or reload the page.</p>

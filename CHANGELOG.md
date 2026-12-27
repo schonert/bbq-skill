@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Clarified what BBQ does in search results and link previews. Added structured project data, a sitemap and setup instructions that work without JavaScript. The demos load as you approach them, and their standalone panel stays out of search results.
 - Removed the grill from the plugin and skill icons and extended the pixel flame to a stepped base. GitHub Pages uses the flame on a transparent background as its favicon.
 - Added a GitHub Pages site with scripted interviews for storytellers, developers, lawyers and designers. Persona tabs follow the gallery even when a swipe interrupts navigation. Edit the examples in `site/demos.yml`.
 - The site now highlights how BBQ prepares follow-ups, with a new headline, illustrated examples and a FAQ on privacy, setup and licensing. Demos have more space and a wider fade. Simplified the menu and `grill-me` preview, and added a checkmark after copying an install command.

@@ -193,9 +193,13 @@ async function open(t, options = {}) {
     return route.fulfill({ path: "site/dist/" + file })
   })
   await page.goto(base)
+  return page
+}
+
+async function showDemos(page) {
+  await page.locator('nav a[href="#demos"]').click()
   await page.locator('#demo-0[aria-busy="false"]').waitFor()
   await page.frameLocator("iframe").first().locator("#screen :is(h1, .decision)").waitFor()
-  return page
 }
 
 async function selected(page, i) {
@@ -206,6 +210,48 @@ async function selected(page, i) {
     return !panel.inert && tab.ariaSelected === "true" && Math.abs(panel.getBoundingClientRect().left - left) < 2
   }, i)
 }
+
+test("the public page, link preview and sitemap identify the same project without JavaScript", async t => {
+  const page = await open(t, { javaScriptEnabled: false })
+  const canonical = "https://schonert.github.io/bbq-skill/"
+  const og = property => page.locator(`meta[property="og:${property}"]`).getAttribute("content")
+  assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), canonical)
+  assert.doesNotMatch(await page.locator('meta[name="robots"]').getAttribute("content"), /noindex/i)
+  assert.match(await page.title(), /BBQ.*interview.*Codex.*Claude Code/i)
+  assert.match(await page.locator('meta[name="description"]').getAttribute("content"), /grill-me/)
+  assert.equal(await og("title"), await page.title())
+  assert.equal(await og("url"), canonical)
+
+  const project = JSON.parse(await page.locator('script[type="application/ld+json"]').textContent())
+  assert.equal(project["@context"], "https://schema.org")
+  assert.equal(project["@type"], "SoftwareSourceCode")
+  assert.equal(project.url, canonical)
+  assert.equal(project.name, await og("site_name"))
+  assert.equal(project.codeRepository, await page.locator('nav [data-preview="repo"]').getAttribute("href"))
+  assert.equal(project.image, await og("image"))
+  const cover = page.locator("#demos img")
+  assert.equal(new URL(await cover.getAttribute("src"), canonical).href, project.image)
+  assert.deepEqual(await cover.evaluate(img => [img.naturalWidth, img.naturalHeight]),
+    [Number(await og("image:width")), Number(await og("image:height"))])
+
+  const urls = await page.evaluate(xml => {
+    const sitemap = new DOMParser().parseFromString(xml, "application/xml")
+    const entries = sitemap.getElementsByTagNameNS("http://www.sitemaps.org/schemas/sitemap/0.9", "loc")
+    return Array.from(entries, loc => loc.textContent)
+  }, readFileSync("site/dist/sitemap.xml", "utf8"))
+  assert.deepEqual(urls, [canonical])
+  await page.goto(new URL("panel.html", page.url()).href)
+  assert.equal(await page.locator('meta[name="robots"]').getAttribute("content"), "noindex")
+})
+
+test("all setup commands and an interview example are available without JavaScript", async t => {
+  const page = await open(t, { javaScriptEnabled: false, viewport: { width: 320, height: 760 } })
+  assert.deepEqual(await page.locator("#install .command code:visible").allTextContents(),
+    [" codex", " claude", ""].map(suffix => "npx github:schonert/bbq-skill setup" + suffix))
+  assert.equal(await page.locator("button:visible, .demo-placeholder:visible").count(), 0)
+  assert.ok(await page.locator("#demos img[alt]").isVisible())
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+})
 
 test("installation precedes the demos in the menu and on the page", async t => {
   const page = await open(t)
@@ -364,9 +410,12 @@ test("the gallery reserves its space and only reveals a ready panel", async t =>
   script.resolve()
   const frame = page.locator("#demo-0 iframe")
   await frame.waitFor({ state: "attached" })
+  assert.equal(await frame.getAttribute("src"), null)
   assert.equal(await height(), initial)
   assert.ok(await frame.evaluate(el => el.inert && getComputedStyle(el).opacity === "0"))
   await page.locator("#theme").click()
+  await page.locator('nav a[href="#demos"]').click()
+  await page.locator("#demo-0 iframe[src]").waitFor({ state: "attached" })
   panel.resolve()
   await page.locator('#demo-0[aria-busy="false"]').waitFor()
   await page.frameLocator("#demo-0 iframe").locator('html[data-theme="dark"] #screen h1').waitFor()
@@ -376,6 +425,7 @@ test("the gallery reserves its space and only reveals a ready panel", async t =>
 
 test("scripted interviews run inside the bundled panel and retain separate progress", async t => {
   const page = await open(t, { reducedMotion: "reduce" })
+  await showDemos(page)
   const frame = page.frameLocator("iframe").first()
   const button = name => frame.getByRole("button", { name, exact: true })
   await frame.locator("[data-kind=upcoming]").getByText(demos[0].questions[1].question).waitFor()
@@ -414,6 +464,7 @@ test("scripted interviews run inside the bundled panel and retain separate progr
 
 test("typing on a phone opens discussion, changes the plan and survives a restart during checking", async t => {
   const page = await open(t, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  await showDemos(page)
   const frame = page.frameLocator("#demo-0 iframe")
   const type = async text => {
     await frame.getByRole("textbox").fill(text)
@@ -446,6 +497,7 @@ test("skill links, theme and setup commands work on a phone", async t => {
   await page.keyboard.press("Escape")
   assert.ok(await page.locator("#skills").isHidden())
   await page.locator("#theme").tap()
+  await showDemos(page)
   await page.frameLocator("iframe").first().locator("html[data-theme=dark]").waitFor()
   for (const name of ["Claude Code", "Other", "Codex"]) {
     await page.getByRole("button", { name, exact: true }).tap()

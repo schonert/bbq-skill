@@ -38,6 +38,15 @@ const slides = DEMOS.map((demo, index) => {
   return { tab, panel, ...mount(panel, demo, theme(), updateHint) }
 })
 
+// Native lazy loading can fetch the bundled panel a full screen before the
+// gallery. Wait until it’s nearby, then let the browser load adjacent slides.
+const gallery = new IntersectionObserver((entries, observer) => {
+  if (!entries.some(entry => entry.isIntersecting)) return
+  observer.disconnect()
+  for (const slide of slides) slide.load()
+}, { rootMargin: "320px 0px" })
+gallery.observe(track)
+
 function updateHint() {
   const hint = slides[selected].hint()
   const note = $("#demo-note")

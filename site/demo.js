@@ -6,7 +6,6 @@ export function mount(container, demo, theme, updateHint) {
   frame.title = demo.persona + " interview"
   frame.loading = "lazy"
   frame.setAttribute("sandbox", "allow-scripts")
-  frame.src = "./panel.html"
   const paused = document.createElement("div")
   paused.className = "resume"
   paused.hidden = true
@@ -92,6 +91,9 @@ export function mount(container, demo, theme, updateHint) {
     }
   })
   return {
+    load() {
+      frame.src = "./panel.html"
+    },
     hint() {
       if (respond({ kind: "read" }).revision === 0) return demo.hint
     },

@@ -61,6 +61,12 @@ BBQ_BROWSER=webkit node --test site/test.mjs
 
 The [Pages workflow](../.github/workflows/pages.yml) runs both browser checks before deploying changes from `main`. Publishing the site does not require a BBQ version tag.
 
+## Search indexing
+
+The [sitemap](https://schonert.github.io/bbq-skill/sitemap.xml) lists the landing page. The build marks the standalone demo frame `noindex` because it needs the page to run. When changing the public URL, update [index.html](index.html) and [sitemap.xml](sitemap.xml) together.
+
+GitHub Pages serves this project under `/bbq-skill/`. Google [checks for robots.txt at the host root](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec#file-location-and-range-of-validity), so a file inside this project would have no effect. You can [submit the sitemap in Search Console](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap#addsitemap).
+
 ## Refresh the feature images
 
 The feature previews come from the real panel in light and dark mode. The first pair shows the Pitmaster’s prepared path and the alternate question after a change of plan. After changing the panel or the Pitmaster example, run `npm run bundle`, then `node site/capture.mjs` with Playwright Chromium installed. Review both `site/features-*.png` files and run `npm run site` to preview them. The screenshots ship with the site so a regular build can run without a browser.

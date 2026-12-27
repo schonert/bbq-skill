@@ -33,6 +33,7 @@
 .feature-art {
   --panel: url("./features-light.png");
   display: grid;
+  content-visibility: auto;
   overflow: clip;
   aspect-ratio: 432 / 300;
   border-radius: 12px;
