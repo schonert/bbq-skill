@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process"
-import { lstatSync, mkdirSync, readlinkSync, symlinkSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync, symlinkSync } from "node:fs"
 import { homedir } from "node:os"
-import { join, resolve } from "node:path"
+import { isAbsolute, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 export const skillNames = ["bbq", "bbq-with-docs"]
@@ -47,8 +47,12 @@ export function refreshCodex(home, root) {
   // A user may have since disconnected, disabled or replaced this plugin.
   if (root) {
     const list = execFileSync("codex", ["plugin", "list", "--marketplace", "bbq-skill", "--json"], options)
-    if (!JSON.parse(list).installed.some(plugin => plugin.pluginId === "bbq@bbq-skill" &&
-        plugin.enabled && plugin.source?.path === join(root, "plugin"))) return
+    const source = realpathSync(join(root, "plugin"))
+    if (!JSON.parse(list).installed.some(plugin => {
+      const path = plugin.source?.path
+      return plugin.pluginId === "bbq@bbq-skill" && plugin.enabled &&
+        typeof path === "string" && isAbsolute(path) && existsSync(path) && realpathSync(path) === source
+    })) return
   }
   execFileSync("codex", ["plugin", "add", "bbq@bbq-skill"], {
     ...options, stdio: "inherit"

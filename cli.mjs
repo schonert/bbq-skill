@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { cpSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
 import { homedir, tmpdir } from "node:os"
 import { join, resolve, sep } from "node:path"
@@ -11,11 +11,23 @@ import { latestRelease, stable, standaloneTarget } from "./release.mjs"
 import { prepareSetup, profile, refreshCodex, serverCommand, skillNames } from "./setup.mjs"
 import { verifyReferences } from "./upstream.mjs"
 
-// A standalone command may be launched by a client that did not inherit
-// the BBQ_HOME that was used during setup.
-const embeddedHome = !import.meta.url && process.execPath.endsWith("/current/plugin/dist/bbq")
-  ? resolve(process.execPath, "../../../..") : undefined
-const home = resolve(process.env.BBQ_HOME || embeddedHome || join(homedir(), ".local", "share", "bbq"))
+// A host may launch BBQ without the BBQ_HOME used at setup. macOS can report
+// the launcher symlink as execPath, while Linux reports the physical file.
+function standaloneHome() {
+  const executable = realpathSync(process.execPath)
+  const suffix = "/current/plugin/dist/bbq"
+  if (!executable.endsWith(suffix)) return
+  // Keep the original spelling of symlinked directories used in MCP and skill links.
+  const launcher = join(homedir(), ".local", "bin", "bbq")
+  if (lstatSync(launcher, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    const target = resolve(launcher, "..", readlinkSync(launcher))
+    if (target.endsWith(suffix) && existsSync(target) && realpathSync(target) === executable) {
+      return resolve(target, "../../../..")
+    }
+  }
+  return resolve(executable, "../../../..")
+}
+const home = resolve(process.env.BBQ_HOME || (!import.meta.url && standaloneHome()) || join(homedir(), ".local", "share", "bbq"))
 export const root = join(home, "current")
 const usage = `bbq-skill setup [--skills-dir PATH | --no-links]
 bbq-skill setup codex|claude

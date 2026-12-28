@@ -3,7 +3,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 import { pathToFileURL } from "node:url"
@@ -96,6 +96,10 @@ test("Bash installs a complete package, validates updates and serves the panel w
 
 test("offline setup honors conflicts, remembers Codex and migrates only its own Claude registration", t => {
   const { home, root, bin, run, fake } = fixture(t)
+  // Codex can report the physical marketplace path even when setup used an alias.
+  mkdirSync(join(home, ".local"))
+  mkdirSync(join(home, "storage"))
+  symlinkSync(join(home, "storage"), join(home, ".local/share"))
   const registered = join(home, "registered")
   fake("claude", `case "$*" in
   *"mcp get bbq") cat "$HOME/registered" ;;
@@ -105,7 +109,7 @@ test("offline setup honors conflicts, remembers Codex and migrates only its own 
 esac`)
   fake("codex", `echo "$*" >> "$HOME/codex-log"
 if [[ "$*" == "plugin list"* ]]; then
-  printf '{"installed":[{"pluginId":"bbq@bbq-skill","enabled":true,"source":{"path":"%s/plugin"}}]}' "$PWD"
+  printf '{"installed":[{"pluginId":"bbq@bbq-skill","enabled":true,"source":{"path":"%s/plugin"}}]}' "$(pwd -P)"
 fi`)
   writeFileSync(registered, "Command: node\nArgs: unrelated.cjs")
   assert.throws(() => run(binary, "setup", "claude"), /another MCP server/)
@@ -211,7 +215,9 @@ esac`)
 
 test("custom homes, concurrent changes and misplaced session data are handled safely", t => {
   const { home, bin, run, env } = fixture(t)
-  const custom = join(home, "custom location")
+  mkdirSync(join(home, "storage"))
+  symlinkSync(join(home, "storage"), join(home, "alias"))
+  const custom = join(home, "alias", "custom location")
   env.BBQ_HOME = custom
   run(binary, "setup")
   delete env.BBQ_HOME

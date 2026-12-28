@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-## 0.15.0
+## 0.15.1
 
+- Fixed how BBQ finds custom installations and refreshes the Codex plugin when a directory is a symlink, including on macOS.
 - Removed the label above the website headline and the system requirements from the install blocks. Each agent has copyable npx and curl commands. Only the latest copy shows a checkmark. The shorter curl URL serves the installer from GitHub Pages.
 - Added a standalone BBQ package for macOS and Linux. Update with `bbq update`, choose when to check with `bbq updates` and return to the previous standalone release with `bbq rollback`. Saved interviews stay in place.
 - Shared the interview engine and panel with an experimental browser resource for hosts that support tools inside the panel.
