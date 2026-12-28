@@ -5,14 +5,15 @@ import { z } from "zod"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server"
-import { openStore, action, start, plan, discuss, agreement, review, resume, watch } from "./interview.js"
+import { interviewTools } from "./commands.js"
+import { openStore, action, watch } from "./interview.js"
 import { serve } from "./browser.js"
 import { identify, identifyShell } from "./host.js"
 import { languages } from "./locales.js"
 import pkg from "../plugin/plugin.json"
 import { latestReleaseUrl } from "../release.mjs"
 
-const uri = "ui://bbq/interview.html"
+const uri = `ui://bbq/${pkg.version}/interview.html`
 const html = () => readFileSync(join(__dirname, "panel.html"), "utf8")
 
 // The harness can ask about an update before BBQ touches the session directory.
@@ -35,33 +36,11 @@ const operations = {
     schema: z.object({}).strict(), readOnly: true, run: () => ({ languages })
   },
   get_release_check: {
-    description: "Get the running BBQ version and release URL before a new interview. If releaseCheck is false, skip the check. Otherwise use the harness to check once. For a newer stable package, ask whether to update and wait for the user before starting.",
+    description: "Get the running BBQ version and update policy. Follow the panel skill. Skip false, use the installed check-update command for standalone packages and check release metadata once for Node packages.",
     schema: z.object({}).strict(), readOnly: true, run: () => ({ releaseCheck })
   },
-  start_interview: {
-    description: "Call get_release_check first. If an update is available, wait for the user to choose to continue on the current version. Start a private interview with the requested skill (default bbq). Prepare the first question and up to five follow-ups assuming the user accepts each recommendation. Call show_interview next.",
-    schema: start, run: (data, host) => opened(getStore().create(data, host))
-  },
-  resume_interview: {
-    description: "Resume a stopped interview only when the user asks to continue it. Supply the invoked skill and saved revision. Reopen the same session.",
-    schema: resume, run: (data, host) => opened(getStore().resume(data, host))
-  },
-  plan_questions: {
-    description: "Replace prepared follow-ups after checking that each still applies if the user accepts the preceding recommendations. If current is null, include the next question first. On conflict, re-evaluate the returned state.",
-    schema: plan, run: data => getStore().publish(data)
-  },
-  discuss_question: {
-    description: "When current is null, send a plain chat message. Answer first. Offer short choices as soon as you can recommend a direction or explain alternatives, even on the first turn. Wait for the reply. For explicit agreement use record_agreement instead.",
-    schema: discuss, run: data => getStore().publish(data)
-  },
-  record_agreement: {
-    description: "After an unambiguous typed decision in a discussion, record it once and continue with plan_questions or review_interview. If the reply is tentative, qualified or asks a question, keep discussing. Never approve the final review here.",
-    schema: agreement, run: data => getStore().publish(data)
-  },
-  review_interview: {
-    description: "Prepare the summary and exactly three follow-ups, each extending the same topic the user just explored. The panel first asks whether to wrap up or keep going. Wrap up opens the review. Keep going opens the topic discussion. Revised summaries open directly.",
-    schema: review, run: data => getStore().publish(data)
-  },
+  ...interviewTools(getStore,
+    "Call get_release_check first and follow the panel skill. Start a private interview with the requested skill (default bbq). Prepare the first question and up to five follow-ups assuming the user accepts each recommendation. Call show_interview next.", opened),
   wait_for_answer: {
     description: "Read a BBQ interview. Set after to the latest revision to wait up to 40 seconds. If stopped, stop without confirming or waiting again. Wait again on unchanged or while current.purpose is closing or topic. When nextTopic appears, ask about it in the same interview. If unopened, use the browser fallback.",
     schema: watch, readOnly: true, run: (data, host, signal) => getStore().wait(data, signal)
@@ -74,7 +53,7 @@ function result(value) {
 
 async function connect() {
   const server = new McpServer({ name: pkg.name, version: pkg.version }, {
-    instructions: "Follow the BBQ panel skill and read its private grilling instructions before starting or resuming. Before start_interview, call get_release_check and use the harness to check releaseCheck.url once if provided. Only for a newer stable package, ask whether to update and wait for the reply before creating a session. Never install automatically or interrupt a resume. For bbq-with-docs also read its domain-modeling instructions. Leave the user's files untouched for bbq. A rough idea is enough to start. No project or repository is required. Use plain chat replies in discuss_question. Offer choices as soon as the alternatives are clear. A decision button or explicit typed decision settles a discussion. Use record_agreement for the latter and continue without asking again. Supply three distinct follow-ups on the latest substantive decision with each review. Keep all three on the current subject, even after a documentation approval. Keep going opens the topic discussion automatically. When nextTopic appears, ask about it without counting it as a decision. Keep checking wait_for_answer until the user confirms or stops. A stopped interview stays saved until explicitly resumed."
+    instructions: "Follow the BBQ panel skill and read its private grilling instructions before starting or resuming. Before start_interview, call get_release_check and follow the panel skill’s release check for the installed package. Never change update preferences or interrupt a resume. For bbq-with-docs also read its domain-modeling instructions. Leave the user's files untouched for bbq. A rough idea is enough to start. No project or repository is required. Use plain chat replies in discuss_question. Offer choices as soon as the alternatives are clear. A decision button or explicit typed decision settles a discussion. Use record_agreement for the latter and continue without asking again. Supply three distinct follow-ups on the latest substantive decision with each review. Keep all three on the current subject, even after a documentation approval. Keep going opens the topic discussion automatically. When nextTopic appears, ask about it without counting it as a decision. Keep checking wait_for_answer until the user confirms or stops. A stopped interview stays saved until explicitly resumed."
   })
   const host = () => identify(server.server.getClientVersion())
   for (const [name, op] of Object.entries(operations)) {
@@ -134,9 +113,10 @@ async function watchInterview(input) {
 
 // The CLI shares exactly the same validation and state as MCP, including
 // when a thread was opened before plugin installation and has no BBQ tools.
-async function main() {
+export async function main(standalone = false) {
+  if (standalone && releaseCheck) releaseCheck.standalone = true
   const [command, session, argument] = process.argv.slice(2)
-  if (!command) return connect()
+  if (!command || command === "mcp") return connect()
   if (command === "serve") {
     const port = z.coerce.number().int().min(1).max(65535).optional().parse(argument)
     const { url } = await serve({ store: getStore(), session, html, action, port })
@@ -152,8 +132,3 @@ async function main() {
   const input = op.schema.parse(JSON.parse(readFileSync(0, "utf8")))
   console.log(JSON.stringify(await op.run(input, identifyShell(process.env))))
 }
-
-main().catch(error => {
-  console.error(error.message)
-  process.exitCode = 1
-})

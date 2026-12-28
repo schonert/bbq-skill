@@ -244,13 +244,88 @@ test("the public page, link preview and sitemap identify the same project withou
   assert.equal(await page.locator('meta[name="robots"]').getAttribute("content"), "noindex")
 })
 
-test("all setup commands and an interview example are available without JavaScript", async t => {
+const installerURL = "https://schonert.github.io/bbq-skill/install.sh"
+const installCommands = ["codex", "claude", ""].map(agent => ({
+  agent,
+  npx: ("npx github:schonert/bbq-skill setup " + agent).trim(),
+  curl: "curl -fsSL " + installerURL + " | bash" + (agent ? " -s -- " + agent : "")
+}))
+
+test("the short curl URL serves the repository installer from the Pages build", async t => {
+  const page = await open(t)
+  const base = await page.locator('link[rel="canonical"]').getAttribute("href")
+  assert.equal(new URL("install.sh", base).href, installerURL)
+  const script = await page.evaluate(async () => (await fetch("./install.sh")).text())
+  assert.equal(script, readFileSync("install.sh", "utf8"))
+})
+
+test("both installers for each agent are available without JavaScript", async t => {
   const page = await open(t, { javaScriptEnabled: false, viewport: { width: 320, height: 760 } })
-  assert.deepEqual(await page.locator("#install .command code:visible").allTextContents(),
-    [" codex", " claude", ""].map(suffix => "npx github:schonert/bbq-skill setup" + suffix))
+  for (const method of ["npx", "curl"]) {
+    const block = page.locator(`[data-installer="${method}"]`)
+    assert.deepEqual(await block.locator("code:visible").allTextContents(), installCommands.map(item => item[method]))
+    assert.deepEqual(await block.locator("h3").allTextContents(), ["Codex", "Claude Code", "Other agents"])
+  }
   assert.equal(await page.locator("button:visible, .demo-placeholder:visible").count(), 0)
   assert.ok(await page.locator("#demos img[alt]").isVisible())
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+})
+
+test("one agent selector updates both copyable commands in place, npx first", async t => {
+  const page = await open(t, { viewport: { width: 320, height: 760 }, reducedMotion: "reduce" })
+  const initialURL = page.url()
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: async text => { window.copiedText = text } }
+  }))
+  const section = page.locator("#install")
+  assert.equal(await section.locator("[role=group], [role=tablist]").count(), 1)
+  assert.equal(await section.locator("[aria-pressed=true]").getAttribute("data-agent"), "codex")
+  for (const { agent, npx, curl } of installCommands) {
+    await section.locator(`[data-agent="${agent}"]`).click()
+    const blocks = await section.locator(".command").allInnerTexts()
+    assert.deepEqual(blocks.map(text => text.trim()), [npx, curl])
+    assert.deepEqual(await section.locator("[role=status]").allTextContents(), ["", ""])
+    for (const [method, text] of Object.entries({ npx, curl })) {
+      await section.getByRole("button", { name: "Copy " + method + " command" }).press("Enter")
+      assert.equal(await page.evaluate(() => window.copiedText), text)
+      assert.equal(await section.locator(".command:has(.copied)").getAttribute("data-installer"), method)
+    }
+    assert.equal(page.url(), initialURL)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+})
+
+test("install controls fit long labels and mirror while shell commands stay left to right", async t => {
+  const page = await open(t, { reducedMotion: "reduce" })
+  const section = page.locator("#install")
+  await section.evaluate(el => {
+    el.querySelector("h2").textContent = "BBQ installieren"
+    el.querySelector('[data-agent=""]').textContent = "Andere Anwendungen"
+  })
+  for (const width of [1360, 1008, 768, 660, 520, 390, 360, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const dir of ["ltr", "rtl"]) {
+      const fits = await section.evaluate((el, direction) => {
+        el.dir = direction
+        const rect = node => node.getBoundingClientRect()
+        const bounds = rect(el)
+        const controls = Array.from(el.querySelectorAll("button, h2, code.active"))
+        return controls.every((node, i) => {
+          const box = rect(node)
+          return box.left >= bounds.left - 1 && box.right <= bounds.right + 1 &&
+            node.scrollWidth <= node.clientWidth + 1 && controls.slice(i + 1).every(other => {
+              const b = rect(other)
+              return box.right <= b.left || box.left >= b.right || box.bottom <= b.top || box.top >= b.bottom
+            })
+        })
+      }, dir)
+      assert.ok(fits, `${width}px / ${dir}`)
+      const [first, second] = await page.locator(".agents button").evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().x))
+      assert.equal(first < second, dir === "ltr")
+      assert.deepEqual(await section.locator("code.active").evaluateAll(nodes =>
+        nodes.map(el => getComputedStyle(el).direction)), ["ltr", "ltr"])
+    }
+  }
 })
 
 test("installation precedes the demos in the menu and on the page", async t => {
@@ -279,6 +354,7 @@ test("installation precedes the demos in the menu and on the page", async t => {
 test("the subtitle wraps naturally over three desktop lines within the install column", async t => {
   const page = await open(t)
   await page.evaluate(() => document.fonts.ready)
+  assert.equal(await page.locator(".intro h1").textContent(), "The grill feast without the waiting.")
   assert.equal(await page.locator(".intro p br").count(), 0)
   for (const width of [1360, 1008, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })
@@ -375,7 +451,7 @@ test("tabs, keyboard, horizontal scrolling and arrows move the same gallery", as
 test("the persona pill follows fractional gallery scroll and the first agent change animates", async t => {
   const page = await open(t)
   await page.evaluate(() => document.fonts.ready)
-  const moving = await page.locator("#install [role=group]").evaluate(group => {
+  const moving = await page.locator("#install .agents").evaluate(group => {
     const pill = group.querySelector(".selection-pill")
     group.querySelector('[data-agent="claude"]').click()
     return pill.getAnimations().some(animation => animation.transitionProperty === "clip-path")
@@ -501,8 +577,9 @@ test("skill links, theme and setup commands work on a phone", async t => {
   await page.frameLocator("iframe").first().locator("html[data-theme=dark]").waitFor()
   for (const name of ["Claude Code", "Other", "Codex"]) {
     await page.getByRole("button", { name, exact: true }).tap()
-    const suffix = { "Claude Code": " claude", Other: "", Codex: " codex" }[name]
-    assert.equal(await page.locator(".command code").innerText(), "npx github:schonert/bbq-skill setup" + suffix)
+    const agent = { "Claude Code": "claude", Other: "", Codex: "codex" }[name]
+    const { npx, curl } = installCommands.find(item => item.agent === agent)
+    assert.deepEqual(await page.locator(".command code:visible").allInnerTexts(), [npx, curl])
   }
   for (const item of await page.locator("#faq details").all()) {
     await item.locator("summary").tap()
@@ -553,22 +630,36 @@ test("the copy checkmark reflects a successful copy of the selected command", as
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
     value: { writeText: async text => { window.copiedText = text } }
   }))
-  const button = page.getByRole("button", { name: "Copy install command" })
-  const status = page.locator(".command [role=status]")
+  const button = page.getByRole("button", { name: "Copy npx command" })
+  const statuses = page.locator(".command [role=status]")
   const visible = () => button.evaluate(async el => {
     await Promise.all(el.getAnimations({ subtree: true }).map(animation => animation.finished))
     return [...el.querySelectorAll("svg")].map(icon => getComputedStyle(icon).opacity === "1")
   })
   await button.press("Enter")
-  assert.equal(await page.evaluate(() => window.copiedText), "npx github:schonert/bbq-skill setup codex")
-  assert.equal(await status.textContent(), "Copied")
+  assert.equal(await page.evaluate(() => window.copiedText), installCommands[0].npx)
+  assert.deepEqual(await statuses.allTextContents(), ["Copied", ""])
   assert.deepEqual(await visible(), [false, true])
   await page.getByRole("button", { name: "Claude Code" }).click()
   assert.deepEqual(await visible(), [true, false])
-  assert.equal(await status.textContent(), "")
+  assert.deepEqual(await statuses.allTextContents(), ["", ""])
   await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw Error("Permission denied") } })
-  await button.click()
-  assert.deepEqual(await visible(), [true, false])
-  assert.match(await status.textContent(), /copy the selected command/i)
-  assert.equal(await page.evaluate(() => getSelection().toString()), "npx github:schonert/bbq-skill setup claude")
+  for (const method of ["npx", "curl"]) {
+    const block = page.locator(`[data-installer="${method}"]`)
+    await block.locator("button").click()
+    assert.equal(await block.locator(".copied").count(), 0)
+    assert.match(await block.locator("[role=status]").textContent(), /copy the selected command/i)
+    assert.equal(await page.evaluate(() => getSelection().toString()), installCommands[1][method])
+  }
+})
+
+test("a delayed clipboard response cannot change feedback for a newer copy", async t => {
+  const page = await open(t)
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: text => text.startsWith("npx") ? new Promise(resolve => { window.finishCopy = resolve }) : Promise.resolve() }
+  }))
+  await page.getByRole("button", { name: "Copy npx command" }).click()
+  await page.getByRole("button", { name: "Copy curl command" }).click()
+  await page.evaluate(() => window.finishCopy())
+  assert.deepEqual(await page.locator(".command [role=status]").allTextContents(), ["", "Copied"])
 })

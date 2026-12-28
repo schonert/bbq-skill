@@ -1,6 +1,6 @@
 {
   "name": "bbq-skill",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "private": true,
   "description": "Two interview skills, a local MCP server and an interactive panel for thinking through decisions.",
   "repository": "github:schonert/bbq-skill",
@@ -50,6 +50,8 @@
     "site": "npm run bundle && node site/build.mjs",
     "skills:check": "node scripts/update-skills.mjs",
     "pack:release": "npm run bundle && npm pack",
+    "pack:standalone": "npm run bundle && node scripts/build-standalone.mjs",
+    "test:standalone": "node --test test/standalone.mjs",
     "setup": "npm run bundle && node setup.mjs",
     "setup:claude": "npm run bundle && node setup.mjs claude",
     "test": "npm run bundle && node --test test/*.test.js"

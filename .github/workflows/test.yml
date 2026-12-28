@@ -26,13 +26,10 @@ jobs:
         env:
           BBQ_BROWSER: ${{ matrix.browser }}
 
-  release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'schonert/bbq-skill'
-    needs: test
+  standalone:
+    if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,21 +38,16 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Check the release tag
-        run: |
-          node --input-type=module <<'JS'
-          import { stable } from "./release.mjs"
-          import pkg from "./package.json" with { type: "json" }
-          if (!stable.test(pkg.version) || process.env.GITHUB_REF_NAME !== "v" + pkg.version) {
-            throw new Error("Tag must match the stable package version v" + pkg.version)
-          }
-          JS
       - run: npm ci
-      - run: npm run pack:release
-      - name: Publish the prebuilt package on GitHub
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" "bbq-skill-$version.tgz" \
-            --verify-tag --title "BBQ $version" --generate-notes
+      - run: npm run pack:standalone
+      - run: npm run test:standalone
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.repository == 'schonert/bbq-skill'
+    needs: test
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ github.ref_name }}
+      revision: ${{ github.sha }}

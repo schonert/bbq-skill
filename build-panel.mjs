@@ -1,0 +1,24 @@
+import { build } from "esbuild"
+import { readFile } from "node:fs/promises"
+import { languages, locales } from "./src/locales.js"
+
+// Inline the same catalog in both builds without shipping the filesystem loader or YAML parser.
+export const plugins = [{
+  name: "locales",
+  setup(build) {
+    build.onLoad({ filter: /[/\\]src[/\\]locales\.js$/ }, () => ({
+      contents: JSON.stringify({ languages, locales }), loader: "json"
+    }))
+  }
+}]
+
+export async function buildPanel(entry) {
+  const browser = await build({
+    entryPoints: [entry], metafile: true, bundle: true, minify: true, plugins,
+    write: false, loader: { ".woff2": "dataurl" }, target: "es2022", outfile: "panel.js"
+  })
+  const html = await readFile("src/panel.html", "utf8")
+  const content = html.replace("/*styles*/", () => browser.outputFiles.find(file => file.path.endsWith(".css")).text)
+    .replace("/*script*/", () => browser.outputFiles.find(file => file.path.endsWith(".js")).text.replaceAll("</script", "<\\/script"))
+  return { content, inputs: Object.keys(browser.metafile.inputs) }
+}

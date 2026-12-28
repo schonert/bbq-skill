@@ -49,7 +49,7 @@ for (const demo of demos) {
 const out = "site/dist"
 await mkdir(out, { recursive: true })
 for (const file of [
-  "site/index.html", "site/sitemap.xml", "site/favicon.svg", "site/site.css", "site/features.css",
+  "site/index.html", "site/sitemap.xml", "site/favicon.svg", "site/site.css", "site/features.css", "install.sh",
   "site/features-light.png", "site/features-dark.png", "site/meadow.webp",
   "docs/cover.jpg", "plugin/assets/Inter-OFL.txt", "plugin/assets/Lucide-LICENSE.txt"
 ]) {

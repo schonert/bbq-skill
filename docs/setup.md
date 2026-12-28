@@ -1,32 +1,42 @@
 # Set up BBQ
 
-The BBQ package contains two skills, the [panel instructions](../plugin/skills/interview/SKILL.md), Matt Pocock’s [original skill files](#private-skill-dependencies), a local MCP server and the panel. You need Node.js 24 or newer and npm. You can use any harness that can read the skill instructions and either call local MCP tools or run shell commands.
+The BBQ package contains two skills, the [panel instructions](../plugin/skills/interview/SKILL.md), Matt Pocock’s [original skill files](#private-skill-dependencies), a local MCP server and the panel. You can use any harness that can read the skill instructions and either call local MCP tools or run shell commands.
 
 ## Install the package
 
-With Git and `tar` on your `PATH`, run this from any directory.
+Choose one method. Both use the latest stable [GitHub release](https://github.com/schonert/bbq-skill/releases). Releases before the standalone package contain only the Node archive.
+
+### curl
+
+For macOS or Linux with glibc 2.35+, on x64 or arm64, setup and updates use curl, Bash, gzip and either `sha256sum` or `shasum`. Choose one line.
 
 ```sh
-npx github:schonert/bbq-skill setup
+curl -fsSL https://schonert.github.io/bbq-skill/install.sh | bash -s -- codex
+curl -fsSL https://schonert.github.io/bbq-skill/install.sh | bash -s -- claude
+curl -fsSL https://schonert.github.io/bbq-skill/install.sh | bash
 ```
 
-npm fetches the launcher from the public GitHub repository. The launcher downloads the latest stable [BBQ release](https://github.com/schonert/bbq-skill/releases), checks its SHA-256 digest against GitHub’s release metadata and runs the installer from that archive. You don’t need a GitHub or npm account.
+You can also download and inspect the [installer](../install.sh), then run `bash install.sh setup codex`. The script reads `SHA256SUMS`, downloads the named release for your platform, verifies its digest and checks the executable’s version before running setup. Both files come from the same GitHub release. The checksum catches corruption and version mismatches. It is not an independent publisher signature.
 
-For an offline install or a specific version, use the prebuilt `.tgz` attached to the release. You can also build one locally with `npm ci` and `npm run pack:release` in the checkout. In the examples below, replace `github:schonert/bbq-skill` with the archive path, for example `npx --offline ./bbq-skill-0.14.0.tgz setup`. A local archive needs only Node.js and npm.
+Setup links `~/.local/bin/bbq` to the installed executable when the name is free. Add `~/.local/bin` to `PATH` to run `bbq` from anywhere. If the name is taken, setup prints the full path to use. It leaves shell startup files alone.
 
-If you prefer a global command, run `npm install -g github:schonert/bbq-skill` once, then `bbq-skill setup`. The global command fetches the latest stable package each time you run `bbq-skill setup` or `bbq-skill update`.
+### npx
 
-Setup installs a persistent copy in `~/.local/share/bbq/current`. Clearing the npm cache or deleting the archive won’t break your installation. Set `BBQ_HOME` to change the parent directory and use the same setting for future updates. Keep your notes and session data outside `current`, which is replaced on update.
+Use Node.js 24+, npm, Git and tar. The launcher checks GitHub’s SHA-256 digest and selects the standalone package on supported machines. An existing Node install stays on Node unless you [choose to migrate](#switch-from-node). Use `--node` to request the Node package on a new install. If you installed the GitHub launcher globally, `bbq-skill` also accepts these options.
 
-Choose the setup that suits your harness. You can run setup for multiple harnesses on the same machine.
+| Client | npx | Already have the standalone executable |
+| --- | --- | --- |
+| Reads `~/.agents/skills` | `npx github:schonert/bbq-skill setup` | `bbq setup` |
+| Reads another directory | `npx github:schonert/bbq-skill setup --skills-dir "/path/to/skills"` | `bbq setup --skills-dir "/path/to/skills"` |
+| Accepts explicit paths | `npx github:schonert/bbq-skill setup --no-links` | `bbq setup --no-links` |
+| [Claude Code](#claude-code) | `npx github:schonert/bbq-skill setup claude` | `bbq setup claude` |
+| [Codex](#codex) | `npx github:schonert/bbq-skill setup codex` | `bbq setup codex` |
 
-| Harness | Command |
-| --- | --- |
-| Reads `~/.agents/skills` | `npx github:schonert/bbq-skill setup` |
-| Reads a different skills directory | `npx github:schonert/bbq-skill setup --skills-dir "/path/to/skills"` |
-| Accepts explicit paths or can read files | `npx github:schonert/bbq-skill setup --no-links` |
-| [Claude Code](#claude-code) with automatic server registration | `npx github:schonert/bbq-skill setup claude` |
-| [Codex](#codex) with plugin registration | `npx github:schonert/bbq-skill setup codex` |
+### Offline or pinned versions
+
+Download the matching `bbq-VERSION-PLATFORM-ARCH.gz` and `SHA256SUMS` from the same release. Verify the compressed file against the listed digest, decompress with `gzip -dc FILE.gz > bbq`, run `chmod +x bbq`, then run `./bbq setup` or `./bbq apply-update`. An offline Node install needs only Node and npm. For example, run `npx --offline ./bbq-skill-0.15.0.tgz setup` with your archive’s filename.
+
+All methods install a persistent copy at `~/.local/share/bbq/current`. Set `BBQ_HOME` to change the parent directory and use the same setting for future updates. Keep your notes and session data outside the managed `current` and `previous` directories. Deleting the download or clearing the npm cache is safe.
 
 Setup leaves conflicting skill directories and links untouched. If your skills already point at a development checkout, see [Switch from a checkout](#switch-from-a-checkout).
 
@@ -46,14 +56,14 @@ Choose [MCP](#connect-over-mcp) or the [command line](#use-the-command-line). If
 
 ### Connect over MCP
 
-If your harness accepts a configuration file, use the installed `mcp.json`. Otherwise, register a local server named `bbq` using the `stdio` transport. Set the command to `node` and use the printed absolute server path as its only argument. If your client uses an `mcpServers` object, merge the printed entry into its existing configuration.
+If your harness accepts a configuration file, use the installed `mcp.json`. Otherwise, register a local server named `bbq` using the `stdio` transport. Use the printed absolute executable path and the argument `mcp` for standalone installs. For a Node install use the command `node` and the printed `bbq.cjs` path. If your client uses an `mcpServers` object, merge the printed entry into its existing configuration.
 
 ```json
 {
   "mcpServers": {
     "bbq": {
-      "command": "node",
-      "args": ["/home/you/.local/share/bbq/current/plugin/dist/bbq.cjs"]
+      "command": "/home/you/.local/share/bbq/current/plugin/dist/bbq",
+      "args": ["mcp"]
     }
   }
 }
@@ -71,7 +81,7 @@ The agent runs the bundled CLI and keeps the local server running while you answ
 
 ## Claude Code
 
-With `node` and `claude` on your `PATH`, run `npx github:schonert/bbq-skill setup claude`. This links both skills into `~/.claude/skills` (or `$CLAUDE_CONFIG_DIR/skills`) and registers the `bbq` MCP server for your account. The skills allow Claude to use BBQ tools during the interview. Claude may still ask before running the server.
+With `claude` on your `PATH`, choose the Claude Code setup above. This links both skills into `~/.claude/skills` (or `$CLAUDE_CONFIG_DIR/skills`) and registers the `bbq` MCP server for your account. The skills allow Claude to use BBQ tools during the interview. Claude may still ask before running the server.
 
 Start a new session and use `/bbq` or `/bbq-with-docs` with your topic.
 
@@ -84,7 +94,7 @@ To continue a saved interview, use `/bbq resume SESSION_ID` or `/bbq-with-docs r
 
 ## Codex
 
-With `node` and the Codex CLI with [local plugin support](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli) on your `PATH`, run `npx github:schonert/bbq-skill setup codex`. This registers the installed directory as the local `bbq-skill` marketplace, installs `bbq@bbq-skill` and links both skills into `$CODEX_HOME/skills` (usually `~/.codex/skills`).
+With a Codex CLI that supports [local plugins](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli) on your `PATH`, choose the Codex setup above. This registers the installed directory as the local `bbq-skill` marketplace, installs `bbq@bbq-skill` and links both skills into `$CODEX_HOME/skills` (usually `~/.codex/skills`).
 
 Open a new thread and use `$bbq` or `$bbq-with-docs` with your topic.
 
@@ -97,24 +107,31 @@ To continue a saved interview, use `$bbq resume SESSION_ID` or `$bbq-with-docs r
 
 ## Update or remove
 
-Run the following command on the machine where you installed BBQ. To update offline, use `npx --offline ./bbq-skill-0.14.0.tgz update` with the new archive’s filename.
+Ask your agent for `bbq update`, or run `bbq update` in a terminal on the machine running the standalone package. For either package you can run `npx github:schonert/bbq-skill update`. If you saved the installer, you can rerun it with `bash install.sh update`. For an offline Node update use `npx --offline ./bbq-skill-0.15.0.tgz update` with the new archive’s filename.
 
-```sh
-npx github:schonert/bbq-skill update
-```
+The updater stages a complete release, verifies the private skills and checks a new standalone executable before switching. Both skills, the workflow, the server and the panel move together. BBQ refreshes enabled Codex plugins registered by this installation. Restart running BBQ servers and open a fresh conversation. Saved interviews stay in the [session directory](../README.md#session-data).
 
-You can also invoke `bbq update` in your harness’s usual syntax. For a package installation, the skill asks your agent to run the GitHub command. If the harness can’t run shell commands, it gives you the command to run on the machine where BBQ is installed. For a [development checkout](#switch-from-a-checkout), it gives you rebuild instructions.
+### Standalone update preferences
 
-One update replaces both skills, the shared workflow, the panel and the server for every harness using this installation. The updater also refreshes cached plugins in Codex profiles registered by the package. Restart running BBQ servers and open a fresh conversation. Your interviews stay in the separate [session directory](../README.md#session-data).
+Run `bbq updates` to see the current preference. Each choice applies to all clients sharing the installation.
 
-Before creating a new interview, your agent calls `get_release_check` over MCP or the bundled CLI to get the running version and GitHub Releases URL. Your harness reads the release metadata once, without sending interview data. If a newer stable package is available, the agent shows both versions and waits for your choice.
+| Command | Before a new interview |
+| --- | --- |
+| `bbq updates notify` | Show a short notice once per newer version. This is the default. |
+| `bbq updates manual` | Skip checks. Run `bbq update` when you want to install a release. |
+| `bbq updates automatic` | Allow the local check to install newer releases. Restart the running server to pick up the change. |
 
-- **Update now** authorizes the same update as `bbq update`. After updating, restart the server and start your interview in a new conversation.
-- **Continue** starts your interview on the current version.
+When the harness has shell access, it runs `bbq check-update` before a new interview. Successful checks are cached for 24 hours. It skips this command on resume. There is no scheduled service. The server and panel never contact GitHub. Set `BBQ_NO_UPDATE_CHECK=1` in your MCP and shell environments to suppress checks. Explicit updates still work.
 
-If GitHub is unreachable or there’s no newer stable package, the interview starts without a prompt. When you resume a saved interview, your agent checks once and mentions any available update without waiting for a reply.
+Run `bbq doctor` to check the installation. After upgrading between two standalone versions, `bbq rollback` switches back to the previous version and selects manual updates. Rollback affects the program and skills only. It does not roll back session data.
 
-The local server and panel never check for updates. No periodic downloads or installs run on your machine. Only an explicit setup or update request runs the installer. To skip the harness check, set `BBQ_NO_UPDATE_CHECK=1` in your harness’s MCP and shell environments.
+The Node package keeps its existing behavior. Your agent checks GitHub’s release metadata before a new interview and offers to update or continue. On resume it mentions an available update without waiting.
+
+### Switch from Node
+
+Use `npx github:schonert/bbq-skill update --standalone` or `bash install.sh update` on a supported system. Skill links and session locations stay the same. Update any manually copied MCP settings from the new `current/mcp.json`. If you use Claude Code, run `bbq setup claude` once to switch its existing BBQ registration. The package keeps a forwarding script for old Node registrations. Test your clients before removing Node.
+
+### Remove BBQ
 
 To disconnect a harness, remove only the skill links that point to this installation, then remove its server registration.
 
@@ -124,7 +141,7 @@ To disconnect a harness, remove only the skill links that point to this installa
 | Claude Code | Run `claude mcp remove bbq -s user` if you installed it for your account. |
 | Codex | Run `codex plugin remove bbq@bbq-skill`, then `codex plugin marketplace remove bbq-skill`. |
 
-When no harness needs the installation, you can delete the managed `current` directory. If you also installed the global launcher, remove it with `npm uninstall -g bbq-skill`.
+For a standalone install, run `bbq uninstall` to remove both installed versions, the update preference and recorded skill and command links that still point to this installation. For a Node install, delete the managed `current` directory when no harness needs it. Saved interviews stay on disk. If you also installed the global launcher, remove it with `npm uninstall -g bbq-skill`.
 
 ### Switch from a checkout
 

@@ -32,11 +32,19 @@ If you have relevant notes, drafts, data or code, point your agent to them. You 
 
 ## Install
 
-Install the latest stable [GitHub release](https://github.com/schonert/bbq-skill/releases) with Node.js 24 or newer, npm, Git and `tar`. No account or API key is required. See the [changelog](CHANGELOG.md) for what’s new.
+Choose one installer. With Node.js 24+, npm, Git and tar, run from any directory.
 
 ```sh
 npx github:schonert/bbq-skill setup
 ```
+
+For a standalone installation, use curl on macOS or Linux with glibc 2.35+ (x64 or arm64).
+
+```sh
+curl -fsSL https://schonert.github.io/bbq-skill/install.sh | bash
+```
+
+Both installers use the latest stable [GitHub release](https://github.com/schonert/bbq-skill/releases). The curl command needs a release with standalone executables and `SHA256SUMS`. On supported platforms, a fresh npx install selects the standalone executable when available. Elsewhere it uses the Node package.
 
 Setup links only `bbq` and `bbq-with-docs` into `~/.agents/skills` and prints the local MCP configuration. Each release includes Matt’s original [`grilling`][grilling] and [`domain-modeling`][domain-modeling] instructions privately inside BBQ. Your other skills stay untouched. A downloaded release archive works offline.
 
@@ -133,15 +141,11 @@ BBQ’s local server passes your answers to your agent. You don’t need a separ
 
 ## Update or remove
 
-Ask your agent to run `bbq update`. For a [development checkout](docs/setup.md#switch-from-a-checkout), your agent explains how to rebuild and refresh the plugin. For a package installation, one command updates the files shared by all your harnesses.
+Ask your agent to run `bbq update`. In a terminal, run `bbq update` for the standalone package or `npx github:schonert/bbq-skill update` for either installation. One update covers both skills, the server and panel for your linked clients. Restart the server and start a fresh conversation. Your [saved interviews](#session-data) stay on disk.
 
-```sh
-npx github:schonert/bbq-skill update
-```
+Standalone installs default to a brief update notice. Use `bbq updates manual` to skip checks, `bbq updates automatic` to opt in to installation before new interviews, or `bbq updates notify` to restore the default. Run `bbq doctor` to check your install and `bbq rollback` to return to the last standalone release.
 
-Before a new interview, your agent checks GitHub once for a newer stable BBQ release. If one is available, the agent asks whether to update and waits for your answer. If you decline, the interview starts on your current version. If you approve, restart the BBQ server after the update and start the interview in a new conversation.
-
-When you resume, the agent mentions available updates without pausing the interview. BBQ runs no periodic checks or automatic installs. Set `BBQ_NO_UPDATE_CHECK=1` to skip the check. [Updating or removing BBQ](docs/setup.md#update-or-remove) leaves saved sessions on disk.
+See the [setup guide](docs/setup.md#update-or-remove) for migration, offline updates, disabling checks and removal.
 
 ## Development
 
@@ -152,6 +156,10 @@ npm test
 ```
 
 The tests rebuild the plugin and exercise the session store, MCP tools, panel, browser fallback and setup using temporary data. Use `npm run bundle` to rebuild without installing. For panel changes, refresh the browser tab after rebuilding. For server changes, restart `serve` and open the new link.
+
+Use `npm run pack:standalone` on a supported platform, then `npm run test:standalone`. The build verifies the pinned [Thinpack](https://github.com/thinpack-js/thinpack.js) compiler and packs the local MCP server, panel, installer and skill files into `release/bbq`. Set `THINPACK_ARCHIVE` to the matching compiler archive to reuse a local copy. The standalone tests use a temporary home and simulated GitHub downloads.
+
+The local server and the experimental `release/bbq-panel-VERSION.html` share the interview engine, commands and UI. The experimental resource requires a host that supports tools registered by the view. It holds a single interview in memory, loses it on reload and can send decisions to the chat provider. The test uses an SDK bridge with a simulated host. This resource is separate from the existing local browser fallback and the scripted website demos.
 
 Run `npm run site` to build the GitHub Pages site with the current panel. The [site guide](site/README.md) explains how to add a persona, preview the site and test the demos.
 
@@ -176,7 +184,7 @@ If Playwright reports missing system libraries on Linux, `npx playwright install
 
 ### Publish a release
 
-Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.14.0`.
+Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.15.0`.
 
 ```sh
 tag="v$(node -p "require('./package.json').version")"
@@ -184,7 +192,7 @@ git tag "$tag"
 git push origin "$tag"
 ```
 
-The [GitHub Actions workflow](.github/workflows/test.yml) runs both browser suites, checks the tag against the package version and publishes `bbq-skill-VERSION.tgz` as a GitHub Release asset. Only a version tag triggers publication. Neither an npm account nor a publishing token is needed.
+The [test workflow](.github/workflows/test.yml) and [skill update workflow](.github/workflows/skills.yml) both call the [release workflow](.github/workflows/release.yml). It builds and tests the standalone executable on four native runners and publishes the compressed executables, `install.sh`, `SHA256SUMS`, the experimental browser resource and `bbq-skill-VERSION.tgz` together. The release starts as a draft. The workflow adds the matching changelog section to GitHub’s generated notes. Verify the published notes against the changelog.
 
 ## Credits and licenses
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.15.0
+
+- Removed the label above the website headline and the system requirements from the install blocks. Each agent has copyable npx and curl commands. Only the latest copy shows a checkmark. The shorter curl URL serves the installer from GitHub Pages.
+- Added a standalone BBQ package for macOS and Linux. Update with `bbq update`, choose when to check with `bbq updates` and return to the previous standalone release with `bbq rollback`. Saved interviews stay in place.
+- Shared the interview engine and panel with an experimental browser resource for hosts that support tools inside the panel.
 - Clarified what BBQ does in search results and link previews. Added structured project data, a sitemap and setup instructions that work without JavaScript. The demos load as you approach them, and their standalone panel stays out of search results.
 - Removed the grill from the plugin and skill icons and extended the pixel flame to a stepped base. GitHub Pages uses the flame on a transparent background as its favicon.
 - Added a GitHub Pages site with scripted interviews for storytellers, developers, lawyers and designers. Persona tabs follow the gallery even when a swipe interrupts navigation. Edit the examples in `site/demos.yml`.

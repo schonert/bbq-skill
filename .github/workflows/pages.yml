@@ -5,17 +5,20 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "install.sh"
       - "src/**"
       - "plugin/assets/**"
       - "plugin/plugin.json"
       - "docs/cover.jpg"
       - "package*.json"
       - "build.mjs"
+      - "build-panel.mjs"
       - "upstream.mjs"
       - ".github/workflows/pages.yml"
   pull_request:
     paths:
       - "site/**"
+      - "install.sh"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 

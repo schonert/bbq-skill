@@ -1,0 +1,102 @@
+name: Build BBQ packages
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      revision:
+        type: string
+        required: true
+      previous:
+        type: string
+        default: ""
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "install.sh"
+      - "scripts/build-standalone.mjs"
+      - "src/standalone.js"
+      - "test/standalone.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  standalone:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run pack:standalone
+      - run: npm run test:standalone
+      - uses: actions/upload-artifact@v7
+        with:
+          name: standalone-${{ matrix.runner }}
+          path: release/bbq-*.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: standalone
+    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+      REVISION: ${{ inputs.revision }}
+      PREVIOUS: ${{ inputs.previous }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.revision }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: standalone-*
+          merge-multiple: true
+          path: release
+      - run: npm ci --ignore-scripts
+      - run: npm run pack:release
+      - name: Check that every release channel has the same version
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          [[ "$TAG" == "v$version" && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          cp "bbq-skill-$version.tgz" install.sh release/
+          cd release
+          sha256sum "bbq-$version-"{darwin,linux}-{arm64,x64}.gz \
+            "bbq-panel-$version.html" "bbq-skill-$version.tgz" install.sh > SHA256SUMS
+          awk -v heading="## $version" '/^## / { includeSection = ($0 == heading); next } includeSection' ../CHANGELOG.md > ../release-notes.md
+          grep -q '[^[:space:]]' ../release-notes.md
+      - name: Publish only after all assets have been uploaded
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)" = "$REVISION"
+          if [[ -n "$PREVIOUS" ]]; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$PREVIOUS"
+          fi
+          gh release create "$TAG" release/* --draft --verify-tag --title "BBQ ${TAG#v}" \
+            --generate-notes --notes-file release-notes.md
+          gh release edit "$TAG" --draft=false

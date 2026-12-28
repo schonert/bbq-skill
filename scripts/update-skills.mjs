@@ -24,6 +24,13 @@ export function checkSkills(current, remote = repository) {
   } finally { rmSync(dir, { recursive: true, force: true }) }
 }
 
+export function skillReleaseNotes(changelog, version, revision) {
+  const heading = "## Unreleased"
+  if (!changelog.includes(heading) || !/^[0-9a-f]{40}$/.test(revision)) throw new Error("Missing Unreleased section or skill revision.")
+  const entry = `- Updated the bundled [Matt Pocock skills](https://github.com/mattpocock/skills/tree/${revision}).`
+  return changelog.replace(heading, `${heading}\n\n## ${version}\n\n${entry}`)
+}
+
 export function prepareRelease(latest) {
   // Resolve the moving GitHub branch once. Both tests and the release build
   // use this same lockfile, even if main advances again during the run.
@@ -36,6 +43,7 @@ export function prepareRelease(latest) {
   const plugin = readFileSync(path, "utf8")
   if (JSON.parse(plugin).version !== pkg.version) throw new Error("Unexpected BBQ plugin version.")
   writeFileSync(path, plugin.replace(`"version": "${pkg.version}"`, `"version": "${version}"`))
+  writeFileSync("CHANGELOG.md", skillReleaseNotes(readFileSync("CHANGELOG.md", "utf8"), version, latest))
 }
 
 if (import.meta.main) {

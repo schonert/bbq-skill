@@ -12,18 +12,33 @@ export function profile(agent) {
   return join(homedir(), ".agents")
 }
 
-function claudeRegistration(root) {
-  const server = join(root, "plugin", "dist", "bbq.cjs")
+export function serverCommand(root, standalone = false) {
+  const server = join(root, "plugin", "dist", "bbq")
+  return standalone ? { type: "stdio", command: server, args: ["mcp"] } : { command: "node", args: [server + ".cjs"] }
+}
+
+function claudeRegistration(root, standalone) {
+  const target = serverCommand(root, standalone)
+  const add = ({ command, args }) => execFileSync("claude", ["mcp", "add", "--scope", "user", "bbq", "--", command, ...args], { stdio: "inherit" })
   // Ignore project and local servers. Keep the same cwd for relative CLAUDE_CONFIG_DIR paths.
   const found = spawnSync("claude", ["--setting-sources", "user", "mcp", "get", "bbq"], { encoding: "utf8" })
   if (found.error) throw found.error
   if (found.status === 1 && found.stderr.includes('No MCP server named "bbq"')) {
-    return () => execFileSync("claude", ["mcp", "add", "--scope", "user", "bbq", "--", "node", server], { stdio: "inherit" })
+    return () => add(target)
   }
   if (found.status !== 0) throw new Error("Unable to check Claude's user MCP servers. " + found.stderr.trim())
   const lines = found.stdout.split("\n").map(line => line.trim())
-  if (!lines.includes("Command: node") || !lines.includes("Args: " + server)) {
-    throw new Error("Claude already has another MCP server named bbq. It was left unchanged.")
+  const matches = ({ command, args }) => lines.includes("Command: " + command) && lines.includes("Args: " + args.join(" "))
+  if (matches(target)) return
+  const legacy = serverCommand(root)
+  if (!standalone || !matches(legacy)) throw new Error("Claude already has another MCP server named bbq. It was left unchanged.")
+  // Only an explicit setup claude may replace this installation's old Node entry.
+  return () => {
+    execFileSync("claude", ["mcp", "remove", "bbq", "-s", "user"], { stdio: "inherit" })
+    try { add(target) } catch (error) {
+      add(legacy)
+      throw error
+    }
   }
 }
 
@@ -41,7 +56,7 @@ export function refreshCodex(home, root) {
 }
 
 // Check both skills and any existing server before installing or replacing files.
-export function prepareSetup(root, agent, skills = join(profile(agent), "skills")) {
+export function prepareSetup(root, agent, skills = join(profile(agent), "skills"), standalone = false) {
   const pending = []
   for (const name of skills ? skillNames : []) {
     const source = join(root, "skills", name)
@@ -53,7 +68,7 @@ export function prepareSetup(root, agent, skills = join(profile(agent), "skills"
     }
   }
 
-  const register = agent === "claude" ? claudeRegistration(root) : undefined
+  const register = agent === "claude" ? claudeRegistration(root, standalone) : undefined
   return () => {
     if (agent === "codex") {
       execFileSync("codex", ["plugin", "marketplace", "add", root], { stdio: "inherit", cwd: root })
@@ -66,7 +81,7 @@ export function prepareSetup(root, agent, skills = join(profile(agent), "skills"
 }
 
 // Development installs deliberately link the checkout. The npm CLI uses a persistent copy.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.url && process.argv[1] === fileURLToPath(import.meta.url)) {
   const agent = process.argv[2] || "codex"
   prepareSetup(import.meta.dirname, agent)()
   console.log(agent === "claude"

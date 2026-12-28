@@ -12,6 +12,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { openStore, action } from "../src/interview.js"
 import { serve } from "../src/browser.js"
 import { identify, identifyShell } from "../src/host.js"
+import pkg from "../plugin/plugin.json" with { type: "json" }
 
 const browserType = { chromium, webkit }[process.env.BBQ_BROWSER ?? "chromium"]
 assert.ok(browserType?.launch, "Use chromium or webkit for BBQ_BROWSER")
@@ -78,7 +79,7 @@ async function screenshot(page, name) {
 }
 
 async function appHost(page, client, shown) {
-  const resource = await client.readResource({uri:"ui://bbq/interview.html"})
+  const resource = await client.readResource({uri:`ui://bbq/${pkg.version}/interview.html`})
   assert.equal(resource.contents[0].mimeType, "text/html;profile=mcp-app")
   assert.equal(resource.contents[0].text, html)
   // Give the outer host the same mobile viewport as the embedded app.
@@ -222,7 +223,7 @@ test("MCP Apps panel delivers rapid clicks, waits for a new plan after Other, th
   const {tools}=await client.listTools()
   const show = tools.find(t=>t.name==="show_interview")
   assert.equal(show.title,"BBQ")
-  assert.equal(show._meta.ui.resourceUri,"ui://bbq/interview.html")
+  assert.equal(show._meta.ui.resourceUri,`ui://bbq/${client.getServerVersion().version}/interview.html`)
   assert.equal(show._meta["openai/ui"].entrypoints[0].type,"thread")
   assert.deepEqual(tools.find(t=>t.name==="interview_panel")._meta.ui.visibility,["app"])
   const call = async (name,args)=>{

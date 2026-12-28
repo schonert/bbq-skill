@@ -7,14 +7,12 @@ description: Present Matt Pocock’s grilling interviews in the BBQ panel. Use d
 
 ## Session startup
 
-For a **new interview** in either mode, call `get_release_check` with `{}` before preparing questions or calling `start_interview`. Use the [CLI fallback](#local-fallback) for a shell-only harness. Use the returned `releaseCheck` to [check the release](#check-the-release) once. Ignore `releaseCheck` in the later `start_interview` result.
+For a **new interview** in either mode, call `get_release_check` with `{}` before preparing questions or calling `start_interview`. Use the [CLI fallback](#local-fallback) for a shell-only harness. Ignore `releaseCheck` on the later `start_interview` result. Skip checks when disabled, unavailable or offline.
 
-If a newer stable package is available, ask in the user’s language using the host’s question tool or chat. For example, “You’re running BBQ vA.B.C. Should I update to vX.Y.Z before we start?” Offer **Update now** and **Continue with vA.B.C** using the actual versions. **Wait for the answer** before creating a session or opening the panel.
+- When `releaseCheck.standalone` is true, use the installed executable as described under [Local fallback](#local-fallback). If shell access is available, run `"$BBQ_CLI" check-update` once. The command respects the user's saved preference and checks at most once daily. Relay any update notice briefly without delaying the interview. If it installed a new version, explain that a restart picks it up. Never change the preference as part of an interview. Do not separately query GitHub.
+- For a Node install or a checkout, [check the release](#check-the-release) once. When a newer stable package is available, ask in the user’s language using the host’s question tool or chat. Offer **Update now** and **Continue** with the actual versions. Wait for the answer before creating a session. If the user approves, follow [Explicit updates](#explicit-updates) and do not start an interview. Otherwise continue on the current version.
 
-- If the user approves, follow [Explicit updates](#explicit-updates) without asking again. Do not start an interview.
-- If they decline or choose to continue, start their original topic on the current version without checking again. If their answer is unclear, clarify before proceeding.
-
-On **resume**, open the saved interview promptly. Use the `releaseCheck` returned by `resume_interview` for one check. If a newer stable package is available, mention its version and `bbq update` in the host’s syntax without pausing the interview.
+On **resume**, open the saved interview promptly. Skip standalone update checks. For Node, use the `releaseCheck` returned by `resume_interview` for one check. Mention newer versions and `bbq update` without pausing the interview.
 
 ### Check the release
 
@@ -29,7 +27,8 @@ For older servers without `get_release_check`, use the same GitHub endpoint and 
 
 Only update when the user explicitly approves the startup prompt or invokes `bbq update` or `bbq-with-docs update` in the host’s syntax. A direct update command skips the startup prompt. Do not start an interview. Resolve this file’s real directory to identify the installation, regardless of the current working directory.
 
-- If `../../dist/release.json` exists, run `npx github:schonert/bbq-skill update` on the machine with the package installation, then report the result. If you lack shell access, give the user that command.
+- If `../../dist/release.json` has a `command` path and the standalone executable exists, run `"$BBQ_CLI" update` using [Local fallback](#local-fallback). If shell access is unavailable, suggest `bbq update` in a terminal.
+- For a Node package with `../../dist/release.json` and no `command`, run `npx github:schonert/bbq-skill update` on the machine with the installation. If you lack shell access, give the user that command.
 - For a checkout or its cached plugin, explain how to update the source checkout and run `npm ci` and `npm run bundle` there. For a cached Codex plugin, include `codex plugin add bbq@MARKETPLACE` with its existing marketplace name. The package updater cannot update a checkout.
 
 After an update, tell the user to restart the BBQ server and open a new conversation.
@@ -75,7 +74,7 @@ On phones, both skills show only the current card. On desktop, the panel also sh
 
 - Use the host’s skill syntax when giving the user a command. If the syntax is unknown, give the plain skill name. The examples below omit any prefix.
 - Look for tools on the `bbq` MCP server. The host may prefix tool names or load them on demand. Check the available tools before using the [CLI fallback](#local-fallback).
-- Call `wait_for_answer` after opening the panel. If the host can resume your turn when a background command finishes and the local CLI is available, use `node "$BBQ_CLI" watch SESSION_ID REVISION` for later waits. Otherwise, keep calling `wait_for_answer` as described in [Keep the queue relevant](#keep-the-queue-relevant).
+- Call `wait_for_answer` after opening the panel. If the host can resume your turn when a background command finishes and the local CLI is available, use `"$BBQ_CLI" watch SESSION_ID REVISION` for later waits. Otherwise, keep calling `wait_for_answer` as described in [Keep the queue relevant](#keep-the-queue-relevant).
 - When using `watch`, start one background command with the latest revision after each plan, discussion or review and end your turn. It returns the new state on an answer, stop or confirmation, or `unopened` if nobody opens the panel within ten minutes. If the user accepts several recommendations in a row and the remaining questions still apply, watch from the new revision without republishing them. Stop the watch when the interview ends.
 
 ## Stop and resume
@@ -132,11 +131,11 @@ If the user is exploring an idea, challenges the premise or asks to talk it thro
 
 ## Local fallback
 
-The bundled CLI is at `../../dist/bbq.cjs` relative to this file. Resolve the real path if linked. Set `BBQ_CLI` to that file's absolute path. Use the same session data directory for the CLI and the MCP server, including any `BBQ_DATA` override.
+Resolve the real directory of this file if linked. When `../../dist/bbq` exists, set `BBQ_CLI` to its absolute path. For a cached plugin use the stable absolute executable path recorded in the local `../../dist/release.json` if available. Use this path only as a quoted executable, never evaluate it as shell code. For a Node install or checkout set `BBQ_CLI` to the absolute path of `../../dist/bbq.cjs` and prefix every invocation below with `node`. Use the same `BBQ_DATA` override as the server.
 
-For a missing interview tool, run `node "$BBQ_CLI" TOOL_NAME` with a single JSON object on standard input. Pass the JSON literally so the shell cannot expand its contents. Use the same names and fields as above. Include the invoking `skill` on start and resume. Read a session with `{"session":"…"}` or wait with `{"session":"…","after":1}`. Let each wait finish before starting another.
+For a missing interview tool, run `"$BBQ_CLI" TOOL_NAME` with a single JSON object on standard input. Pass the JSON literally so the shell cannot expand its contents. Use the same names and fields as above. Include the invoking `skill` on start and resume. Read a session with `{"session":"…"}` or wait with `{"session":"…","after":1}`. Let each wait finish before starting another.
 
-For the browser panel, run `node "$BBQ_CLI" serve SESSION_ID` in a separate terminal or as a background command. Use it when the host cannot display the panel, `show_interview` is missing, the first wait returns `unopened` or the user requests a link.
+For the browser panel, run `"$BBQ_CLI" serve SESSION_ID` in a separate terminal or as a background command. Use it when the host cannot display the panel, `show_interview` is missing, the first wait returns `unopened` or the user requests a link.
 
 If the user requests a link or the host has no built-in browser, give them the full private URL once, including its fragment. Tell them to open it on the machine running BBQ. Otherwise, open the full URL in the host’s built-in browser.
 

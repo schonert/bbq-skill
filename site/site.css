@@ -21,6 +21,7 @@
   color: var(--ink);
   background: var(--page);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 * { box-sizing: border-box }
@@ -92,15 +93,6 @@ h1 {
   font-weight: 450;
   letter-spacing: -.048em;
 }
-h1 span {
-  display: block;
-  margin-bottom: 16px;
-  font-size: 1rem;
-  font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: -.018em;
-  color: var(--detail);
-}
 .intro > p {
   margin-top: 24px;
   font-size: 1.3rem;
@@ -150,12 +142,18 @@ a[data-preview] { display: inline-flex; align-items: center; gap: 3px }
   object-fit: cover;
   border-radius: 12px;
 }
-@media (scripting: none) {
-  #demos > div, #theme, #install [role=group], #copy { display: none }
-  nav > a:last-of-type { margin-inline-start: auto }
-  .command { margin-top: 12px }
+/* Show both Codex commands before the deferred script loads. */
+@media (scripting: enabled) {
+  .command { display: grid }
+  .command code:not(.active) { display: none }
 }
-.toolbar, .arrows, [role=tablist], [role=group], .caption, .command, footer { display: flex; align-items: center }
+@media (scripting: none) {
+  #demos > div, #theme, #install .agents, #install .copy { display: none }
+  nav > a:last-of-type { margin-inline-start: auto }
+  .command h3 { margin: 12px 0 4px; font-size: .875rem; font-weight: 550 }
+  .command noscript:first-of-type h3 { margin-block-start: 8px }
+}
+.toolbar, .arrows, [role=tablist], [role=group], .caption, footer { display: flex; align-items: center }
 .toolbar, .caption { justify-content: space-between; color: var(--subtle) }
 .toolbar { margin-block-end: 14px; gap: 12px }
 [role=tablist], [role=group] {
@@ -179,11 +177,11 @@ a[data-preview] { display: inline-flex; align-items: center; gap: 3px }
 .more-right { --right: 20px }
 [role=tablist]::-webkit-scrollbar, .track::-webkit-scrollbar { display: none }
 [role=tab], [data-agent] {
-  min-height: 36px;
+  min-block-size: 36px;
   padding-inline: 15px;
   letter-spacing: -.018em;
-  white-space: nowrap;
 }
+[role=tab] { white-space: nowrap }
 [aria-selected=true], [aria-pressed=true] { color: var(--ink); background: var(--fill) }
 .selection-pill {
   display: none;
@@ -276,65 +274,123 @@ a[data-preview] { display: inline-flex; align-items: center; gap: 3px }
 
 .prose { width: var(--prose); margin-inline: auto }
 #install {
+  container-type: inline-size;
   margin-block-end: clamp(88px, 13vh, 144px);
+  overflow-wrap: anywhere;
   color: var(--detail);
-  line-height: 1.68;
+  line-height: 1.6;
   letter-spacing: -.018em;
   font-size: 1.0625rem;
 }
 h2 { font-size: 2rem; font-weight: 500; line-height: 1.15; letter-spacing: -.048em; color: var(--ink) }
-#install p { margin-top: 20px; text-wrap: pretty }
-#install [role=group] { margin-block: 28px 12px; flex-wrap: wrap }
-.command {
-  position: relative;
+#install p { margin-block-start: 20px; text-wrap: pretty }
+#install p code { white-space: nowrap }
+.install-heading {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 10px 12px 18px;
-  background: var(--fill);
-  border-radius: 14px;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+.agents { flex-wrap: wrap; max-inline-size: 100%; row-gap: 6px }
+.agents button { max-inline-size: 100%; overflow-wrap: anywhere; padding-inline: 12px }
+.command {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  margin-block-start: 18px;
+  padding-block: 4px;
+  padding-inline: 16px 4px;
+  background: color-mix(in srgb, var(--fill) 70%, var(--page));
+  border-radius: 16px;
   color: var(--ink);
 }
+.command + .command { margin-block-start: 10px }
 code { font: .9em/1.6 ui-monospace, "SFMono-Regular", Consolas, monospace; letter-spacing: -.03em }
-.command code { font-size: .875rem; user-select: all; overflow-wrap: anywhere }
-.command button { display: grid; place-items: center; flex: none; width: 40px; height: 40px; color: var(--detail) }
-#copy svg { grid-area: 1 / 1; transition: opacity 150ms ease-out }
-#copy svg:last-child { color: light-dark(#39734e, #88cc9e) }
-#copy svg:last-child circle { fill: currentColor }
-#copy svg:last-child path { stroke: var(--surface); stroke-width: 2.5 }
-#copy:not(.copied) svg:last-child, #copy.copied svg:first-child { opacity: 0 }
-.command [role=status] { position: absolute; font-size: .8125rem }
-#copy.copied + [role=status] { overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%) }
-#copy:not(.copied) + [role=status]:not(:empty) {
-  bottom: calc(100% + 6px);
-  right: 0;
-  padding: 6px 10px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
+.command code {
+  display: block;
+  min-inline-size: 0;
+  padding-block: 6px;
+  font-size: .875rem;
+  line-height: 1.5;
+  user-select: all;
 }
-blockquote { border-inline-start: 2px solid var(--line); margin-block: 12px 32px; padding-left: 18px; color: var(--ink) }
+.command code strong { font-weight: 600 }
+/* Keep the installer path and each set of arguments intact when wrapping. */
+@container (width >= 16rem) {
+  .command code span { white-space: nowrap }
+}
+@container (width < 33rem) {
+  .command { padding-inline-start: 12px }
+  .command code { font-size: .8125rem }
+}
+.copy {
+  --shadow:
+    0 0 0 1px oklch(0 0 0 / .06),
+    0 1px 2px -1px oklch(0 0 0 / .06),
+    0 2px 4px oklch(0 0 0 / .04);
+  --shadow-hover:
+    0 0 0 1px oklch(0 0 0 / .08),
+    0 1px 2px -1px oklch(0 0 0 / .08),
+    0 2px 4px oklch(0 0 0 / .06);
+  display: grid;
+  place-items: center;
+  place-content: stretch;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding: 4px;
+  border-radius: 12px;
+  color: var(--detail);
+}
+.copy:focus-visible { outline-offset: 0 }
+/* Keep the visible surface at 36px inside the larger touch target. */
+.copy::before {
+  content: "";
+  grid-area: 1 / 1;
+  place-self: stretch;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+:root[data-theme=dark] .copy {
+  --shadow: 0 0 0 1px oklch(1 0 0 / .08);
+  --shadow-hover: 0 0 0 1px oklch(1 0 0 / .13);
+}
+.copy svg { grid-area: 1 / 1; transition: opacity 150ms ease-out }
+.copy svg:first-child > * { vector-effect: non-scaling-stroke; stroke-width: 1.5px }
+.copy svg:last-child { color: light-dark(#39734e, #88cc9e) }
+.copy svg:last-child circle { fill: currentColor }
+.copy svg:last-child path { stroke: var(--surface); stroke-width: 2.5 }
+.copy:not(.copied) svg:last-child, .copy.copied svg:first-child { opacity: 0 }
+.command [role=status] { grid-column: 1 / -1; font-size: .8125rem }
+.copy.copied + [role=status] { position: absolute; overflow: hidden; inline-size: 1px; block-size: 1px; clip-path: inset(50%) }
+.copy:not(.copied) + [role=status]:not(:empty) { margin-block: 6px }
+#install #prompt { margin-block-start: 24px }
+blockquote { border-inline-start: 2px solid var(--line); margin-block: 12px 32px; padding-inline-start: 18px; color: var(--ink) }
 footer { gap: 22px; color: var(--subtle); font-size: .875rem; padding-block-end: 84px; flex-wrap: wrap }
 footer > a { text-decoration: none; min-height: 36px }
 @media (hover: hover) {
   a:hover, button:not([aria-disabled=true]):hover, #original:hover { color: var(--ink); text-decoration-color: currentColor }
   .arrows button:not([aria-disabled=true]):hover, nav > :is(a, button):hover { background: var(--fill) }
-  .command button:not(.copied):hover { background: var(--surface) }
+  .copy:hover::before { box-shadow: var(--shadow-hover) }
 }
 @media (prefers-reduced-motion: no-preference) {
   a, button { transition: background-color .18s, color .18s }
   [role=tabpanel] { transition: opacity .25s }
   @starting-style { .hovercard:popover-open { opacity: 0; transform: translateY(3px) } }
   .hovercard { transition: opacity .15s, transform .15s }
-  #copy { transition: background-color 150ms ease-out, scale 150ms ease-out }
-  #copy:not(:disabled):active { scale: .96 }
-  #copy svg {
+  .copy { transition: color 150ms ease-out, scale 150ms ease-out }
+  .copy::before { transition: box-shadow 150ms ease-out }
+  .copy:not(:disabled):active { scale: .96 }
+  .copy svg {
     scale: 1;
     filter: blur(0);
     transition-property: opacity, scale, filter;
     transition-duration: 300ms;
     transition-timing-function: cubic-bezier(.2, 0, 0, 1);
   }
-  #copy:not(.copied) svg:last-child, #copy.copied svg:first-child { scale: .25; filter: blur(4px) }
+  .copy:not(.copied) svg:last-child, .copy.copied svg:first-child { scale: .25; filter: blur(4px) }
 }
 @media (max-width: 660px) {
   header { padding-top: 18px }
@@ -343,11 +399,10 @@ footer > a { text-decoration: none; min-height: 36px }
   .intro p { margin-top: 18px; letter-spacing: -.027em }
   .toolbar { gap: 8px; margin-bottom: 10px }
   .arrows { gap: 0 }
-  [role=tab], [data-agent] { padding-inline: 12px }
+  [role=tab] { padding-inline: 12px }
   [role=tabpanel] { height: clamp(36rem, 72svh, 38rem); padding: 8px 6px; border-radius: 21px }
   .caption { min-height: 4.5em; line-height: 1.45 }
   #install { font-size: 1rem }
-  .command code { font-size: .8125rem }
   footer { gap: 14px }
 }
 @media (max-width: 520px) {
@@ -363,7 +418,7 @@ footer > a { text-decoration: none; min-height: 36px }
   [role=tabpanel] { height: 41rem; padding-inline: 0 }
 }
 @media (pointer: coarse) {
-  [role=tab], .arrows button, nav > a, nav button, [data-agent] { min-height: 42px }
+  [role=tab], .arrows button, nav > a, nav button, [data-agent] { min-block-size: 42px }
 }
 @media (forced-colors: active) {
   [aria-selected=true], [aria-pressed=true] { text-decoration: underline }

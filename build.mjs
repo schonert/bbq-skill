@@ -1,35 +1,28 @@
 import { build } from "esbuild"
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdir, rm, writeFile } from "node:fs/promises"
 import pkg from "./package.json" with { type: "json" }
 import plugin from "./plugin/plugin.json" with { type: "json" }
 import { buildReferences } from "./upstream.mjs"
-import { languages, locales } from "./src/locales.js"
+import { buildPanel, plugins } from "./build-panel.mjs"
 
 if (pkg.version !== plugin.version) throw new Error("Keep the npm package and plugin versions in sync.")
 
 const out = "plugin/dist"
 await mkdir(out, { recursive: true })
 buildReferences()
-// Inline the same catalog in both builds without shipping the filesystem loader or YAML parser.
-const plugins = [{
-  name: "locales",
-  setup(build) {
-    build.onLoad({ filter: /[/\\]src[/\\]locales\.js$/ }, () => ({
-      contents: JSON.stringify({ languages, locales }), loader: "json"
-    }))
-  }
-}]
-const browser = await build({
-  entryPoints: ["src/panel.js"], bundle: true, minify: true, plugins,
-  write: false, loader: { ".woff2": "dataurl" }, target: "es2022", outfile: "panel.js"
-})
-const html = await readFile("src/panel.html", "utf8")
-const content = html.replace("/*styles*/", () => browser.outputFiles.find(file => file.path.endsWith(".css")).text)
-  .replace("/*script*/", () => browser.outputFiles.find(file => file.path.endsWith(".js")).text.replaceAll("</script", "<\\/script"))
+const { content } = await buildPanel("src/local-panel.js")
 await writeFile(out + "/panel.html", content)
 await build({
-  entryPoints: ["src/server.js"], bundle: true, minify: true, plugins,
+  entryPoints: ["src/node.js"], bundle: true, minify: true, plugins,
   platform: "node", target: "node24", outfile: out + "/bbq.cjs"
 })
 // Don't ship a second, stale server when rebuilding an older checkout.
 await rm(out + "/grill.cjs", { force: true })
+
+
+// Experimental resource for clients that support tools provided by the view.
+const hosted = await buildPanel("src/hosted/hosted.js")
+if (hosted.inputs.includes("src/interview.js")) throw new Error("The browser build must not load SQLite.")
+const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; font-src data:; img-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">'
+await mkdir("release", { recursive: true })
+await writeFile(`release/bbq-panel-${pkg.version}.html`, hosted.content.replace("<head>", "<head>\n  " + csp))

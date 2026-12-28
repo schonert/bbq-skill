@@ -4,9 +4,16 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { checkSkills } from "../scripts/update-skills.mjs"
+import { checkSkills, skillReleaseNotes } from "../scripts/update-skills.mjs"
 import { lockedCommit, sources } from "../upstream.mjs"
 import { originals } from "./release-fixture.js"
+
+test("a skill release includes accumulated changes and leaves Unreleased empty", () => {
+  const current = "## Unreleased\n\n- Added a feature.\n\n## 1.0.0\n"
+  const next = skillReleaseNotes(current, "1.0.1", "a".repeat(40))
+  assert.match(next, /^## Unreleased\n\n## 1\.0\.1\n\n- Updated the bundled/)
+  assert.ok(next.endsWith("\n\n- Added a feature.\n\n## 1.0.0\n"))
+})
 
 test("only changes to the skills, guides or license trigger a release", t => {
   const repo = mkdtempSync(join(tmpdir(), "bbq-upstream-test-"))

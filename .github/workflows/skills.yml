@@ -16,6 +16,10 @@ jobs:
     if: github.repository == 'schonert/bbq-skill' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      revision: ${{ steps.tag.outputs.revision }}
+      previous: ${{ steps.base.outputs.tag }}
     steps:
       # Start with the released code so an upstream change cannot ship
       # unrelated work still in progress on main.
@@ -47,8 +51,9 @@ jobs:
           BBQ_BROWSER=webkit npm test
           npm run pack:release
       # A tag pushed with GITHUB_TOKEN does not start the push workflow.
-      # Publish the tested archive here, with credentials only in this step.
-      - name: Publish the skill update
+      # Both release triggers call the same package workflow.
+      - name: Tag the tested skill update
+        id: tag
         if: steps.skills.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -62,12 +67,27 @@ jobs:
           base=$(git rev-parse HEAD)
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- package.json package-lock.json plugin/plugin.json
+          git add -- package.json package-lock.json plugin/plugin.json CHANGELOG.md
           git commit -m "Update BBQ skills to mattpocock/skills@${REVISION:0:12} for $tag"
           git tag "$tag"
           gh auth setup-git
           refs=("refs/tags/$tag")
           if [[ "$base" = "$GITHUB_SHA" ]]; then refs+=("HEAD:refs/heads/main"); fi
           git push --atomic origin "${refs[@]}"
-          gh release create "$tag" "bbq-skill-$version.tgz" --verify-tag --title "BBQ $version" \
-            --notes "Updates the private skill files from [mattpocock/skills](https://github.com/mattpocock/skills/tree/$REVISION)."
+          # Preserve the old release format until the first standalone tag ships.
+          if [[ ! -f scripts/build-standalone.mjs ]]; then
+            gh release create "$tag" "bbq-skill-$version.tgz" --verify-tag --title "BBQ $version" \
+              --notes "Updates the private skill files from [mattpocock/skills](https://github.com/mattpocock/skills/tree/$REVISION)."
+          else
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: refresh
+    if: needs.refresh.outputs.tag != ''
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.refresh.outputs.tag }}
+      revision: ${{ needs.refresh.outputs.revision }}
+      previous: ${{ needs.refresh.outputs.previous }}

@@ -340,47 +340,56 @@ for (const item of document.querySelectorAll("#faq details")) {
   }
 }
 
-const command = $(".command code")
-const copy = $("#copy")
-const status = $(".command [role=status]")
+// Only the latest copy can show feedback, even if an earlier write finishes late.
+let lastCopy
+function clearCopy() {
+  if (!lastCopy) return
+  clearTimeout(lastCopy.timer)
+  lastCopy.button.classList.remove("copied")
+  lastCopy.status.textContent = ""
+  lastCopy = null
+}
+
+for (const block of document.querySelectorAll("#install .command")) {
+  const button = block.querySelector(".copy")
+  const status = block.querySelector("[role=status]")
+  button.onclick = async () => {
+    clearCopy()
+    const command = block.querySelector("code.active")
+    const attempt = { button, status }
+    lastCopy = attempt
+    try {
+      await navigator.clipboard.writeText(command.textContent)
+      if (lastCopy !== attempt) return
+      button.classList.add("copied")
+      status.textContent = "Copied"
+      attempt.timer = setTimeout(clearCopy, 2200)
+    } catch {
+      if (lastCopy !== attempt) return
+      window.getSelection().selectAllChildren(command)
+      status.textContent = "Couldn’t copy. Copy the selected command."
+      attempt.timer = setTimeout(clearCopy, 5000)
+    }
+  }
+}
+
+const commands = document.querySelectorAll("#install code[data-client]")
 const agents = document.querySelectorAll("[data-agent]")
-const moveAgentPill = selectionPill($("#install [role=group]"), agents)
+const moveAgentPill = selectionPill($(".agents"), agents)
 const prompts = {
-  codex: ["Start a new thread in Codex. One sentence is enough.", "$bbq"],
-  claude: ["Start a new Claude Code session. One sentence is enough.", "/bbq"],
-  "": ["Follow the printed setup steps, then try this prompt.", "Use bbq."]
+  codex: ["Run either command in a terminal. Start a new Codex thread.", "$bbq"],
+  claude: ["Run either command in a terminal. Start a new Claude\u00a0Code session.", "/bbq"],
+  "": ["Run either command in a terminal and follow the setup instructions.", "Use bbq."]
 }
 for (const [index, button] of agents.entries()) {
   button.onclick = () => {
-    for (const agent of agents) agent.setAttribute("aria-pressed", agent === button)
+    for (const option of agents) option.setAttribute("aria-pressed", option === button)
     moveAgentPill(index, true)
     const { agent } = button.dataset
-    command.textContent = ("npx github:schonert/bbq-skill setup " + agent).trim()
+    clearCopy()
+    for (const command of commands) command.classList.toggle("active", command.dataset.client === agent)
     const [prompt, prefix] = prompts[agent]
     $("#prompt").textContent = prompt
-    $("blockquote span").textContent = prefix
-    clearCopy()
-  }
-}
-let copyTimer
-function clearCopy() {
-  clearTimeout(copyTimer)
-  copy.classList.remove("copied")
-  status.textContent = ""
-}
-copy.onclick = async () => {
-  const value = command.textContent
-  clearCopy()
-  try {
-    await navigator.clipboard.writeText(value)
-    if (value !== command.textContent) return
-    copy.classList.add("copied")
-    status.textContent = "Copied"
-    copyTimer = setTimeout(clearCopy, 2200)
-  } catch {
-    if (value !== command.textContent) return
-    window.getSelection().selectAllChildren(command)
-    status.textContent = "Couldn’t copy. Copy the selected command."
-    copyTimer = setTimeout(clearCopy, 5000)
+    $("#install blockquote span").textContent = prefix
   }
 }
