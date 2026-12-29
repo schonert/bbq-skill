@@ -1,0 +1,66 @@
+#stop-options {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  min-inline-size: min(222px, 100% - 24px);
+  inline-size: max-content;
+  max-inline-size: calc(100% - 24px);
+  max-block-size: calc(100% - 8px);
+  border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+  border-radius: 17px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 3px #0001, 0 10px 26px -5px light-dark(#0002, #0005);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#stop-options:popover-open { display: flex; flex-direction: column; gap: 5px }
+@media (prefers-reduced-motion: no-preference) {
+  #stop-options:popover-open:not([data-keyboard]) { animation: open-stop 170ms cubic-bezier(.23,1,.32,1) }
+  @keyframes open-stop { from { opacity: 0; transform: scale(.95) } }
+}
+#stop-options button {
+  flex: none;
+  padding: 8px 13px;
+  gap: 9px;
+  background: var(--secondary-fill);
+  font-size: var(--body);
+  letter-spacing: -.01em;
+  min-block-size: 38px;
+  transition: background-color 115ms ease, scale 155ms cubic-bezier(.23,1,.32,1);
+}
+#stop-options > button { justify-content: flex-start; text-align: start }
+#stop-options > button svg { color: var(--icon) }
+#stop-options > button svg * { stroke-width: 2px; vector-effect: non-scaling-stroke }
+#stop-options [data-action=stop] svg { fill: currentColor; padding: 3px }
+#stop-options button:focus-visible { outline-offset: 1px }
+#save-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 13px;
+  color: var(--subtle);
+  font-size: var(--caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: normal;
+  text-wrap: balance;
+}
+#stop-options [data-action=stop] + #save-status { order: 1 }
+#save-status svg { color: var(--added) }
+#save-status svg * { vector-effect: non-scaling-stroke; stroke-width: 2px }
+#stop-options h2 { margin: 8px 9px 0; font-size: var(--large-control); font-weight: 550; line-height: 1.4; letter-spacing: -.015em }
+#discard-detail { margin: 0 9px 9px; font-size: var(--small); color: var(--subtle); text-wrap: pretty; line-height: 1.45 }
+#stop-options > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px }
+#stop-options [data-action=discard] { color: var(--removed); background: var(--removed-fill) }
+@media (hover: hover) and (pointer: fine) {
+  #stop-options button:hover { background: var(--hover) }
+  #stop-options [data-action=discard]:hover { background: color-mix(in srgb, var(--removed-fill) 90%, var(--removed)) }
+}
+@media (max-width: 480px), (pointer: coarse) {
+  #stop-options button { min-block-size: 44px }
+}
+@media (prefers-reduced-motion: reduce) {
+  #stop-options button:enabled:active { scale: none }
+}

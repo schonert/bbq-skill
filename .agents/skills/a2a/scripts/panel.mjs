@@ -34,6 +34,7 @@ function history(panel) {
 // belong to the recorder, even when the runner waits for a new revision.
 function view(panel) {
   const { title, current, setupReview, summary, planPath, planEdits, conflict, done, stopped } = panel
+  if (panel.interviewDiscarded) return { stopped, interviewDiscarded: true }
   if (stopped) return { stopped, resume: (panel.host?.sign ?? "") + panel.skill + " resume " + panel.session }
   if (done) return { done, continueAfterSetup: panel.continueAfterSetup }
   const { id, ...card } = current ?? {}

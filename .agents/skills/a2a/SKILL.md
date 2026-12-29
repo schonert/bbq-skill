@@ -17,6 +17,7 @@ Use `$a2a growth` to see how guidance evolves across sessions. Use `$a2a list` t
 
 | Task | What the coordinator checks |
 | --- | --- |
+| `research` | Use an existing glossary and counter procedure on the first card without BBQ setup |
 | `setup` | First setup, shared files, optional agent link and unchanged second setup |
 | `setup-existing` | Read-only team goals and a corrected checkout plan |
 | `setup-stop` | Cancel setup before delivery |
@@ -45,6 +46,7 @@ Choose the closest [environment](../../../test/spec/environments) when the task 
 | Environment | Starting project |
 | --- | --- |
 | `empty` | No files. Use for first setup or a new plan. |
+| `printshop` | A glossary and counter procedure without a BBQ map. |
 | `context-no-principles` | Market research, handwritten goals and a checkout plan. No map or principles. |
 | `managed` | A library with shared principles and BBQ-only goals. Use for review or changing a saved lesson. |
 | `workshop` | A studio with an immediate seat-release policy, an imperfect measure and unapproved proposals in the desk notes. |

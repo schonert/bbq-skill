@@ -37,7 +37,8 @@ async function measure(t, mode) {
     }
     if (browser) {
       await runner.page.getByRole("button", { name: "Stop", exact: true }).click()
-      assert.match(await runner.snapshot(), /Interview stopped/)
+      await runner.page.getByRole("button", { name: "Continue later", exact: true }).click()
+      assert.match(await runner.snapshot(), /Progress saved/)
     } else {
       assert.ok((await runner.act({ kind: "stop" })).stopped)
     }

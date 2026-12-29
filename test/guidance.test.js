@@ -618,6 +618,90 @@ test("nearest project map wins, outside a repo checks only cwd and missing sourc
   assert.equal(run("project",undefined,file("nested/deep")).hasLocalMap,false)
 })
 
+test("project --context reads the nearest guidance and both glossary audiences without attaching bodies to a session", t => {
+  const {file,write,run,store} = setup(t)
+  mkdirSync(file("shop/.bbq/docs"),{recursive:true})
+  const reference = {...glossary,path:"vocabulary.md",access:"reference"}
+  const privateTerms = {...glossary,path:".bbq/docs/GLOSSARY.md",audience:"bbq"}
+  const map = writeMap("Prefer simple checkouts.\n",[principles,reference,privateTerms,{...goals,pending:true}])
+  write("BBQ.md","Unrelated parent guidance.")
+  write("shop/BBQ.md",map)
+  write("shop/GLOSSARY.md","Unrelated definitions.")
+  write("shop/vocabulary.md",term.after)
+  write("shop/.bbq/docs/GLOSSARY.md","Internal vocabulary.")
+  write("shop/PRINCIPLES.md",ruleFile)
+  const local = command => run(command,undefined,file("shop/.bbq"))
+  const {context,...metadata} = local("project --context")
+  assert.deepEqual(metadata,local("project"))
+  assert.deepEqual(context,[
+    {path:"BBQ.md",markdown:map},
+    {path:reference.path,markdown:term.after},
+    {path:privateTerms.path,markdown:"Internal vocabulary."},
+    {path:principles.path,markdown:ruleFile}
+  ])
+  assert.equal(metadata.sources.at(-1).status,"planned")
+  const {session} = run("start_interview",{title:"Checkout",questions:[question],project:metadata.project})
+  assert.doesNotMatch(JSON.stringify(store.read(session)),/Internal vocabulary|shopper without an account|Prefer simple checkouts/)
+  write("shop/vocabulary.md","Updated by the team.")
+  assert.equal(local("project --context").context[1].markdown,"Updated by the team.")
+})
+
+test("project --context looks up existing terminology without enrolling a glossary or replacing a missing source", t => {
+  const {file,write,run} = setup(t)
+  const inspect = () => run("project --context")
+  assert.deepEqual(inspect().context,[])
+  mkdirSync(file("docs"))
+  write("docs/GLOSSARY.md","Terms under docs.")
+  assert.deepEqual(inspect().context,[{path:"docs/GLOSSARY.md",markdown:"Terms under docs."}])
+  write("GLOSSARY.md",term.after)
+  const {context,...metadata} = inspect()
+  assert.deepEqual(context,[{path:"GLOSSARY.md",markdown:term.after}])
+  assert.equal(metadata.hasLocalMap,false)
+  assert.deepEqual(metadata.sources,[])
+  assert.equal(existsSync(file("BBQ.md")),false)
+  write("BBQ.md","Use the team's language.")
+  write("GLOSSARY-MAP.md","See [checkout](checkout/GLOSSARY.md).")
+  assert.deepEqual(inspect().context.map(item=>item.path),["BBQ.md","GLOSSARY-MAP.md"])
+  write("BBQ.md",writeMap("",[{...glossary,path:"checkout/GLOSSARY.md",access:"reference"}]))
+  const missing = inspect()
+  assert.equal(missing.sources[0].status,"missing")
+  assert.deepEqual(missing.context.map(item=>item.path),["BBQ.md"])
+})
+
+test("project --context finds the nearest unmapped glossary inside the project boundary", t => {
+  const {file,write,run} = setup(t)
+  mkdirSync(file("shop/checkout/cart"),{recursive:true})
+  const inspect = () => run("project --context",undefined,file("shop/checkout/cart")).context
+  write("GLOSSARY.md","Company vocabulary.")
+  write("shop/GLOSSARY.md","Shop vocabulary.")
+  assert.deepEqual(inspect(),[{path:"shop/GLOSSARY.md",markdown:"Shop vocabulary."}])
+  write("shop/checkout/BBQ.md","Checkout guidance.")
+  assert.deepEqual(inspect(),[{path:"BBQ.md",markdown:"Checkout guidance."}])
+  write("shop/checkout/cart/GLOSSARY.md","Cart vocabulary.")
+  assert.deepEqual(inspect().at(-1),{path:"cart/GLOSSARY.md",markdown:"Cart vocabulary."})
+  rmSync(file(".git"),{recursive:true})
+  assert.deepEqual(inspect(),[{path:"GLOSSARY.md",markdown:"Cart vocabulary."}])
+})
+
+test("project --context flags large files for a separate read and never follows glossary links", t => {
+  const {file,write,run} = setup(t)
+  const inspect = () => run("project --context").context
+  write("BBQ.md",writeMap("",[principles,goals]))
+  write("PRINCIPLES.md","p".repeat(16000))
+  write("GOALS.md",goal.after)
+  write("GLOSSARY.md","g".repeat(16000))
+  const context = inspect()
+  assert.equal(context.find(item=>item.path==="GLOSSARY.md").markdown.length,16000)
+  assert.deepEqual(context.find(item=>item.path==="PRINCIPLES.md"),{path:"PRINCIPLES.md",readSeparately:true})
+  assert.equal(context.find(item=>item.path==="GOALS.md").markdown,goal.after)
+  write("GLOSSARY.md","g".repeat(30000))
+  assert.deepEqual(inspect()[1],{path:"GLOSSARY.md",readSeparately:true})
+  rmSync(file("GLOSSARY.md"))
+  write("../outside.md","Unrelated terms.")
+  symlinkSync(file("../outside.md"),file("GLOSSARY.md"))
+  assert.deepEqual(inspect()[1],{path:"GLOSSARY.md",unavailable:true})
+})
+
 test("only settled lessons can be saved on Stop, independent of the plan and resumable after a correction", t => {
   const {store,run,act,stage,begin,file,read,write} = setup(t)
   write("BBQ.md",writeMap("",[{...privateGoals,pending:true}]))

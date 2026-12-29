@@ -30,7 +30,7 @@ export async function serve({ store, session, html, action, port = 0 }) {
         if (body.length > 65536) return reject(413)
       }
       const result = store.interact(session, action.parse(JSON.parse(body)))
-      expires = Date.now() + (result.done || result.stopped ? 30000 : 60 * 60000)
+      expires = Date.now() + (result.done || result.interviewDiscarded ? 30000 : result.stopped ? 10 * 60000 : 60 * 60000)
       res.writeHead(200, { "Content-Type": "application/json" })
       res.end(JSON.stringify(result))
     } catch {

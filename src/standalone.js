@@ -18,7 +18,7 @@ bbq setup [--skills-dir PATH | --no-links]
 bbq update
 bbq start_interview --plan PATH
 bbq save-plan SESSION_ID
-bbq project
+bbq project [--context]
 bbq save-setup SESSION_ID
 bbq save-lessons SESSION_ID
 bbq updates [notify|manual|automatic]

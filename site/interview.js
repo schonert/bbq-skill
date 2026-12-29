@@ -55,15 +55,15 @@ export function interview({ title, questions, more, detours = [], plan: proposal
   const unused = card => !broughtForward.some(q => q.question === card.question)
   const remaining = () => more.filter(unused)
   const answered = card => answers.find(a => a.question === card.question)
-  let discussion
+  let discussion, suspended
   let reviewing = false
 
-  function prompt(card) {
+  function prompt(card, id = String(state.revision)) {
     state.summary = null
     delete state.planPath
     delete state.setup
     delete state.setupReview
-    state.current = { ...card, id: String(state.revision) }
+    state.current = { ...card, id }
   }
 
   function review() {
@@ -241,9 +241,29 @@ export function interview({ title, questions, more, detours = [], plan: proposal
   return function respond({ kind, id, index, text }) {
     if (kind === "read" || state.done) return state
     const { current } = state
+    // The scripted review can be ready before the panel finishes checking a reply.
+    if (kind === "wrap_now" && !current) return state
     const editing = answers.find(answer => answer.id === id)
     if (id && !editing && current?.id !== id) return state
     state.revision++
+    if (kind === "wrap_now") {
+      suspended = { current, reviewing }
+      state.canReturn = true
+      state.returnQuestion = current.id
+      review()
+      return state
+    }
+    if (suspended) {
+      const previous = suspended
+      suspended = null
+      delete state.canReturn
+      delete state.returnQuestion
+      if (kind === "back_to_interview") {
+        reviewing = previous.reviewing
+        prompt(previous.current, previous.current.id)
+        return state
+      }
+    }
     if (kind === "confirm") {
       state.done = true
       if (nextChat) {

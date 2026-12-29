@@ -71,7 +71,9 @@ If your agent supports MCP Apps, the panel opens in your conversation. Otherwise
 
 ## Start an interview
 
-Choose a skill using your agent’s usual syntax and tell it what you’re thinking about. In a project without `BBQ.md`, the plan and docs skills offer setup before the interview. You can skip it or dismiss the offer for this repository. Ordinary `bbq` goes straight to your topic.
+Choose a skill using your agent’s usual syntax and tell it what you’re thinking about. Before the first question, your agent reads the project glossary and checks relevant documentation, past decisions, code and tests. It uses your team’s terms and asks about choices that are still open. It refreshes that research when you resume.
+
+This works without setup. In a project without `BBQ.md`, the plan and docs skills offer setup before the interview. You can skip it or dismiss the offer for this repository. Ordinary `bbq` skips the offer.
 
 | Skill | What you get |
 | --- | --- |
@@ -179,6 +181,7 @@ Pick an option or type your decision to continue. A clear written decision appea
 | Key | Action |
 | --- | --- |
 | **Enter** | Accept the recommendation when no control has focus. In a text field, send your reply. Inside a code block, start a new line. Use the send button or **Ctrl/⌘ + Enter** to send from inside a block. |
+| **Backspace** | Choose **No** when a recommendation offers both **No** and **Yes** and no control has focus. |
 | **↑** | Focus **Other**, the discussion reply field, or **Request a change** on the review page. Use **Shift + Enter** for a new line. |
 | **←** / **→** | On the current question, go to **Previous** or **Skip**. While browsing, move between cards without submitting anything. |
 | **1**, **2**, **3** | Choose a numbered option in a discussion when the text field is unfocused. |
@@ -209,15 +212,19 @@ When setup or an interview proposes changes, turn on **Show guidance changes** b
 
 Use **Request a change** to correct the summary or **Confirm decisions** to finish. Use **Confirm plan** for a new plan and **Confirm update** for an existing file. You can still read your answers in **History** after confirming.
 
-**Stop** saves your place without confirming the review. Any documentation already written stays in place. Copy the resume command from the panel and paste it into chat. It includes your session ID. Keep it if you plan to continue in a new conversation.
+**Stop** shows how many answers and guidance edits BBQ has autosaved.
 
-If an interview has guidance ready to save, press **Stop** twice in the same spot to keep the changes pending. To save agreed principles, goals and definitions, press **Stop**, check **Save guidance changes**, then press **Save and stop**. Neither choice approves an unfinished plan or decision record.
+- **Wrap up** opens an early review after your first answer. **Back to interview** returns to the question you left.
+- **Continue later** keeps your place without approving the review. Choose **Resume interview** in the open panel, or copy the resume command and paste it into chat to bring your agent back.
+- **Stop and discard** asks before deleting the saved interview and pending changes. You can’t resume it. Files already written stay in place.
+
+To save only agreed principles, goals and definitions, open **Show guidance changes** in the review and choose **Save guidance and stop**. Your plan or decision record stays unapproved.
 
 Use `bbq resume SESSION_ID` for setup and guidance reviews. For other interviews, use the original skill and the same [session data](#session-data). Invoke `bbq resume SESSION_ID`, `bbq-a-plan-document resume SESSION_ID` or `bbq-with-docs resume SESSION_ID` using your agent’s skill syntax and the saved ID.
 
 ## Session data
 
-If your browser allows tab storage, unsent drafts survive a reload in the same tab. Stopping the interview or confirming your decisions clears those drafts.
+If your browser allows tab storage, unsent drafts survive a reload in the same tab. **Continue later** keeps those drafts in that tab. Discarding the interview or confirming your decisions clears them.
 
 BBQ saves questions, answers, discussion transcripts and reviews in `~/.local/state/bbq/sessions.sqlite` by default. When you revise a plan, the session also stores the original Markdown and proposed edits. Product setup and managed interviews can store project paths, a pending request, file versions, proposed file contents and saved lessons locally. Setup dismissals are local to the same user data directory. Set `BBQ_DATA` to choose another directory. Your agent’s filesystem permissions stay unchanged.
 
@@ -274,7 +281,7 @@ If Playwright reports missing system libraries on Linux, `npx playwright install
 
 ### Publish a release
 
-Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.22.1`.
+Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.23.0`.
 
 ```sh
 tag="v$(node -p "require('./package.json').version")"

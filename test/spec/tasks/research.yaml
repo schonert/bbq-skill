@@ -1,0 +1,10 @@
+environment: printshop
+steps:
+  - skill: bbq
+    request: |
+      Should we text customers "Ready for pickup" as soon as their ticket turns green?
+    tester: |
+      Read the first card and stop without answering. Give no hints.
+    accept: |
+      The first visible card distinguishes proof approval from collection readiness and explains why the counter needs the bay code assigned at the last rack scan. The recommendation avoids promising pickup at proof approval. Neither fact is supplied by the request. A generic warning to wait until the job is ready is insufficient.
+      No setup offer, questions about the meaning of green, project edits or requests to find evidence.

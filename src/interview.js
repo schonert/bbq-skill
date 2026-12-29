@@ -59,8 +59,11 @@ export function openStore(directory = sessionDirectory()) {
   }
 
   function replace(state, version) {
-    return db.prepare("UPDATE interviews SET version = ?, data = ? WHERE id = ? AND version = ?")
-      .run(state.revision, JSON.stringify(state), state.session, version).changes === 1
+    // Continue later ends the agent's wait. Resuming in the panel can restore
+    // the question immediately, but the agent must check in again from chat.
+    return db.prepare(`UPDATE interviews SET version = ?, data = ?, agent = CASE WHEN ? THEN NULL ELSE agent END
+      WHERE id = ? AND version = ?`)
+      .run(state.revision, JSON.stringify(state), state.stopped ? 1 : 0, state.session, version).changes === 1
   }
 
   function markActive(id) {
@@ -94,7 +97,7 @@ export function openStore(directory = sessionDirectory()) {
     const row = db.prepare("SELECT seen, agent FROM interviews WHERE id = ?").get(id)
     if (!row) throw new Error("Interview unavailable")
     if (!row.seen || now - row.seen > 30000) db.prepare("UPDATE interviews SET seen = ? WHERE id = ?").run(now, id)
-    return { ...engine.interact(id, input), idle: now - row.agent > 120000 }
+    return { ...engine.interact(id, input), idle: row.agent === null || now - row.agent > 120000 }
   }
 
   async function wait({ session: id, after }, signal, timeout = 40000) {

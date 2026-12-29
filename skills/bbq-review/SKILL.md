@@ -6,6 +6,6 @@ allowed-tools: mcp__bbq__*
 
 # BBQ Review
 
-Follow **Review current guidance** in the [product workflow](../../plugin/skills/interview/product.md). No topic or proposed change is needed. Show the review even when the files are unchanged.
+Follow **Review current guidance** in the [product workflow](../../plugin/skills/interview/product.md). Run `project --context` and read the glossary and supporting evidence before preparing the review. No topic or proposed change is needed. Show the review even when the files are unchanged.
 
-Resolve this folder's symlink first. Follow the [panel instructions](../../plugin/skills/interview/SKILL.md) with `skill: "bbq"`, including the release check, private grilling instructions and both `BBQ.md` locations. Start with a read-only review. Only propose edits the user requests and save them after confirmation. Use `bbq resume SESSION_ID` to continue a stopped session.
+Resolve this folder's symlink first. Follow the [panel instructions](../../plugin/skills/interview/SKILL.md) with `skill: "bbq"`, including the release check, private grilling instructions and both `BBQ.md` locations. Start with a read-only review. Only propose edits the user requests and save them after confirmation. Use `bbq resume SESSION_ID` to continue a paused session. If `interviewDiscarded` is true, end without saving or offering to resume.

@@ -2,10 +2,15 @@
 
 ## Unreleased
 
+## 0.23.0
+
+- **Stop** shows what BBQ has autosaved. Choose **Wrap up** to review your answers early, **Continue later** to keep your place and copy a resume command, or **Stop and discard** to delete the interview after confirmation. Files already written stay in place.
 - The final review shows each unchanged glossary term once above its old and new definitions. Hover or tap a guidance icon to see its tooltip without highlighting the icon.
-- Setup creates `GLOSSARY.md` when you confirm and can point `AGENTS.md` or `CLAUDE.md` to it. Plain BBQ, plan and docs interviews now review principles, goals and definitions after each round. Use **Show guidance changes** to check them before confirming or **Save and stop** to save them early.
+- Before the first question, BBQ reads your glossary and checks relevant docs, decisions, code and tests, even without setup. It refreshes that research when you resume.
+- Setup creates `GLOSSARY.md` when you confirm and can point `AGENTS.md` or `CLAUDE.md` to it. Plain BBQ, plan and docs interviews now review principles, goals and definitions after each round. Use **Show guidance changes** to check them before confirming or **Save guidance and stop** to save them without approving a plan.
 - The website now shows how BBQ reviews a change to the guest checkout principle and a new checkout goal.
 - Agents can let you add your own checklist items. Type directly in the new row and press **Enter** to add another. The compact add button stays below the list, and the **X** on the right removes a row you added.
+- On recommendations with both **Yes** and **No**, press **Enter** for **Yes** or **Backspace** for **No**. Setup shows the text proposed for `AGENTS.md` or `CLAUDE.md` in a code block in the question, answer history and review.
 
 ## 0.22.1
 

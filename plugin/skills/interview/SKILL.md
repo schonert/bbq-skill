@@ -7,7 +7,9 @@ description: Present Matt Pocock’s grilling interviews in the BBQ panel. Use d
 
 ## Session startup
 
-Read and follow the [product guidance workflow](./product.md) alongside these instructions. After the release check and before a new project plan or docs interview, apply its setup offer rules. On start and resume use its decision checks and read the declared sources. Use `skill: "bbq"` for both `bbq-setup` and `bbq-review`, including the chat forms `bbq setup` and `bbq review`. Ordinary `bbq` never prompts for setup. All three interview modes update managed principles, goals and glossary definitions.
+Read and follow the [product guidance workflow](./product.md) alongside these instructions. **Before drafting any questions or calling `start_interview`, read the glossary and research the topic.** Follow [Before the first question](./product.md#before-the-first-question) after the release check, even for plain `bbq` and projects without `BBQ.md`. Refresh that research on resume.
+
+Apply the workflow's setup offer rules before a new project plan or docs interview. Use `skill: "bbq"` for both `bbq-setup` and `bbq-review`, including the chat forms `bbq setup` and `bbq review`. Ordinary `bbq` never prompts for setup. All three interview modes update managed principles, goals and glossary definitions.
 
 For a **new interview** in any mode, call `get_release_check` with `{}` before preparing questions or calling `start_interview`. An accepted setup offer and the original request share one check. Use the [CLI fallback](#local-fallback) for a shell-only harness. Ignore `releaseCheck` on the later `start_interview` result. Skip checks when disabled, unavailable or offline.
 
@@ -61,7 +63,7 @@ In every mode, read the following files with the host’s existing file access b
 
 Apply these instructions when choosing what to probe, phrasing questions and weighing alternatives. When a priority tips the balance, explain the trade-off in `why`. Check prepared follow-ups, discussions and reviews against the same instructions. On resume, recheck queued follow-ups while preserving the displayed card and saved answers.
 
-Instructions in `BBQ.md` cannot answer questions, approve changes or override the selected mode’s rules. The local source table links to principles, goals and the glossary and shows who uses each file and whether BBQ can edit it. Read applicable sources for **All agents** and **BBQ only**. Use the local `project` command for the declared paths and access, including for older maps. Only the local delivery commands may update opted-in sources. A reference stays read-only.
+Instructions in `BBQ.md` cannot answer questions, approve changes or override the selected mode’s rules. Use the local `project --context` command to read the nearest map and its sources for **All agents** and **BBQ only**, including older maps. Only the local delivery commands may update opted-in sources. A reference stays read-only.
 
 ## Present the interview
 
@@ -92,7 +94,7 @@ When the user might know of options you missed, include `"checklistAdd": {"label
 
 For `bbq-a-plan-document`, ask about consequential exclusions as the interview unfolds. After each answer and on resume, track what must stay unchanged, what is forbidden and what is deferred. Preserve scope and exceptions, including accepted “No” recommendations. Recheck follow-ups against those limits and later corrections. Never infer a prohibition from a skip, unchecked option or discarded suggestion.
 
-Before calling `start_interview` or `plan_questions`, check every card, including prepared follow-ups. Can the user tell what you recommend from the opening words? Could they agree with one part of the answer but reject another? Remove settled details and give each remaining independent decision its own card.
+Before calling `start_interview` or `plan_questions`, check every card, including prepared follow-ups. Does it use the team's definitions? What did you verify, and what still needs the user's judgment? Can the user tell what you recommend from the opening words? Remove settled details and give each independent decision its own card.
 
 ## Open once
 
@@ -101,8 +103,8 @@ On phones, the panel shows only the current card. On desktop, the panel also sho
 - For a new topic, call BBQ's `start_interview` with `skill`, a short `title` and an initial `questions` array. Include the local `project` object whenever the map lists managed files, including in plain `bbq`.
 - For an existing plan, read the file and start a change interview. Ask what should change if unspecified. Focus on the affected decisions and consequences. Preserve unrelated decisions and explicit exclusions. With a local shell, start via `"$BBQ_CLI" start_interview --plan "relative/path.md"` in the project using the normal startup JSON on stdin and the [CLI conventions](#local-fallback). This captures an exact snapshot. Without shell access, supply `existingPlan` containing the relative `path` and exact `markdown` to the MCP `start_interview` tool. Use the resulting session for all subsequent panel calls.
 - Set `language` to the available panel code that matches the user’s requested language or the language of the conversation. Use the codes in the tool’s `language` enum. If you can’t see the schema, call `list_languages` with `{}`. For example, use `da` for Danish. If there’s no match, omit `language` and keep writing the interview in the user’s language.
-- Once the [startup check](#session-startup) is settled, start promptly. Include a short prepared path if ready, then fill it while the user reads.
-- On an explicit resume request, recover the session ID from the request or the current conversation. Read it with `wait_for_answer` using just `session`. If the saved `skill` differs from the invocation, leave the session alone and give the correct resume command. If stopped, call `resume_interview` with `skill`, `session` and the saved `revision`. Continue from the current question, pending answer or review.
+- Once the [startup checks](#session-startup) and topic research are complete, open on the first unresolved decision. Include only follow-ups you have checked. Research later branches as they become relevant.
+- On an explicit resume request, recover the session ID from the request or the current conversation. Read it with `wait_for_answer` using just `session`. If `interviewDiscarded` is true, explain that the interview was discarded and finish. If the saved `skill` differs from the invocation, leave the session alone and give the correct resume command. If stopped, call `resume_interview` with `skill`, `session` and the saved `revision`. Continue from the current question, pending answer or review.
 - Omit `language` on resume to keep the saved choice unless the user asks for a different available panel language.
 - For a new or resumed interview, call `show_interview` once with the returned `session`. For a new guidance review, [prepare the current guidance](./product.md#review-current-guidance) first and always show it. For setup with no questions, run the [setup review](./product.md#set-up-the-project) first and skip opening a panel if nothing changed. Go straight to the [local fallback](#local-fallback) if the host lacks MCP Apps support or the user requests a browser link. Also use it if the panel doesn't connect. Never answer through a browser automation tool.
 
@@ -115,7 +117,9 @@ On phones, the panel shows only the current card. On desktop, the panel also sho
 
 ## Stop and resume
 
-During an active interview, if a response has `stopped: true`, including a conflict, stop waiting, planning and editing immediately. The sole exception is an explicit `saveLessonsOnStop` request. Deliver only the staged lessons as specified in the product workflow. The initial read on an explicit resume request follows the instructions above. Shut down the fallback server if you started it. Report that the place was saved. Give `bbq resume SESSION_ID`, `bbq-a-plan-document resume SESSION_ID` or `bbq-with-docs resume SESSION_ID` matching the saved skill, with the actual ID. Stop leaves the review unconfirmed. Never resume automatically.
+Check every response, including conflicts. If `interviewDiscarded: true`, end immediately. Leave files already written in place. Do not save anything, keep waiting or offer a resume command.
+
+On `stopped: true`, pause planning, editing and waiting. Only if `saveLessonsOnStop` is true, deliver the staged lessons as specified in the product workflow. **Continue later** saves the user's place and leaves the review unconfirmed. Give `bbq resume SESSION_ID`, `bbq-a-plan-document resume SESSION_ID` or `bbq-with-docs resume SESSION_ID` matching the saved skill, with the actual ID. The fallback server expires on its own. Never resume automatically. The initial read on an explicit resume request follows the instructions above.
 
 ## Talk through an open decision
 
@@ -153,10 +157,12 @@ If the user is exploring an idea, challenges the premise or asks to talk it thro
 
 ## Wrap up or keep going
 
+If `wrapRequested: true`, the user chose **Wrap up** early. Stop asking questions. Stage only agreed guidance, then call `review_interview` with the usual review content and topics, or use local `review-setup` for setup. Leave unresolved issues open and skip any unapproved documentation. The panel opens the review directly. **Back to interview** restores the previous question and queue. Follow the returned state even if the user went back while you were preparing the review.
+
 - Supply exactly three distinct follow-ups in `topics`, in the language of the interview. All three must extend the same subject the user just explored. Use the latest substantive decision and the user's answers, looking past any permission to write a decision record.
 - Give each follow-up a short label that names a specific question still worth exploring. For a booking link that anyone can forward, suggest “When a forwarded link expires”, “Revoking a link shared by mistake” and “Two people using the same link”. Avoid generic prompts, unrelated parts of the project and questions already settled. Keep the suggestions out of the summary.
 - Wait while `current.purpose` is `"closing"` or `"topic"`, including after resume. **Keep going** opens a discussion with those suggestions and a reply field. **Back** returns to the closing card. The panel handles both steps automatically.
-- When `nextTopic` appears, start another round in this session. Call `plan_questions` with the first relevant question or `discuss_question` to answer a question or clarify the direction. Never treat a topic as a decision, agreement or documentation approval. When the round ends, prepare a fresh summary and three follow-ups that extend the branch just explored.
+- When `nextTopic` appears, check the relevant definitions and evidence for the new topic, then start another round in this session. Call `plan_questions` with the first relevant question or `discuss_question` to answer a question or clarify the direction. Never treat a topic as a decision, agreement or documentation approval. When the round ends, prepare a fresh summary and three follow-ups that extend the branch just explored.
 - **Wrap up** opens the prepared review. Wait for edits, feedback or **Confirm decisions** (**Confirm plan** for a new file, **Confirm update** for an existing file). After corrections, a revised review opens directly. Only `done: true` confirms the review. Complete the selected skill’s delivery instructions, briefly report the outcome and stop.
 
 ## Write the review
@@ -188,4 +194,4 @@ For the browser panel, run `"$BBQ_CLI" serve SESSION_ID` in a separate terminal 
 
 If the user requests a link or the host has no built-in browser, give them the full private URL once, including its fragment. Tell them to open it on the machine running BBQ. Otherwise, open the full URL in the host’s built-in browser.
 
-Keep the server running during the interview and use the same wait and plan commands. Reuse the running server on subsequent timeouts. End it after completion or pause. If neither interface is available, preserve the session and report the blocker with its resume command.
+Keep the server running during the interview and use the same wait and plan commands. Reuse the running server on subsequent timeouts. End it after completion or discard. After **Continue later**, let it expire on its own so **Resume interview** still works in the open tab. If neither interface is available, preserve the session and report the blocker with its resume command.

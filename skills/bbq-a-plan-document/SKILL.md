@@ -8,7 +8,9 @@ allowed-tools: mcp__bbq__*
 
 Follow the [panel instructions](../../plugin/skills/interview/SKILL.md) with `skill` set to `bbq-a-plan-document`. Resolve this folder’s symlink first if needed. On start and resume, load BBQ’s private `grilling` skill and [check both BBQ.md locations](../../plugin/skills/interview/SKILL.md#custom-interview-instructions). Apply them to questions and recommendations.
 
-Before a new project interview, follow the [product workflow](../../plugin/skills/interview/product.md) for the setup offer. Stage agreed changes to managed principles, goals and glossary entries after each round. The primary deliverable is **one Markdown plan** that someone can follow without the interview. Leave project files untouched until confirmation except for explicitly requested lesson delivery on Stop. Do not implement it, create tickets or write separate decision records.
+Before drafting questions or calling `start_interview`, follow the [product workflow](../../plugin/skills/interview/product.md) for the setup offer and [read the glossary and research the topic](../../plugin/skills/interview/product.md#before-the-first-question). Run `project --context` even without `BBQ.md`. Refresh on resume.
+
+Stage agreed changes to managed principles, goals and glossary entries after each round. The primary deliverable is **one Markdown plan** that someone can follow without the interview. Leave project files untouched until confirmation except for explicitly requested lesson delivery on Stop. Do not implement it, create tickets or write separate decision records.
 
 ## Start from the right file
 
@@ -72,6 +74,6 @@ Check every consequential answer against Decisions and every step, snippet and t
 
 ## Deliver the confirmed plan
 
-Only `done: true` authorizes writing the plan. **Wrap up** opens the preview. On Stop, deliver only the staged lessons if `saveLessonsOnStop` is true and give `bbq-a-plan-document resume SESSION_ID` in the host’s syntax with the actual ID.
+Only `done: true` authorizes writing the plan. **Wrap up** opens the preview. If `interviewDiscarded` is true, end without saving or offering to resume. On `stopped`, deliver only the staged lessons if `saveLessonsOnStop` is true and give `bbq-a-plan-document resume SESSION_ID` in the host’s syntax with the actual ID.
 
 After confirmation, verify the workspace and reviewed path. Run `"$BBQ_CLI" save-plan SESSION_ID` from the original working directory using the [CLI conventions](../../plugin/skills/interview/SKILL.md#local-fallback). Only if the CLI is unavailable, use the host's file tools. Create a new file at an unused path, or apply the confirmed edits to the exact original after verifying it still matches. Never bypass a refused save. If blocked, report why and preserve the reviewed changes for recovery. Verify the saved file against the preview, then deliver any staged product lessons. Check the diff for unrelated edits. Link the plan and flag open blockers or unsaved lessons. Stop there.

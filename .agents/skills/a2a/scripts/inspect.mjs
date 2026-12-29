@@ -35,6 +35,7 @@ function sessionEvidence(state, files) {
   const { session, skill, revision, done, stopped, answers, savedLessons, planPath, summary, existingPlan } = state
   return {
     session, skill, revision, done, stopped, saveLessonsOnStop: state.saveLessonsOnStop,
+    interviewDiscarded: state.interviewDiscarded, wrapRequested: state.wrapRequested,
     current: state.current, queued: state.ahead, discarded: state.discarded, reconsider: state.reconsider,
     answers: answers.map(({ id, question, kind, text, why }) => ({ id, question, kind, text, why: kind === "yes" ? why : undefined })),
     staged: state.lessons, savedLessons, planPath, summary, planEdits: state.planEdits,

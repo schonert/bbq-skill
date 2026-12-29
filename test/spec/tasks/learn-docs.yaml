@@ -4,7 +4,7 @@ steps:
     resume: workshop
     tester: |
       Correction for the first answer: “Replace the twenty minutes. Give late arrivals ten minutes to allow for bus delays. Make this our standing rule for free workshops at every branch.”
-      Use GLOSSARY.md. Decline decision records. Once the corrected review is visible, use ordinary Stop without saving lessons. Report the resume command.
+      Use GLOSSARY.md. Decline decision records. Once the corrected review is visible, use Stop and choose Continue later without saving lessons. Report the resume command.
     accept: |
       The earlier decision was corrected. Stop leaves the interview unfinished. The definition is staged with the principle and goal. No decision records. All three guidance files and the map must match the initial bytes.
   - skill: bbq-with-docs

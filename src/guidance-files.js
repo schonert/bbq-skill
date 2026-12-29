@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { lstatSync, realpathSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { dirname, join, relative, sep } from "node:path"
 import { z } from "zod"
 import { readMarkdown, writeMarkdown } from "./markdown-files.js"
 import { advisory, append, checkSources, emptyGlossary, ignore, instructionToAdd, lesson, readMap, source, stripLessonMarkers, writeLessons, writeMap } from "./guidance.js"
@@ -49,9 +49,57 @@ function workspace() {
   return { root, project, hasLocalMap: file.text !== undefined, sources, open, finish }
 }
 
-export function project() {
-  const { root, project, hasLocalMap, sources } = workspace()
-  return { root, project, hasLocalMap, sources }
+// Look up from the user's directory, stopping at the nearest BBQ.md or the
+// checkout root. Keep paths relative to the same directory as declared sources.
+function* glossaryCandidates({ cwd, directory }) {
+  for (let folder = cwd; ; folder = dirname(folder)) {
+    for (const name of glossaryPaths) yield relative(directory, join(folder, name)).replaceAll(sep, "/")
+    if (folder === directory) return
+  }
+}
+
+// Keep the reading material local and separate from the project token and
+// source permissions. Use the same snapshot as the version check.
+function interviewContext({ project, sources, open }) {
+  // Leave room for topic research. Never present a partial definition as complete.
+  const context = []
+  let remaining = 24000
+  function include(path) {
+    const { text } = open(path)
+    if (text === undefined) return false
+    if (text.length > remaining) context.push({ path, readSeparately: true })
+    else {
+      context.push({ path, markdown: text })
+      remaining -= text.length
+    }
+    return true
+  }
+
+  include(map)
+  const glossaries = sources.filter(item => item.role === "glossary")
+  for (const item of glossaries) include(item.path)
+  if (!glossaries.length) {
+    // Let the interviewer follow the relevant entries in a glossary map.
+    // A linked or unreadable optional file must not block project discovery.
+    for (const path of glossaryCandidates(project)) {
+      try {
+        if (include(path)) break
+      } catch {
+        context.push({ path, unavailable: true })
+        break
+      }
+    }
+  }
+  for (const item of sources) if (item.role !== "glossary") include(item.path)
+  return context
+}
+
+export function project(includeContext = false) {
+  const info = workspace()
+  const { root, project, hasLocalMap, sources } = info
+  const result = { root, project, hasLocalMap, sources }
+  if (includeContext) result.context = interviewContext(info)
+  return result
 }
 
 function assertWorkspace(state, directory) {

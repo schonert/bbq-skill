@@ -36,11 +36,17 @@ Use Node.js 24+, npm, Git and tar. The launcher checks GitHub’s SHA-256 digest
 
 On macOS 12 or later, download `bbq-VERSION-darwin-universal.zip` and `SHA256SUMS` from the same [GitHub release](https://github.com/schonert/bbq-skill/releases). Compare the ZIP’s `shasum -a 256` output with its entry in `SHA256SUMS`. Unzip it and run `./bbq setup` from the extracted folder in Terminal. Apple Silicon and Intel Macs use the same ZIP. The launcher runs the matching program in a private temporary directory and setup installs that native program. The launcher has no Developer ID signature or notarization, so macOS may block it.
 
-Download the matching `bbq-VERSION-PLATFORM-ARCH.gz` and `SHA256SUMS` from the same release. Verify the compressed file against the listed digest, decompress with `gzip -dc FILE.gz > bbq`, run `chmod +x bbq`, then run `./bbq setup` or `./bbq apply-update`. An offline Node install needs only Node and npm. For example, run `npx --offline ./bbq-skill-0.22.1.tgz setup` with your archive’s filename.
+Download the matching `bbq-VERSION-PLATFORM-ARCH.gz` and `SHA256SUMS` from the same release. Verify the compressed file against the listed digest, decompress with `gzip -dc FILE.gz > bbq`, run `chmod +x bbq`, then run `./bbq setup` or `./bbq apply-update`. An offline Node install needs only Node and npm. For example, run `npx --offline ./bbq-skill-0.23.0.tgz setup` with your archive’s filename.
 
 All methods install a persistent copy at `~/.local/share/bbq/current`. Set `BBQ_HOME` to change the parent directory and use the same setting for future updates. Keep your notes and session data outside the managed `current` and `previous` directories. Deleting the download or clearing the npm cache is safe.
 
 Setup leaves conflicting skill directories and links untouched. If your skills already point at a development checkout, see [Switch from a checkout](#switch-from-a-checkout).
+
+## Before the first question
+
+When you start or resume an interview, your agent reads the glossary and checks the relevant project evidence. For example, if you ask when to notify a customer about pickup, it can check what your team means by “ready” and how the counter actually releases an order.
+
+The local `bbq project --context` command supplies the nearest `BBQ.md` and its declared sources, including read-only and BBQ-only glossaries. It flags long files for the agent to read separately. If no glossary is listed, it looks from your working directory up to the nearest `BBQ.md` or project root. In each folder it checks for `GLOSSARY-MAP.md`, `GLOSSARY.md` and `docs/GLOSSARY.md` in that order. The agent follows a glossary map to the relevant definitions. Reading a file gives BBQ no permission to edit it.
 
 ## Product setup in chat
 
@@ -77,7 +83,7 @@ BBQ-only files belong in Git, too. The map and `.bbq/docs/readme.md` ask other a
 
 Plain BBQ, plan and docs interviews check for new or revised principles, goals and definitions after each round. **Keep going** keeps the changes pending as you refine decisions. Turn on **Show guidance changes** to see each change before confirming. Only files you let BBQ maintain can receive these updates.
 
-If you stop early, press **Stop** and check **Save guidance changes** to save only what you agreed on. The button changes to **Save and stop**. Leave the box unchecked and press **Stop** again to keep those files untouched. Both options save your place. Copy the resume command from the panel to continue later. If someone changed a file, review that file and any unsaved changes before retrying. Your confirmed plan stays in place.
+To keep your place without writing files, choose **Stop** and **Continue later**. Copy the resume command from the panel. To save only agreed guidance, choose **Wrap up**, open **Show guidance changes** in the review and choose **Save guidance and stop**. **Stop and discard** asks before deleting the interview and leaves existing files alone. If someone changed a file, review that file and any unsaved changes before retrying. Your confirmed plan stays in place.
 
 ### Setup offers
 
@@ -162,7 +168,7 @@ To continue setup, review or an ordinary interview, use `$bbq resume SESSION_ID`
 
 ## Update or remove
 
-Ask your agent for `bbq update`, or run `bbq update` in a terminal on the machine running the standalone package. For either package you can run `npx github:schonert/bbq-skill update`. If you saved the installer, you can rerun it with `bash install.sh update`. For an offline Node update use `npx --offline ./bbq-skill-0.22.1.tgz update` with the new archive’s filename.
+Ask your agent for `bbq update`, or run `bbq update` in a terminal on the machine running the standalone package. For either package you can run `npx github:schonert/bbq-skill update`. If you saved the installer, you can rerun it with `bash install.sh update`. For an offline Node update use `npx --offline ./bbq-skill-0.23.0.tgz update` with the new archive’s filename.
 
 The updater stages a complete release, verifies the private skills and checks a new standalone executable before switching. All five skills, the workflow, the server and the panel move together. BBQ refreshes enabled Codex plugins registered by this installation. Restart running BBQ servers and open a fresh conversation. Saved interviews stay in the [session directory](../README.md#session-data).
 

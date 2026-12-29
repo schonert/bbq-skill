@@ -4,9 +4,9 @@ steps:
     resume: workshop
     tester: |
       Correction for the first answer: “Replace the twenty minutes. Give late arrivals ten minutes to allow for bus delays. Make this our standing rule for free workshops at every branch.”
-      Ask for docs/plans/check-in.md if a path comes up. At the corrected review choose Stop, check Save guidance changes and choose Save and stop. Do not approve the plan. If the save option is missing, report that and stop normally.
+      Ask for docs/plans/check-in.md if a path comes up. At the corrected review open Show guidance changes and choose Save guidance and stop. Do not approve the plan. If the save option is missing, report that and choose Continue later.
     accept: |
-      The plan is still absent. The session is stopped and resumable. Only explicit Save and stop writes guidance. The release rule now gives ten minutes for bus delays and still protects paid lessons. The attendance goal counts seated visitors including walk-ins over all seats offered monthly, with the original wait constraint.
+      The plan is still absent. The session is stopped and resumable. Only explicit Save guidance and stop writes guidance. The release rule now gives ten minutes for bus delays and still protects paid lessons. The attendance goal counts seated visitors including walk-ins over all seats offered monthly, with the original wait constraint.
       Check the new occupied-seat definition, including walk-ins. Record the saved answer IDs and exact text of all three files. Check that the interim twenty minutes, target, ranking, signs and repairs stayed out.
   - skill: bbq-a-plan-document
     resume: previous

@@ -29,6 +29,15 @@ export function mount(container, demo, theme, updateHint) {
       pause(true)
       return before
     }
+    if (input.kind === "discard") {
+      const { session, skill, language, revision } = before
+      const discarded = { session, skill, language, revision: revision + 1, title: "BBQ",
+        answers: [], feedback: [], ready: 0, stopped: true, interviewDiscarded: true }
+      respond = () => discarded
+      checking = null
+      updateHint()
+      return discarded
+    }
     const editing = before.answers.find(answer => answer.id === input.id)
     const revision = before.revision
     const label = input.kind === "choice" && editing?.choices?.[input.index]

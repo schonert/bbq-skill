@@ -114,8 +114,6 @@ await writeFile(out + "/panel.html", panel
   // The English scripts use Inter Latin. Keep system fallbacks for typed replies
   // instead of embedding the extra Latin Extended font in every sandbox.
   .replace(/@font-face\{font-family:Inter;[^}]*unicode-range:U\+0100-[^}]*\}/, "")
-  // The sandbox cannot autofocus the installed panel's stop confirmation.
-  .replace('<button type="button" autofocus>', '<button type="button">')
   .replace("</head>", `<style>${demoStyles}</style></head>`)
   .replace("</body>", `<script>(${demoReady})()</script></body>`))
 await build({

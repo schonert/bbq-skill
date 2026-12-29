@@ -62,12 +62,12 @@ test("the later change of policy reaches only the tester on the resumed step", t
   const { root, steps } = pausedTask(t, "learn-revise")
   const [save, change, followUp] = steps
   assert.equal(save.interview, change.interview)
-  assert.match(save.tester, /Save and stop/)
+  assert.match(save.tester, /Save guidance and stop/)
   assert.doesNotMatch(save.tester, /five minutes|safety briefing/)
   assert.match(change.tester, /five minutes/)
   assert.doesNotMatch(followUp.tester, /five minutes|safety briefing/)
   for (const step of steps) {
-    assert.doesNotMatch(step.interview.replaceAll(root, ""), /ten minutes|five minutes|safety briefing|save and stop/i)
+    assert.doesNotMatch(step.interview.replaceAll(root, ""), /ten minutes|five minutes|safety briefing|save guidance and stop/i)
   }
 })
 
@@ -191,7 +191,8 @@ test("a resumed workshop keeps a correction across Stop and never treats discard
   await click("Send answer")
   await page.getByRole("status").filter({ hasText: "Checking" }).waitFor()
   await click("Stop")
-  await page.getByRole("heading", { name: "Interview stopped" }).waitFor()
+  await click("Continue later")
+  await page.getByRole("heading", { name: "Progress saved" }).waitFor()
   const stopped = call("wait_for_answer", { session })
   assert.equal((await runner.next()).tester, steps[1].tester)
   const [before, complete] = evidence().slice(-2)
@@ -221,10 +222,81 @@ test("a resumed workshop keeps a correction across Stop and never treats discard
   assert.equal(reopened.state.answers[0].text, correction)
 })
 
-test("Save and stop records permission before delivery and the saved answer IDs afterward", async t => {
+test("Stop lets the user review early, return to a draft, continue later or permanently discard", async t => {
+  const { workspace } = startTask(t, "-", JSON.stringify({
+    environment: "empty", steps: [{
+      skill: "bbq", request: "Discuss library hours.", tester: "Try each Stop action.", accept: "Discard the interview."
+    }]
+  }))
+  const { call, show } = workspace
+  const browser = await browserType.launch()
+  t.after(() => browser.close())
+  const { session, ahead } = call("start_interview", {
+    title: "Library hours", questions: [
+      { question: "When should the library open?", recommendation: "Open at nine." },
+      { question: "When should it close?", recommendation: "Close at five." }
+    ]
+  })
+  const { page, click } = await show(browser, session)
+  const heading = name => page.getByRole("heading", { name, exact: true }).waitFor()
+  const draft = page.getByRole("textbox")
+  const read = () => call("wait_for_answer", { session })
+  await click("Accept")
+  await heading(ahead[0].question)
+  await draft.fill("Stay open until six on Fridays.")
+  await click("Stop")
+  assert.equal(await page.locator("#save-status").innerText(), "1 answer autosaved")
+  await click("Wrap up")
+  await page.locator("#screen .loading").filter({ hasText: "Preparing your review" }).waitFor()
+  const request = read()
+  assert.equal(request.wrapRequested, true)
+  assert.equal(request.current, null)
+  assert.equal(request.answers.length, 1)
+  assert.doesNotMatch(JSON.stringify(request), /Fridays/)
+  call("review_interview", {
+    session, revision: request.revision, summary: "Open at nine. Closing time is undecided.",
+    topics: ["Weekend hours", "Holiday hours", "Summer hours"]
+  })
+  await heading("Review your decisions")
+  await page.getByText("Open at nine. Closing time is undecided.").waitFor()
+  await click("Back to interview")
+  await heading(ahead[0].question)
+  assert.equal(read().current.id, ahead[0].id)
+  assert.equal(await draft.inputValue(), "Stay open until six on Fridays.")
+  await click("Stop")
+  await click("Continue later")
+  await heading("Progress saved")
+  assert.equal(read().stopped, true)
+  assert.ok((await page.locator(".resume-command code").textContent()).endsWith("bbq resume " + session))
+  await page.reload()
+  await click("Resume interview")
+  await heading(ahead[0].question)
+  assert.equal(await draft.inputValue(), "Stay open until six on Fridays.")
+  assert.ok((await page.getByRole("alert").innerText()).includes("bbq resume " + session))
+  const active = read()
+  await page.getByRole("alert").waitFor({ state: "hidden" })
+  assert.ok(!active.stopped && !active.done && !active.summary)
+  await click("Stop")
+  await click("Stop and discard")
+  await click("Cancel")
+  assert.equal(read().revision, active.revision)
+  await click("Stop and discard")
+  await click("Discard")
+  await heading("Interview discarded")
+  await page.reload()
+  await heading("Interview discarded")
+  assert.equal(await page.locator(".resume-command").count(), 0)
+  assert.equal(await page.evaluate(id => sessionStorage.getItem("bbq:" + id), session), null)
+  const discarded = read()
+  assert.ok(discarded.interviewDiscarded && discarded.stopped && !discarded.done)
+  assert.doesNotMatch(JSON.stringify(discarded), /library|nine|five|Fridays/i)
+  assert.ok(call("resume_interview", { session, revision: discarded.revision }).conflict)
+})
+
+test("Save guidance and stop records permission before delivery and the saved answer IDs afterward", async t => {
   const { workspace } = startTask(t, "-", JSON.stringify({
     environment: "managed", steps: [{
-      skill: "bbq-with-docs", request: "Discuss pickup.", tester: "Save and stop.", accept: "Only save guidance."
+      skill: "bbq-with-docs", request: "Discuss pickup.", tester: "Save guidance and stop.", accept: "Only save guidance."
     }]
   }))
   const { root, project, call, serve, read, evidence } = workspace
@@ -246,11 +318,23 @@ test("Save and stop records permission before delivery and the saved answer IDs 
   const answer = call("wait_for_answer", { session, after: revision })
   const answerIds = [answer.answers[0].id]
   const entry = { role: "goals", before: "within seven days", after: "within seven days of actual readiness" }
-  call("stage-lessons", { session, revision: answer.revision, lessons: [{ answerIds, entry }] })
-  await page.getByRole("button", { name: "Stop", exact: true, expanded: false }).click()
-  await page.getByRole("checkbox", { name: "Save guidance changes" }).check()
-  await page.getByRole("button", { name: "Save and stop" }).click()
-  await page.getByRole("heading", { name: "Interview stopped" }).waitFor()
+  const staged = call("stage-lessons", { session, revision: answer.revision, lessons: [{ answerIds, entry }] })
+  await page.waitForResponse(async response => response.url().endsWith("/action") && (await response.json()).revision === staged.revision)
+  const click = name => page.getByRole("button", { name, exact: true }).click()
+  await click("Stop")
+  assert.equal(await page.locator("#save-status").innerText(), "1 answer and 1 edit autosaved")
+  await click("Wrap up")
+  await page.locator("#screen .loading").filter({ hasText: "Preparing your review" }).waitFor()
+  const request = call("wait_for_answer", { session, after: staged.revision })
+  assert.equal(request.wrapRequested, true)
+  call("review_interview", {
+    session, revision: request.revision, summary: "Count from actual readiness.",
+    topics: ["Pickup notices", "Weekend pickups", "Unclaimed holds"]
+  })
+  await page.getByRole("heading", { name: "Review your decisions" }).waitFor()
+  assert.equal(await page.getByRole("switch", { name: "Show guidance changes" }).getAttribute("aria-checked"), "true")
+  await click("Save guidance and stop")
+  await page.getByRole("heading", { name: "Progress saved" }).waitFor()
   call("save-lessons", undefined, session)
   assert.equal(await runner.next(), "Run complete")
   const [before, complete] = evidence().slice(-2)

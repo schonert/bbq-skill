@@ -11,11 +11,11 @@ export function interviewTools(getStore, startDescription, opened) {
       schema: start, run: (data, host) => opened(getStore().create(data, host))
     },
     resume_interview: {
-      description: "Resume a stopped interview only when the user asks to continue it. Supply the invoked skill and saved revision. Reopen the same session.",
+      description: "Resume a stopped interview only when the user asks to continue it. Supply the invoked skill and saved revision. Refresh the glossary and topic research in the original project and recheck follow-ups. Preserve the current card and answers.",
       schema: resume, run: (data, host) => opened(getStore().resume(data, host))
     },
     plan_questions: {
-      description: "Replace prepared follow-ups after checking that each still applies if the user accepts the preceding recommendations. If current is null, include the next question first. On conflict, re-evaluate the returned state.",
+      description: "Check the glossary and evidence for new topics. Replace prepared follow-ups after checking that each still applies if the user accepts the preceding recommendations. If current is null, include the next question first. On conflict, re-evaluate the returned state.",
       schema: plan, run: data => getStore().publish(data)
     },
     discuss_question: {
@@ -27,7 +27,7 @@ export function interviewTools(getStore, startDescription, opened) {
       schema: agreement, run: data => getStore().publish(data)
     },
     review_interview: {
-      description: "Prepare the review and exactly three follow-ups on the same topic. Include planPath for plans. Send a new plan in summary, or planEdits against the original for an existing plan. Use one bullet per decision under ## Decisions, including exclusions. Wrap up opens the review. Keep going opens the topic discussion. Revised reviews open directly.",
+      description: "Prepare the review and exactly three follow-ups on the same topic. Include planPath for plans. Send a new plan in summary, or planEdits against the original for an existing plan. Use one bullet per decision under ## Decisions, including exclusions. Wrap up opens the review. Keep going opens the topic discussion. Revised reviews and reviews requested through wrapRequested open directly.",
       schema: review, run: data => getStore().publish(data)
     }
   }

@@ -131,54 +131,18 @@ button:not(:disabled):active { scale: .96; opacity: .76 }
 #stop svg { fill: currentColor }
 #stop:disabled { opacity: .6 }
 #stop[aria-haspopup] { scale: none }
-#stop-options {
-  --inset: 8px;
-  position: fixed;
-  inset: auto;
-  inset-inline-end: calc(var(--end) - var(--inset));
-  inset-block-end: calc(var(--offset) - var(--inset));
-  inline-size: max-content;
-  max-inline-size: calc(100% - var(--end));
-  max-block-size: calc(100% - var(--offset));
-  margin: 0;
-  padding: calc(var(--inset) - 1px);
-  border: 1px solid transparent;
-  border-radius: calc(9px + var(--inset));
-  background: var(--paper);
-  color: var(--ink);
-  font-size: var(--small);
-  box-shadow: 0 0 0 1px light-dark(#0001, #ffffff14), 0 2px 5px -2px #0001, 0 10px 26px -5px #0002;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-#stop-options:popover-open { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr) }
-#stop-options[data-below] { inset-block: calc(var(--offset) - var(--inset)) auto }
-#stop-options label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-block-size: 32px;
-  padding-inline: 4px;
-  font-weight: 450;
-  cursor: pointer;
-}
-#stop-options label span { min-inline-size: 0 }
-#stop-options input { flex: none; inline-size: 16px; block-size: 16px; margin: 0; accent-color: var(--primary-fill); cursor: inherit }
-#stop-options button {
-  justify-self: end;
-  padding-inline: 12px;
-  border-radius: 9px;
-  background: var(--primary-fill);
-  color: var(--paper);
-  font-size: inherit;
-  overflow-wrap: anywhere;
-}
+#stop.return svg { fill: none }
+:root[dir=rtl] #stop.return svg { transform: scaleX(-1) }
+.save-guidance { margin-block-start: 16px }
 .handoff { display: flex; justify-content: center; padding: var(--pad); color: var(--subtle) }
 .resume-command { position: relative; margin-block-start: 12px }
 .resume-command .code-block { direction: inherit; padding-inline-end: 52px; max-block-size: none; min-block-size: 48px; display: flex; align-items: center }
-.resume-command code { direction: ltr; min-inline-size: 0; overflow-wrap: anywhere; user-select: all }
-.resume-command button { position: absolute; inset-block-start: 2px; inset-inline-end: 4px; min-inline-size: 44px; min-block-size: 44px }
+.resume-command code { text-wrap: balance; direction: ltr; min-inline-size: 0; overflow-wrap: anywhere; user-select: all }
+.resume-command button { position: absolute; inset-block-start: 50%; translate: 0 -50%; inset-inline-end: 4px; min-inline-size: 44px; min-block-size: 44px }
+@container (max-width: 19rem) {
+  .resume-command .code-block { padding-inline: 12px 48px }
+  .resume-command code { font-size: var(--small) }
+}
 /* Inset navigation 16px from the card edges and the reply controls 8px. */
 .paper:has(.response form) { padding-block-end: 0 }
 .response:has(form) { padding-block: 16px 8px }
@@ -194,10 +158,10 @@ button:not(:disabled):active { scale: .96; opacity: .76 }
 .primary, .send.ready { color: var(--paper); background: var(--primary-fill) }
 .primary, .secondary { border-radius: 11px; min-height: 44px; padding: 10px 19px; gap: 12px; font-size: var(--large-control) }
 .secondary { background: var(--secondary-fill); color: var(--detail); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 10%, transparent) }
-.primary svg { opacity: .76 }
+:is(.primary, .yes-no) svg { opacity: .76 }
 @media (hover: hover) and (pointer: fine) {
   .quiet:enabled:hover, .secondary:enabled:hover, #stop:enabled:hover { color: var(--ink); background: var(--hover) }
-  :is(.primary, .send.ready):enabled:hover, #stop-options button:hover { background: var(--ink) }
+  :is(.primary, .send.ready):enabled:hover { background: var(--ink) }
 }
 form { flex: 1; min-width: 0; align-items: flex-end; gap: 6px; padding: 4px; border-radius: 11px; background: var(--secondary-fill) }
 .actions:not(.review) form { flex-basis: 10rem }
@@ -339,7 +303,7 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
   .tools { align-self: flex-end; gap: 6px }
   .paper { --inset: 12px }
   .primary, .secondary { padding-inline: 16px }
-  .primary svg { display: none }
+  :is(.primary, .yes-no) svg { display: none }
   #ready svg { display: none }
   .review .primary { width: 100% }
   .closing button svg { display: none }
@@ -355,9 +319,8 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
 }
 @media (max-width: 480px), (pointer: coarse) {
   header { --tool-inset: 8px }
-  button, #stop-options label { -webkit-tap-highlight-color: transparent }
-  #stop-options button { justify-self: stretch }
-  .quiet, .send, .stack .preview-back, #notice button, #stop-options label { min-width: 44px; min-height: 44px }
+  button { -webkit-tap-highlight-color: transparent }
+  .quiet, .send, .stack .preview-back, #notice button { min-width: 44px; min-height: 44px }
   .item button { margin-top: -11px }
   form { padding: 2px }
   textarea { min-height: calc(1lh + 20px); padding-block: 10px }
@@ -371,7 +334,7 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
 @media (pointer: coarse) {
   /* Move the row down while retaining the 44px touch targets. */
   .navigation:has(.directions) { margin-block: 4px }
-  .choices kbd, .actions .primary svg { display: none }
+  .choices kbd, .actions :is(.primary, .yes-no) svg { display: none }
 }
 .actions:has(.yes-no) form { flex-basis: 8rem }
 @container (max-width: 24rem) {

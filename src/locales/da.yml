@@ -1,7 +1,22 @@
 stop: Stop
-stopHint: Stop og gem din plads
 stopOptions: Vælg, hvordan du vil stoppe
-saveLessons: Gem ændringer i vejledningen
+continueLater: Fortsæt senere
+stopDiscard: Stop og kassér
+discardTitle: Kassér interviewet?
+discardDetail: Det sletter {items}. Du kan ikke fortryde.
+discardEmpty: Det sletter det gemte interview. Du kan ikke fortryde.
+discard: Kassér
+discardedInterview: Interviewet er kasseret
+oneAnswer: 1 svar
+answers: "{count} svar"
+oneEdit: 1 ændring
+edits: "{count} ændringer"
+draft: din kladde
+autosaved: "{items} gemt automatisk"
+progressSaved: Dine svar gemmes automatisk
+backToInterview: Tilbage til interviewet
+resumeInterview: Genoptag interview
+preparingReview: Forbereder din gennemgang…
 showGuidance: Vis ændringer i vejledningen
 oneChange: 1 ændring
 changeCount: "{count} ændringer"
@@ -10,7 +25,7 @@ goal: Mål
 glossary: Ordliste
 previousWording: Tidligere formulering
 replacement: Ny formulering
-saveAndStop: Gem og stop
+saveAndStop: Gem vejledning og stop
 reviewSetup: Gennemgå produktopsætning
 confirmSetup: Bekræft opsætning
 reviewGuidance: Gennemgå projektets vejledning
@@ -37,8 +52,9 @@ plannedGlossary: Opret {path} til {audience}, når I definerer et begreb.
 referencePrinciples: Læs principperne i {path} for {audience}.
 referenceGoals: Læs målene i {path} for {audience}.
 referenceGlossary: Læs definitionerne i {path} for {audience}.
-stopped: Interviewet er stoppet
-saved: Du kan fortsætte, hvor du slap. Indsæt denne kommando i chatten.
+stopped: Fremskridt gemt
+saved: Indsæt denne kommando i chatten for at fortsætte.
+resumeQuestion: Indsæt denne kommando i chatten for at fortsætte ved spørgsmål {count}.
 copyResume: Kopiér kommandoen til at genoptage interviewet
 copied: Kommandoen er kopieret
 copyManually: Markér kommandoen, og kopiér den manuelt.
@@ -80,6 +96,7 @@ yes: Ja
 no: Nej
 accept: Acceptér
 enter: Enter
+backspace: Backspace
 other: Andet…
 otherLabel: Giv et andet svar
 submit: Send svar
@@ -122,6 +139,6 @@ completed: Beslutninger bekræftet
 conflict: Dette trin er ændret. Tjek det seneste svar, før du fortsætter.
 failed: Kunne ikke få forbindelse til BBQ. Prøv igen, eller genoptag interviewet i den oprindelige samtale.
 retry: Prøv igen
-paused: "{agent} har ikke været aktiv i et stykke tid. Brug {skill} i den oprindelige samtale for at fortsætte."
+paused: "{agent} kan fortsætte interviewet, når du sender {skill} i den oprindelige samtale."
 empty: Start med {bbq} og en idé eller et valg, du står over for. Brug {bbqSetup} til at oprette principper, mål og en ordliste eller {bbqReview} til at gennemgå dem. Brug {bbqPlan} til en plan i Markdown eller {bbqWithDocs} til en ordliste og beslutningsreferater.
 update: Opdater appen for at bruge BBQ-panelet.

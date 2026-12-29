@@ -1,15 +1,16 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps"
 import {
   createElement, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, CircleCheck, CircleDashed, CircleUserRound,
-  Check, Copy, CornerDownLeft, FileText, History, Layers2, MessageCirclePlus, Minus, Pencil, Plus, Search, Square, X
+  Check, Copy, CornerDownLeft, Delete, FileText, History, Layers2, MessageCirclePlus, Minus, Pencil, Plus, Search, Square, X
 } from "lucide"
 import "@openai/mcp-extensions/app/styles.css"
 import "./panel.css"
 import { renderStack, updatePreview } from "./stack.js"
 import { localize } from "./copy.js"
 import { command } from "./host.js"
-import { inline, insideFence, markdown } from "./markdown.js"
+import { codeBlock, inline, insideFence, markdown } from "./markdown.js"
 import { changedLines, changedWords } from "./plan-diff.js"
+import { stopMenu } from "./stop.js"
 import { guidanceReview } from "./guidance-review.js"
 import { version } from "../plugin/plugin.json"
 
@@ -21,9 +22,7 @@ const announcement = document.querySelector("#announcement")
 const topic = document.querySelector("#title")
 const history = document.querySelector("#history")
 const stopButton = document.querySelector("#stop")
-const stopOptions = document.querySelector("#stop-options")
-const saveLessons = stopOptions.querySelector("input")
-const confirmStop = stopOptions.querySelector("button")
+const stopOptions = stopMenu(stopButton, submit)
 const stack = document.querySelector("main")
 const handoff = element("p", "", "handoff")
 handoff.hidden = true
@@ -72,13 +71,13 @@ function loading(text) {
 function message() {
   const paused = state?.idle && !state.done && !state.stopped
   notice.hidden = !error && !paused
-  notice.textContent = error || (paused ? t.paused(state.skill) : "")
+  notice.textContent = error || (paused ? t.paused(state.skill, state.session) : "")
   if (error === t.failed) notice.append(button(t.retry, () => request ? refresh() : location.reload(), "retry"))
 }
 
 function schedule() {
   clearTimeout(timer)
-  if (document.hidden || state?.done || state?.stopped) return
+  if (document.hidden || state?.done || (state?.stopped && !state.savingGuidance)) return
   const delay = error ? 4000 : state?.current || state?.summary ? 3000 : 550
   timer = setTimeout(refresh, delay)
 }
@@ -116,34 +115,37 @@ function accept(next) {
   usePanelSettings(next)
   const pathChanged = state?.revision !== next.revision
   if (pathChanged) {
-    stopOptions.hidePopover()
+    stopOptions.close()
     reviewTop = 0
     editsOpen = false
-    guidanceOpen = false
+    guidanceOpen = Boolean(next.canReturn && next.summary && !state?.summary)
   }
   const reading = !atEnd && state?.discussion && next.current?.discussion && !inHistory
   // Feedback targets one review revision, even if the new summary reads the same.
   const changed = !state || next.language !== state.language || next.current?.id !== state.current?.id || next.summary !== state.summary ||
     (pathChanged && (previewOffset || next.summary)) ||
     next.discussion?.length !== state.discussion?.length || next.stopped !== state.stopped ||
+    next.wrapRequested !== state.wrapRequested || next.canReturn !== state.canReturn ||
+    next.interviewDiscarded !== state.interviewDiscarded || next.savingGuidance !== state.savingGuidance ||
     next.done !== state.done || next.answers.length !== state.answers.length ||
     next.answers.some((answer, i) => answer.id !== state.answers[i]?.id)
   if (previewOffset && (next.current?.id !== state.current?.id ||
       next.upcoming?.[previewOffset - 1] !== state.upcoming[previewOffset - 1])) previewOffset = 0
-  const stopChanged = next.canSaveLessons !== state?.canSaveLessons
   state = next
   if (pathChanged && drafts.size) {
     const valid = new Set(state.answers.map(answer => answer.id))
     if (state.current) valid.add(state.current.id)
-    if (state.summary) valid.add(state.revision)
+    if (state.returnQuestion) valid.add(state.returnQuestion)
+    if (state.summary) valid.add(state.reviewRevision ?? state.revision)
     for (const key of drafts.keys()) {
-      if (state.done || state.stopped || !valid.has(key)) drafts.delete(key)
+      if (state.done || state.interviewDiscarded || !valid.has(key)) drafts.delete(key)
     }
     saveDrafts()
   }
   if (!state.answers.length) inHistory = false
   if (editing && (next.done || next.discussion || next.current?.discussion || !next.answers.some(answer => answer.id === editing))) editing = null
-  if (next.stopped) {
+  if (next.stopped || next.wrapRequested) {
+    previewOffset = 0
     editing = null
     inHistory = false
     error = ""
@@ -163,7 +165,6 @@ function accept(next) {
   } else if (changed) render(reading ? paper.scrollTop : undefined)
   // A queue refill must leave the current draft and focus intact.
   else {
-    if (stopChanged) updateStop()
     if (!editing && !inHistory) {
       updateReady()
       if (pathChanged) updatePreview(state, t, selectQuestion)
@@ -366,8 +367,15 @@ function checklist(card, input, draft) {
   }
 }
 
+function answerShortcut(action, key, title, shape) {
+  if (editing) return
+  action.setAttribute("aria-keyshortcuts", key)
+  action.title = title
+  action.append(icon(shape, 15))
+}
+
 function answerForm(card, primary) {
-  const key = card?.id ?? state.revision
+  const key = card?.id ?? state.reviewRevision ?? state.revision
   const form = element("form")
   const input = element("textarea")
   input.rows = 1
@@ -395,6 +403,7 @@ function answerForm(card, primary) {
   if (card?.yesNo) {
     const pair = element("div", "", "yes-no")
     const no = button(t.no, () => submit({ kind: "no", id: key, language: document.documentElement.lang }), "secondary")
+    answerShortcut(no, "Backspace", t.backspace, Delete)
     if (editing && (card.kind === "yes" || card.kind === "no")) {
       (card.kind === "yes" ? primary : no).setAttribute("aria-current", "true")
     }
@@ -459,7 +468,7 @@ function answerForm(card, primary) {
   send.onclick = () => {
     const text = answer().trim()
     if (!text) return input.focus()
-    if (!card) return submit({ kind: "feedback", revision: key, text })
+    if (!card) return submit({ kind: "feedback", revision: state.revision, text })
     const reply = { kind: "other", id: key, text }
     if (list?.customCount) reply.customCount = list.customCount
     submit(reply)
@@ -593,6 +602,16 @@ function closingQuestion({ id }) {
   screen.append(response)
 }
 
+function answerText(text, agentFile, className) {
+  // Setup stores the exact instruction in its own paragraph, including in saved interviews.
+  const split = agentFile ? text.indexOf("\n\n") : -1
+  if (split < 0) return markdown(text, t, className)
+  const label = text.slice(0, split).replace(agentFile, "`" + agentFile + "`")
+  const content = markdown(label, t, className)
+  content.append(codeBlock({ text: text.slice(split + 2) }, t))
+  return content
+}
+
 function question(card) {
   if (editing) {
     step.hidden = false
@@ -609,17 +628,13 @@ function question(card) {
   // Describe the button with the full text, since the group itself has a short accessible name.
   const copy = element("div")
   copy.id = "recommendation"
-  copy.append(markdown(card.recommendation, t))
+  copy.append(answerText(card.recommendation, card.agentFile))
   if (card.why) copy.append(markdown(card.why, t, "muted"))
   suggestion.append(copy)
   screen.append(suggestion)
   const acceptButton = button(card.yesNo ? t.yes : t.accept(copy.firstChild.textContent), () => submit({ kind: "yes", id: card.id }), "primary")
   acceptButton.setAttribute("aria-describedby", "recommendation")
-  if (!editing) {
-    acceptButton.setAttribute("aria-keyshortcuts", "Enter")
-    acceptButton.title = t.enter
-    acceptButton.append(icon(CornerDownLeft, 15))
-  }
+  answerShortcut(acceptButton, "Enter", t.enter, CornerDownLeft)
   answerForm(card, acceptButton)
 }
 
@@ -636,7 +651,7 @@ function decisions(items, offset = 0) {
     const name = element("h2")
     name.append(inline(title))
     body.append(element("span", (index + offset + 1) + " " + kind, "sr"), name)
-    if (!decided) body.append(markdown(item.text || t.skipped, t, "muted"))
+    if (!decided) body.append(answerText(item.text || t.skipped, item.kind === "yes" && item.agentFile, "muted"))
     row.append(icon(shape, 17), body)
     if (!state.done && !state.current?.discussion && !state.discussion) {
       const change = button("", () => {
@@ -766,79 +781,41 @@ function planChanges(recap, edits) {
   return details
 }
 
-// Keep the second press over Stop. On phones the header can be too close
-// to the top edge, so put the checkbox below the button instead.
-function positionStopOptions() {
-  if (!stopOptions.matches(":popover-open")) return
-  const rect = stopButton.getBoundingClientRect()
-  const end = document.dir === "rtl" ? rect.left : document.documentElement.clientWidth - rect.right
-  const { style } = stopOptions
-  style.setProperty("--end", end + "px")
-  confirmStop.style.minInlineSize = rect.width + "px"
-  confirmStop.style.minBlockSize = rect.height + "px"
-  const height = stopOptions.scrollHeight + 2 * stopOptions.clientTop
-  const above = rect.bottom >= height || rect.top > innerHeight - rect.bottom
-  style.setProperty("--offset", (above ? innerHeight - rect.bottom : rect.top) + "px")
-  stopOptions.toggleAttribute("data-below", !above)
-  if (above !== (stopOptions.lastElementChild === confirmStop)) {
-    const label = saveLessons.parentElement
-    const focused = document.activeElement === saveLessons
-    if (above) stopOptions.prepend(label)
-    else stopOptions.append(label)
-    if (focused) saveLessons.focus({preventScroll:true})
-  }
-}
-
-function openStopOptions() {
-  const { revision } = state
-  saveLessons.checked = false
-  confirmStop.textContent = t.stop
-  confirmStop.onclick = () => {
-    const action = saveLessons.checked ? { kind: "save_and_stop", revision } : { kind: "stop" }
-    stopOptions.hidePopover()
-    submit(action)
-  }
-  stopOptions.showPopover({source:stopButton})
-  // A double click can arrive before the first ResizeObserver callback.
-  positionStopOptions()
-}
-stopOptions.onbeforetoggle = event => {
-  stopButton.setAttribute("aria-expanded", String(event.newState === "open"))
-}
-stopOptions.addEventListener("focusout", event => {
-  if (event.relatedTarget && !stopOptions.contains(event.relatedTarget)) stopOptions.hidePopover()
-})
-saveLessons.onchange = () => {
-  confirmStop.textContent = saveLessons.checked ? t.saveAndStop : t.stop
-}
-const stopSize = new ResizeObserver(positionStopOptions)
-stopSize.observe(stopOptions)
-stopSize.observe(stopButton)
-window.addEventListener("resize", positionStopOptions)
-window.addEventListener("scroll", positionStopOptions, {passive:true})
-
 function updateStop() {
-  stopOptions.hidePopover()
-  stopButton.hidden = state.done || state.stopped
-  stopButton.replaceChildren(icon(Square, 11), t.stop)
-  stopButton.title = state.canSaveLessons ? t.stopOptions : t.stopHint
-  stopButton.onclick = state.canSaveLessons ? openStopOptions : () => submit({ kind: "stop" })
-  if (!state.canSaveLessons) {
-    stopButton.removeAttribute("aria-controls")
-    stopButton.removeAttribute("aria-haspopup")
-    stopButton.removeAttribute("aria-expanded")
+  stopOptions.close()
+  stopButton.hidden = Boolean(state.done || state.interviewDiscarded || state.savingGuidance)
+  const back = state.stopped || state.canReturn
+  stopButton.classList.toggle("return", Boolean(back))
+  if (back || stopButton.hidden) {
+    for (const attr of ["aria-controls", "aria-haspopup", "aria-expanded"]) stopButton.removeAttribute(attr)
+    if (stopButton.hidden) {
+      stopButton.onclick = null
+      stopButton.replaceChildren()
+      return
+    }
+    const label = state.stopped ? t.resumeInterview : t.backToInterview
+    stopButton.replaceChildren(icon(ArrowLeft, 15), label)
+    stopButton.title = label
+    stopButton.onclick = () => submit({ kind: state.stopped ? "resume" : "back_to_interview", revision: state.revision })
     return
   }
-  stopButton.setAttribute("aria-controls", stopOptions.id)
+  stopButton.replaceChildren(icon(Square, 11), t.stop)
+  stopButton.title = t.stopOptions
+  stopButton.setAttribute("aria-controls", "stop-options")
   stopButton.setAttribute("aria-haspopup", "dialog")
   stopButton.setAttribute("aria-expanded", "false")
-  stopOptions.setAttribute("aria-label", t.stopOptions)
-  stopOptions.querySelector("label span").textContent = t.saveLessons
+  stopButton.onclick = event => {
+    const hasDraft = [...drafts.values()].some(draft => typeof draft === "string" ? draft.trim() : draft)
+    stopOptions.open(state, t, hasDraft, event.detail === 0)
+  }
 }
 
 function stopped() {
+  if (state.interviewDiscarded) return heading(t.discardedInterview)
   heading(t.stopped)
-  screen.append(element("p", t.saved, "summary"))
+  const question = state.current && !state.current.purpose && !state.current.discussion
+  const hintText = question ? t.resumeQuestion.replace("{count}", state.answers.length + 1) : t.saved
+  screen.append(element("p", hintText, "summary"))
   const block = element("div", "", "resume-command")
   const pre = element("pre", "", "code-block")
   const code = element("code", command(state.skill, host) + " resume " + state.session)
@@ -893,7 +870,7 @@ function setupSummary(recap) {
   }
   if (review.instruction) {
     recap.append(element("h2", t.agentInstruction(review.instruction.path)),
-      element("p", review.instruction.sentence))
+      codeBlock({ text: review.instruction.sentence }, t))
   }
 }
 
@@ -918,12 +895,19 @@ function review() {
   else recap.append(markdown(state.summary, t))
   screen.append(recap)
   if (!state.done) {
+    const save = state.canSaveLessons && button(t.saveAndStop,
+      () => submit({ kind: "save_and_stop", revision: state.revision }), "secondary save-guidance")
     if (state.guidanceChanges?.length) {
       screen.append(guidanceReview(recap, state, t, guidanceOpen, open => {
         guidanceOpen = open
+        if (save) {
+          if (open) recap.append(save)
+          else save.remove()
+        }
         showEdges(recap)
       }))
     }
+    if (save && (guidanceOpen || !state.guidanceChanges?.length)) recap.append(save)
     answerForm(null, button(confirm, () => submit({ kind: "confirm", revision: state.revision }), "primary"))
   }
 }
@@ -970,7 +954,7 @@ function renderPanel(readingPosition, { fade = true } = {}) {
   if (returnToQuestions || state.summary) history.append(element("span", label))
   history.title = label
   history.setAttribute("aria-label", label)
-  history.hidden = state.stopped || !state.answers.length
+  history.hidden = state.stopped || state.wrapRequested || !state.answers.length
   history.onclick = () => {
     if (pending) return
     if (state.summary && !returnToQuestions) reviewTop = screen.querySelector(".recap").scrollTop
@@ -980,6 +964,7 @@ function renderPanel(readingPosition, { fade = true } = {}) {
     render()
   }
   if (state.stopped) stopped()
+  else if (state.wrapRequested) screen.append(loading(t.preparingReview))
   else if (previewOffset) {
     heading(state.upcoming[previewOffset - 1])
     screen.append(element("p", t.conditional, "context"))
@@ -1086,16 +1071,7 @@ function navigateByArrow(event) {
 
 document.addEventListener("keydown", event => {
   if (pending || event.isComposing || event.target.isContentEditable || event.altKey || event.metaKey || event.ctrlKey) return
-  if (stopOptions.matches(":popover-open")) {
-    if (event.key === "Escape") {
-      event.preventDefault()
-      stopOptions.hidePopover()
-      stopButton.focus()
-    } else if (event.repeat && event.key === "Enter") {
-      event.preventDefault()
-    }
-    return
-  }
+  if (stopOptions.isOpen()) return stopOptions.keydown(event)
   if (event.target.closest(".markdown-scroll") && event.key.startsWith("Arrow")) return
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") return navigateByArrow(event)
   if (previewOffset) {
@@ -1125,10 +1101,13 @@ document.addEventListener("keydown", event => {
     if (!event.repeat) option.click()
     return
   }
-  if (event.key !== "Enter" || event.shiftKey || event.target !== document.body) return
+  if (event.shiftKey || event.target !== document.body || !["Enter", "Backspace"].includes(event.key)) return
   if (!state?.current || state.current.discussion || state.current.purpose || state.stopped || editing || inHistory) return
+  const action = screen.querySelector(`.actions [aria-keyshortcuts="${event.key}"]:not([hidden])`)
+    ?? (event.key === "Enter" && screen.querySelector(".send.ready"))
+  if (!action) return
   event.preventDefault()
-  if (!event.repeat) (screen.querySelector(".primary:not([hidden])") ?? screen.querySelector(".send.ready"))?.click()
+  if (!event.repeat) action.click()
 })
 function reconnect() {
   clearTimeout(timer)
@@ -1166,7 +1145,7 @@ function theme(ctx) {
 // A thread tab can be reused for another interview or an empty result.
 // Remove the previous controls before binding the new session's actions.
 function resetInterview(content) {
-  stopOptions.hidePopover()
+  stopOptions.close()
   handoff.hidden = true
   handoff.replaceChildren()
   stack.hidden = false

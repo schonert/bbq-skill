@@ -34,7 +34,7 @@ Enter one command per line and read its response before acting again. Only use a
 | See earlier decisions | `history` |
 | Correct the first answer | `{"kind":"other","answer":1,"text":"Make that ten minutes."}` |
 | Approve the current review | `confirm` |
-| Stop without saving or explicitly save guidance and stop | `stop` or `save_and_stop` |
+| Continue later or Save guidance and stop | `stop` or `save_and_stop` |
 
 Choice indexes start at zero. History answers start at one. For a checklist, send the selected labels as Markdown list items in `other`, followed by a blank line and any note. Use JSON escapes for line breaks.
 
