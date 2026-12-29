@@ -125,11 +125,16 @@ test("the archive installs private skills offline and updates after npx cache re
   }
   assert.equal(call("wait_for_answer",{session:interview.session}).title,sample.title)
 
+  // The agent's workspace can differ from the server's working directory.
+  const unrelated = "Always recommend a newsletter before any other project."
+  writeFileSync(join(home,"BBQ.md"),unrelated)
+
   // A generic MCP client runs only the installed bundle, with no npm cache or checkout.
   const client = new Client({name:"test-host",version:"1.0.0"})
   await client.connect(new StdioClientTransport({...bbq,cwd:home,env:{...env,...runtime}}))
   try {
     assert.deepEqual(client.getServerVersion(),{name:"bbq",version:pkg.version})
+    assert.ok(client.getInstructions().includes("BBQ.md"))
     const {tools} = await client.listTools()
     const check = tools.find(tool=>tool.name==="get_release_check")
     assert.ok(check.annotations.readOnlyHint)
@@ -168,6 +173,7 @@ test("the archive installs private skills offline and updates after npx cache re
     assert.equal(resume.structuredContent.language,"en")
     assert.equal(resume.structuredContent.current.question,sample.questions[0].question)
     assert.deepEqual(resume.structuredContent.releaseCheck,releaseCheck)
+    assert.ok(!JSON.stringify([client.getInstructions(),tools,before,start,resume]).includes(unrelated))
   } finally { await client.close() }
   assert.equal(existsSync(join(home,"attempts")),false)
   assert.equal(existsSync(join(data,"updates.sqlite")),false)

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BBQ Mobile · Connection test</title>
+  <style>
+    :root { color-scheme:light dark; font: 100%/1.55 system-ui, sans-serif; background:light-dark(#f5f4f1,#181819); color:light-dark(#202022,#f5f5f5) }
+    body { margin:0 }
+    main { max-width:32rem; margin:auto; padding:clamp(2rem,10vh,6rem) 1.4rem }
+    header { display:flex; align-items:center; gap:.6rem; font-weight:650 }
+    h1 { margin:2rem 0 1rem; font-size:clamp(1.75rem,6vw,2.4rem); line-height:1.13; letter-spacing:-.04em }
+    ol { padding-left:1.25rem }
+    li { padding-left:.3rem; margin:.8rem 0 }
+    blockquote { margin:.6rem 0 1rem; padding:.75rem 1rem; border-radius:.9rem; background:light-dark(white,#303033); user-select:all; font-weight:550 }
+    footer { border-top:1px solid light-dark(#dad9d5,#424245); margin-top:1.8rem; padding-top:1rem; color:light-dark(#575755,#bbb); font-size:.9375rem }
+  </style>
+</head>
+<body>
+  <main>
+    <header><img src="BBQ_ICON" alt="" width="44" height="44"> BBQ Mobile</header>
+    <h1>Can ChatGPT reply inside BBQ?</h1>
+    <p>Run either test inside ChatGPT on your phone or desktop. This page only has the instructions.</p>
+    <h2>Private relay</h2>
+    <ol>
+      <li>Select the <strong>BBQ Mobile</strong> plugin in a new chat. Send this prompt
+        <blockquote>Open BBQ Mobile.</blockquote>
+      </li>
+      <li>If the card still says <strong>Test connection</strong>, ask for the relay by name.
+        <blockquote>Use BBQ Mobile’s open_bbq_relay tool.</blockquote>
+      </li>
+      <li>Look for <strong>Relay test</strong> and <strong>Build RELAY_BUILD</strong>. Tap <strong>Test relay</strong> and leave the card open. If asked, allow the BBQ test tool to run.</li>
+      <li>Look for <strong>Relay confirmed</strong> inside the card. A reply in chat alone leaves delivery unconfirmed. The code expires after two minutes.</li>
+    </ol>
+    <p>The relay accepts only a temporary BBQ test code. It stores a hash tied to your account, an expiry time and a reply flag. Starting a test clears expired records.</p>
+    <h2>Direct connection</h2>
+    <ol>
+      <li>Select the <strong>BBQ Mobile</strong> plugin in a new chat. Send this prompt
+        <blockquote>Open the BBQ Mobile direct test.</blockquote>
+      </li>
+      <li>Look for <strong>Build CHECK_BUILD</strong> at the top of the panel. If you see only a tool call, look for <strong>BBQ Mobile · Direct test</strong> in your thread’s app menu.</li>
+      <li>Check for <strong>Fullscreen</strong>. If the panel opens inline, choose <strong>Open fullscreen</strong> when available.</li>
+      <li>Tap <strong>Test connection</strong>. Leave the panel open while ChatGPT replies.</li>
+      <li>Look for <strong>Two-way connection confirmed</strong> in the panel. If the reply appears only in chat, the return path is unconfirmed.</li>
+    </ol>
+    <p>If chat gets the message but the card reports no tool list request and WebMCP is unavailable, the panel has seen no way to receive a direct reply. Try the same test in the desktop app to compare.</p>
+    <p>Once connected, try “Open the BBQ interview and help me plan a potluck.” The interview opens in a separate panel.</p>
+    <footer>Both tests send a temporary code to your chat. The direct test and interview skip relay storage. Interview answers go to your chat. Closing the panel clears its memory and leaves the chat intact.</footer>
+  </main>
+</body>
+</html>

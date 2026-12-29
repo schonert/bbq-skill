@@ -6,7 +6,9 @@ allowed-tools: mcp__bbq__*
 
 # BBQ with Docs
 
-Follow the [panel instructions](../../plugin/skills/interview/SKILL.md) with `skill` set to `bbq-with-docs`. They load BBQ’s private `grilling` and `domain-modeling` dependencies for both new and resumed interviews. Resolve this folder’s symlink first if needed.
+Follow the [panel instructions](../../plugin/skills/interview/SKILL.md) with `skill` set to `bbq-with-docs`. Resolve this folder’s symlink first if needed.
+
+On start and resume, load BBQ’s private `grilling` and `domain-modeling` skills and [check both `BBQ.md` locations](../../plugin/skills/interview/SKILL.md#custom-interview-instructions). **Follow the applicable instructions when choosing questions and recommending answers.**
 
 Use `domain-modeling` for terminology, glossary entries and decision records. Follow the user’s documentation conventions. If the destination is unclear, establish it through the panel before writing. Keep the next question available while documenting settled decisions.
 

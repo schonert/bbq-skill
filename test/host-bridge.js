@@ -6,12 +6,18 @@ window.mount = async (view, result, profile) => {
   frame.setAttribute("sandbox", "allow-scripts")
   frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0"
   document.body.replaceChildren(frame)
-  const trace = window.trace = { calls: [], messages: [], proxyCalls: 0, violations: [] }
+  const trace = window.trace = { calls: [], messages: [], proxyCalls: 0, violations: [], toolUpdates: 0 }
   const options = {serverTools:{}}
   if (profile !== "no-message") options.message = { text:{} }
-  const bridge = new AppBridge(null, {name:"BBQ laboratory",version:"1.0.0"}, options, {
-    hostContext:{theme:"light",locale:"en-US",displayMode:"fullscreen"}
-  })
+  const inline = profile === "expand" || profile === "stay-inline"
+  const hostContext = { theme:"light", locale:"en-US", displayMode:inline ? "inline" : "fullscreen",
+    availableDisplayModes:["inline","fullscreen"] }
+  const bridge = new AppBridge(null, {name:"BBQ laboratory",version:"1.0.0"}, options, {hostContext})
+  if (inline) bridge.onrequestdisplaymode = async ({mode}) => {
+    if (profile === "stay-inline") return {mode:"inline"}
+    bridge.setHostContext({...hostContext, displayMode:mode, safeAreaInsets:{top:124,bottom:24,left:0,right:0}})
+    return {mode}
+  }
   bridge.oncalltool = async params => {
     trace.proxyCalls++
     return window.toServer(params)
@@ -27,7 +33,7 @@ window.mount = async (view, result, profile) => {
       await bridge.sendToolInput({arguments:{}})
       await bridge.sendToolResult(result)
       // No app-tool discovery is a host behavior, not a handshake flag.
-      if (profile !== "no-tools") {
+      if (trace.capabilities.tools && profile !== "no-tools" && !inline) {
         const { tools } = await bridge.listTools({})
         window.runTool = async (name,args) => {
           if (!tools.some(t=>t.name===name)) throw new Error("Missing tool "+name)
@@ -40,7 +46,9 @@ window.mount = async (view, result, profile) => {
   }
   const source = frame.contentWindow
   addEventListener("message",e=>{
-    if(e.source===source && e.data?.violation) trace.violations.push(e.data.violation)
+    if(e.source!==source) return
+    if(e.data?.violation) trace.violations.push(e.data.violation)
+    if(e.data?.method==="notifications/tools/list_changed") trace.toolUpdates++
   })
   await bridge.connect(new PostMessageTransport(source,source))
   frame.srcdoc = view

@@ -839,7 +839,6 @@ export function openMemoryPanel(interact) {
       error = ""
       accept(view)
     },
-    waiting(text) { screen.replaceChildren(element("p", text, "note")) },
     notify(text) {
       error = text
       message()

@@ -6,7 +6,9 @@ allowed-tools: mcp__bbq__*
 
 # BBQ
 
-Follow the [panel instructions](../../plugin/skills/interview/SKILL.md) with `skill` set to `bbq`. They load BBQ’s private `grilling` dependency for both new and resumed interviews. Resolve this folder’s symlink first if needed.
+Follow the [panel instructions](../../plugin/skills/interview/SKILL.md) with `skill` set to `bbq`. Resolve this folder’s symlink first if needed.
+
+On start and resume, load BBQ’s private `grilling` skill and [check both `BBQ.md` locations](../../plugin/skills/interview/SKILL.md#custom-interview-instructions). **Follow the applicable instructions when choosing questions and recommending answers.**
 
 Leave the user's files untouched throughout the interview, corrections and review. Do not offer to write documentation or carry out the plan.
 

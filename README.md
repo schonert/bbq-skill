@@ -67,6 +67,25 @@ Choose a skill using your agent’s usual syntax and tell it what you’re think
 
 With `bbq-with-docs`, Matt’s [`domain-modeling` skill][domain-modeling] helps your agent clarify terminology, update your glossary and identify decisions worth recording. The agent follows your documentation conventions, including architecture decision records (ADRs) where applicable.
 
+### Guide recommendations with `BBQ.md`
+
+Create a `BBQ.md` file to tell your agent what to ask about and how to weigh trade-offs. Here’s one for the supper club.
+
+```md
+- Ask about the host’s workload before planning the menu.
+- Prefer a one-time experiment over a recurring commitment.
+- Explain what would change your recommendation.
+```
+
+Your agent might recommend trying one dinner and waiting until a second host volunteers before setting a monthly schedule.
+
+Both skills look in two places when you start or resume an interview.
+
+- Use `~/.config/bbq/BBQ.md` for personal defaults across interviews.
+- For local preferences, put `BBQ.md` in your project root or a subfolder. The agent uses the nearest one on the path from your working directory to the project root. Outside a project, it checks just the working directory.
+
+Local preferences override personal defaults. Your instructions and answers take priority over both. The agent skips files it can’t read. Neither file counts as approval to write a decision record.
+
 ### Panel language
 
 Your agent can match the panel controls to your conversation in English (`en`) or [Danish (`da`)](docs/danish.png). You can also ask for a specific panel language when you start or resume. BBQ saves that choice with the interview. Changing the controls leaves your questions and answers as written.
@@ -159,7 +178,7 @@ The tests rebuild the plugin and exercise the session store, MCP tools, panel, b
 
 Use `npm run pack:standalone` on a supported platform, then `npm run test:standalone`. The build verifies the pinned [Thinpack](https://github.com/thinpack-js/thinpack.js) compiler and packs the local MCP server, panel, installer and skill files into `release/bbq`. Set `THINPACK_ARCHIVE` to the matching compiler archive to reuse a local copy. The standalone tests use a temporary home and simulated GitHub downloads.
 
-The local server and the experimental `release/bbq-panel-VERSION.html` share the interview engine, commands and UI. The experimental resource requires a host that supports tools registered by the view. It holds a single interview in memory, loses it on reload and can send decisions to the chat provider. The test uses an SDK bridge with a simulated host. This resource is separate from the existing local browser fallback and the scripted website demos.
+The [experimental hosted panel](docs/hosted.md) shares the local interview engine, commands and UI. Test a direct reply inside the panel or send a temporary test code through a private relay. The interview runs separately in memory. Reloading clears it.
 
 Run `npm run site` to build the GitHub Pages site with the current panel. The [site guide](site/README.md) explains how to add a persona, preview the site and test the demos.
 
@@ -184,7 +203,7 @@ If Playwright reports missing system libraries on Linux, `npx playwright install
 
 ### Publish a release
 
-Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.15.1`.
+Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.16.0`.
 
 ```sh
 tag="v$(node -p "require('./package.json').version")"

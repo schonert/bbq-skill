@@ -21,7 +21,7 @@ await rm(out + "/grill.cjs", { force: true })
 
 
 // Experimental resource for clients that support tools provided by the view.
-const hosted = await buildPanel("src/hosted/hosted.js")
+const hosted = await buildPanel("src/hosted/hosted.js", { hosted: true })
 if (hosted.inputs.includes("src/interview.js")) throw new Error("The browser build must not load SQLite.")
 const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; font-src data:; img-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'">'
 await mkdir("release", { recursive: true })

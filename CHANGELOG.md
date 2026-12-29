@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.16.0
+
+- Both skills now follow personal and project `BBQ.md` instructions when starting or resuming an interview. Project instructions take priority over personal defaults, and your answers take priority over both.
+- BBQ Mobile now opens the relay test by default. Ask for the direct test by name to open the original panel.
+- Added an opt-in BBQ Mobile relay test. A short-lived code checks whether a reply can reach the original panel through the private server. The direct test and interview stay separate.
+- Added a direct connection test to BBQ Mobile. It shows the display mode and tool discovery status and verifies a reply in the same card. The interview opens separately and both launchers take no input.
+- Fixed BBQ Mobile card loading by returning the required MCP cache fields and keeping the original panel address available to saved cards.
+- Exposed the same in-memory interview commands through WebMCP in expanded views on supporting hosts.
+- Gave each BBQ Mobile panel a fresh address when its contents change. The direct test shows its build number so you can spot a cached card.
+- Set explicit Codex display preferences for the inline test and fullscreen interview. The test can still expand and now leaves space for the phone’s fullscreen header.
+
 ## 0.15.1
 
 - Fixed how BBQ finds custom installations and refreshes the Codex plugin when a directory is a symlink, including on macOS.

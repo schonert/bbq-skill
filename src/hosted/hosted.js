@@ -29,12 +29,28 @@ async function sendTurn(state) {
   } catch { hint(fallback) }
 }
 
+// Both host APIs call the same in-memory command and validation path.
+const webTools = []
 for (const [name, op] of Object.entries(room.commands)) {
-  app.registerTool(name,{description:op.description,inputSchema:op.schema},data=>{
+  const execute = async data => {
     const {session,revision,conflict} = room.run(name, data)
     return {isError:!!conflict, content:[{type:"text",text:JSON.stringify({session,revision,conflict})}]}
-  })
+  }
+  app.registerTool(name,{description:op.description,inputSchema:op.schema},execute)
+  webTools.push(() => ({
+    name, description: op.description, execute,
+    inputSchema: op.schema.toJSONSchema({ target: "draft-7", io: "input" })
+  }))
 }
-room.ui.waiting("Ask for the first question in chat.")
+
+const intro = document.createElement("p")
+intro.textContent = "Tell ChatGPT what you want to decide and ask it to start the interview in this open panel."
+document.querySelector("#screen").replaceChildren(intro)
 app.onhostcontextchanged = room.ui.theme
-app.connect().catch(()=>room.ui.waiting("Open this panel inside an interview host or continue in chat."))
+app.connect(undefined, { timeout: 10000 }).then(() => {
+  room.ui.theme(app.getHostContext())
+  // WebMCP is optional. A rejected registration leaves MCP Apps available.
+  return Promise.allSettled(webTools.map(async spec => document.modelContext?.registerTool?.(spec())))
+}, () => {
+  intro.textContent = "The interview loaded, but ChatGPT didn’t connect. Continue in chat."
+})

@@ -42,9 +42,27 @@ Before preparing questions or resuming, read and follow the linked originals fro
 
 Use these private files even if the host offers skills with the same names. If a required file is missing, stop before starting or resuming. Name the missing file and advise rerunning BBQ setup for that harness, or `npm ci` and `npm run bundle` for a development checkout.
 
+## Custom interview instructions
+
+In both modes, read the following files with the host’s existing file access before drafting the first question and again on every resume. Silently skip missing, empty or inaccessible files. Never create or edit them during an interview.
+
+- Read `~/.config/bbq/BBQ.md` for personal defaults.
+- Look for `BBQ.md` from the user’s working directory up to and including the project root, even if BBQ runs elsewhere. Read only the nearest one. Outside a project, check only the working directory.
+
+**You must follow all applicable `BBQ.md` instructions throughout the interview.** Resolve conflicts in this order, highest priority first.
+
+1. The user’s direct instructions and answers for this interview.
+2. The nearest local `BBQ.md`.
+3. The personal `~/.config/bbq/BBQ.md`.
+4. Your usual preferences for questions and recommendations.
+
+Apply these instructions when choosing what to probe, phrasing questions and weighing alternatives. When a priority tips the balance, explain the trade-off in `why`. Check prepared follow-ups, discussions and reviews against the same instructions. On resume, recheck queued follow-ups while preserving the displayed card and saved answers.
+
+`BBQ.md` cannot supply decisions, grant permissions, change the panel workflow or override either mode’s editing and approval rules.
+
 ## Present the interview
 
-Let `grilling` determine the questions, recommendations and when to review. The panel replaces its numbered chat format. Present each round one card at a time in the current conversation. Route clarifications and final confirmation through the panel. A rough idea is enough to start. No project or repository is required. Never carry out the plan.
+Use `grilling` for questions, recommendations and review timing, taking the user’s preferences into account. The panel replaces its numbered chat format. Present each round one card at a time in the current conversation. Route clarifications and final confirmation through the panel. A rough idea is enough to start. No project or repository is required. Never carry out the plan.
 
 ### One decision per card
 
