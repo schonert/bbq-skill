@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.19.0
+
 - Added product setup in chat with `$bbq setup`. Review the team’s principles, goals and evidence, choose which files BBQ manages and optionally point other agents to shared guidance.
 - Plan and docs interviews can save principles and goals after confirmation or when stopping early. Press **Stop** twice in the same spot, or check **Save principles and goals** and press **Save and stop**. The button grows to fit on desktop and fills the popover on mobile. Stop stays in place after typing on short screens. Copy the resume command to continue later. Ordinary interviews stay read-only.
 - Added optional No and Yes buttons for simple permissions and enlarged recommendation text. Setup asks whether to share goals and principles with other agents, keep them in BBQ or skip tracking them. It then returns to the original request or closes without repeating the review.

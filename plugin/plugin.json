@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "bbq",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "Teach your agents how you make decisions. Turn product trade-offs into principles and goals through interactive interviews.",
   "extensions": {
     "com.openai": {

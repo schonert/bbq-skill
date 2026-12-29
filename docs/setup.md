@@ -36,7 +36,7 @@ Use Node.js 24+, npm, Git and tar. The launcher checks GitHub’s SHA-256 digest
 
 On macOS 12 or later, download `bbq-VERSION-darwin-universal.zip` and `SHA256SUMS` from the same [GitHub release](https://github.com/schonert/bbq-skill/releases). Compare the ZIP’s `shasum -a 256` output with its entry in `SHA256SUMS`. Unzip it and run `./bbq setup` from the extracted folder in Terminal. Apple Silicon and Intel Macs use the same ZIP. The launcher runs the matching program in a private temporary directory and setup installs that native program. The launcher has no Developer ID signature or notarization, so macOS may block it.
 
-Download the matching `bbq-VERSION-PLATFORM-ARCH.gz` and `SHA256SUMS` from the same release. Verify the compressed file against the listed digest, decompress with `gzip -dc FILE.gz > bbq`, run `chmod +x bbq`, then run `./bbq setup` or `./bbq apply-update`. An offline Node install needs only Node and npm. For example, run `npx --offline ./bbq-skill-0.18.0.tgz setup` with your archive’s filename.
+Download the matching `bbq-VERSION-PLATFORM-ARCH.gz` and `SHA256SUMS` from the same release. Verify the compressed file against the listed digest, decompress with `gzip -dc FILE.gz > bbq`, run `chmod +x bbq`, then run `./bbq setup` or `./bbq apply-update`. An offline Node install needs only Node and npm. For example, run `npx --offline ./bbq-skill-0.19.0.tgz setup` with your archive’s filename.
 
 All methods install a persistent copy at `~/.local/share/bbq/current`. Set `BBQ_HOME` to change the parent directory and use the same setting for future updates. Keep your notes and session data outside the managed `current` and `previous` directories. Deleting the download or clearing the npm cache is safe.
 
@@ -147,7 +147,7 @@ To continue a saved interview, use `$bbq resume SESSION_ID`, `$bbq-a-plan-docume
 
 ## Update or remove
 
-Ask your agent for `bbq update`, or run `bbq update` in a terminal on the machine running the standalone package. For either package you can run `npx github:schonert/bbq-skill update`. If you saved the installer, you can rerun it with `bash install.sh update`. For an offline Node update use `npx --offline ./bbq-skill-0.18.0.tgz update` with the new archive’s filename.
+Ask your agent for `bbq update`, or run `bbq update` in a terminal on the machine running the standalone package. For either package you can run `npx github:schonert/bbq-skill update`. If you saved the installer, you can rerun it with `bash install.sh update`. For an offline Node update use `npx --offline ./bbq-skill-0.19.0.tgz update` with the new archive’s filename.
 
 The updater stages a complete release, verifies the private skills and checks a new standalone executable before switching. All three skills, the workflow, the server and the panel move together. BBQ refreshes enabled Codex plugins registered by this installation. Restart running BBQ servers and open a fresh conversation. Saved interviews stay in the [session directory](../README.md#session-data).
 
