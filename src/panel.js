@@ -1,12 +1,14 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps"
 import {
-  createElement, ArrowLeft, ArrowRight, ArrowUp, CircleCheck, CircleDashed, CircleUserRound,
-  CornerDownLeft, History, Layers2, MessageCirclePlus, Pencil, Search, Square
+  createElement, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, CircleCheck, CircleDashed, CircleUserRound,
+  CornerDownLeft, FileText, History, Layers2, MessageCirclePlus, Minus, Pencil, Plus, Search, Square
 } from "lucide"
 import "@openai/mcp-extensions/app/styles.css"
 import "./panel.css"
 import { renderStack, updatePreview } from "./stack.js"
 import { localize } from "./copy.js"
+import { inline, insideFence, markdown } from "./markdown.js"
+import { changedLines, changedWords } from "./plan-diff.js"
 import { version } from "../plugin/plugin.json"
 
 let locale = navigator.language, host, language
@@ -22,7 +24,7 @@ const step = document.querySelector("#step")
 let state, request, latestRequest, timer, editing, pending = false, inHistory = false, error = ""
 let drafts = new Map(), draftStorage, fieldSize
 let previewOffset = 0
-let historyQuery = "", historyTop = 0, reviewTop = 0
+let historyQuery = "", historyTop = 0, reviewTop = 0, editsOpen = false
 
 function icon(shape, size = 16) {
   return createElement(shape, { width: size, height: size, "aria-hidden": true })
@@ -42,7 +44,8 @@ function button(label, fn, cls = "quiet") {
   return b
 }
 function heading(text, parent = screen) {
-  const h = element("h1", text)
+  const h = element("h1")
+  h.append(inline(text))
   h.tabIndex = -1
   parent.append(h)
 }
@@ -100,7 +103,10 @@ function accept(next) {
   if (!state || next.session !== state.session) drafts = loadDrafts(next.session)
   usePanelSettings(next)
   const pathChanged = state?.revision !== next.revision
-  if (pathChanged) reviewTop = 0
+  if (pathChanged) {
+    reviewTop = 0
+    editsOpen = false
+  }
   const reading = !atEnd && state?.discussion && next.current?.discussion && !inHistory
   // Feedback targets one review revision, even if the new summary reads the same.
   const changed = !state || next.language !== state.language || next.current?.id !== state.current?.id || next.summary !== state.summary ||
@@ -189,6 +195,40 @@ async function interact(input) {
   }
 }
 
+// A checklist is one editable Other answer. The first paragraph contains the
+// selected labels, followed by any details. Drafts and history use the same text.
+function checklist(options, input) {
+  const field = element("fieldset", "", "checklist")
+  field.append(element("legend", t.checklist))
+  const bullets = options.map(option => "- " + option)
+  const [first, ...notes] = input.value.split("\n\n")
+  const lines = first.split("\n")
+  const restoring = first && first === bullets.filter(line => lines.includes(line)).join("\n")
+  if (restoring) input.value = notes.join("\n\n")
+  const checks = options.map((option, i) => {
+    const label = element("label")
+    const check = element("input")
+    check.type = "checkbox"
+    check.checked = restoring && lines.includes(bullets[i])
+    check.onchange = () => input.oninput()
+    const text = element("span")
+    text.append(inline(option))
+    label.append(check, text)
+    field.append(label)
+    return check
+  })
+  screen.append(field)
+  return () => {
+    const checked = bullets.filter((_, i) => checks[i].checked)
+    const selected = checked.length ? checked.join("\n") + "\n\n" : ""
+    const remaining = 8000 - selected.length - input.value.length
+    checks.forEach((check, i) => {
+      check.disabled = !check.checked && remaining < bullets[i].length + (selected ? 1 : 2)
+    })
+    return selected
+  }
+}
+
 function answerForm(card, primary) {
   const key = card?.id ?? state.revision
   const form = element("form")
@@ -204,6 +244,9 @@ function answerForm(card, primary) {
   if (card) input.id = "other"
   input.setAttribute("aria-keyshortcuts", "ArrowUp")
   input.value = drafts.get(key) ?? (card?.kind === "other" ? card.text : "")
+  const updateChecklist = card?.checklist && checklist(card.checklist, input)
+  let selected = ""
+  const answer = () => selected + input.value
   const send = element("button", "", "send")
   send.append(icon(ArrowUp, 17))
   // Sandboxed MCP panels can block native form submissions before the submit event.
@@ -223,8 +266,19 @@ function answerForm(card, primary) {
     input.style.height = input.scrollHeight + "px"
   }
   const updateForm = () => {
+    if (updateChecklist) {
+      selected = updateChecklist()
+      input.placeholder = selected ? t.details : t.other
+      input.setAttribute("aria-label", selected ? t.details : label)
+      input.maxLength = 8000 - selected.length
+      primary.hidden = Boolean(selected)
+    }
+    const example = /^ {0,3}(`{3,}|~{3,})/m.test(input.value)
+    input.classList.toggle("writing-code", example)
+    input.spellcheck = !example
+    input.setAttribute("enterkeyhint", example ? "enter" : "send")
     fitText()
-    const ready = Boolean(input.value.trim())
+    const ready = Boolean(answer().trim())
     if (!card) primary.disabled = ready
     send.disabled = !card && !ready
     send.tabIndex = ready ? 0 : -1
@@ -233,9 +287,9 @@ function answerForm(card, primary) {
     send.setAttribute("aria-label", send.title)
   }
   input.oninput = () => {
-    drafts.set(key, input.value)
-    saveDrafts()
     updateForm()
+    drafts.set(key, answer())
+    saveDrafts()
     if (card?.discussion) scrollChatToBottom()
   }
   updateForm()
@@ -250,12 +304,13 @@ function answerForm(card, primary) {
   fieldSize.observe(input)
   input.onkeydown = event => {
     if (event.key !== "Enter" || event.shiftKey || event.isComposing) return
+    if (!event.metaKey && !event.ctrlKey && insideFence(input)) return
     event.preventDefault()
     if (!event.repeat) send.click()
   }
   form.onsubmit = event => event.preventDefault()
   send.onclick = () => {
-    const text = input.value.trim()
+    const text = answer().trim()
     if (!text) return input.focus()
     submit(card ? { kind: "other", id: key, text } : { kind: "feedback", revision: key, text })
   }
@@ -309,7 +364,7 @@ function chatMessage(turn) {
   // Older chats put the explanation in context and the follow-up in question.
   for (const text of [turn.context, turn.question]) {
     if (!text) continue
-    for (const paragraph of text.split(/\n\s*\n/)) prompt.append(element("p", paragraph))
+    prompt.append(markdown(text, t))
   }
   return prompt
 }
@@ -318,7 +373,7 @@ function agreementNote(answer) {
   const note = element("div", "", "agreement")
   note.setAttribute("role", "group")
   note.setAttribute("aria-label", t.agreed)
-  note.append(icon(CircleCheck, 17), element("p", answer.text))
+  note.append(icon(CircleCheck, 17), markdown(answer.text, t))
   return note
 }
 
@@ -330,7 +385,7 @@ function transcript(turns) {
     const reply = element("div", "", "reply")
     reply.setAttribute("role", "group")
     reply.setAttribute("aria-label", t.you)
-    reply.append(element("p", turn.reply))
+    reply.append(markdown(turn.reply, t))
     thread.append(prompt, reply)
   }
   return thread
@@ -367,8 +422,9 @@ function discussion(turns, card) {
 }
 
 function closingQuestion({ id }) {
+  const plan = state.skill === "bbq-a-plan-document"
   heading(t.closingQuestion)
-  screen.append(element("p", t.closingHint, "context"))
+  screen.append(element("p", plan ? t.planClosingHint : t.closingHint, "context"))
   const response = element("div", "", "response")
   const actions = element("div", "", "actions closing")
   const more = button(t.keepGoing, () => submit({ kind: "continue", id, language: document.documentElement.lang }), "secondary")
@@ -376,7 +432,7 @@ function closingQuestion({ id }) {
   more.title = t.keepGoingHint
   const wrapUp = button(t.wrapUp, () => submit({ kind: "wrap_up", id }), "primary")
   wrapUp.append(icon(ArrowRight, 17))
-  wrapUp.title = t.review
+  wrapUp.title = plan ? t.reviewPlan : t.review
   actions.append(more, wrapUp)
   response.append(actions)
   screen.append(response)
@@ -391,21 +447,23 @@ function question(card, mobile) {
     } else screen.append(element("p", label, "muted"))
   }
   if (card.discussion) return discussion(card.discussion, card)
-  heading(card.question)
-  if (card.context) screen.append(element("p", card.context, "context"))
+  const [title, ...details] = card.question.split("\n")
+  heading(title)
+  if (details.length) screen.append(markdown(details.join("\n").trim(), t, "context"))
+  if (card.context) screen.append(markdown(card.context, t, "context"))
   const suggestion = element("div", "", "suggestion")
   suggestion.setAttribute("role", "group")
   suggestion.setAttribute("aria-label", t.recommendation)
   // Describe the button with the full text, since the group itself has a short accessible name.
   const copy = element("div")
   copy.id = "recommendation"
-  copy.append(element("p", card.recommendation))
-  if (card.why) copy.append(element("p", card.why, "muted"))
+  copy.append(markdown(card.recommendation, t))
+  if (card.why) copy.append(markdown(card.why, t, "muted"))
   const label = element("span", t.recommendation, "recommendation-label")
   label.setAttribute("aria-hidden", "true")
   suggestion.append(label, copy)
   screen.append(suggestion)
-  const acceptButton = button(t.accept(card.recommendation), () => submit({ kind: "yes", id: card.id }), "primary")
+  const acceptButton = button(t.accept(copy.firstChild.textContent), () => submit({ kind: "yes", id: card.id }), "primary")
   acceptButton.setAttribute("aria-describedby", "recommendation")
   if (!editing) {
     acceptButton.setAttribute("aria-keyshortcuts", "Enter")
@@ -425,8 +483,10 @@ function decisions(items, offset = 0) {
     const body = element("div")
     const decided = item.kind === "choice" || item.kind === "agreed"
     const title = decided ? item.text : item.discussion?.[0]?.question ?? item.question
-    body.append(element("span", (index + offset + 1) + " · " + kind, "sr"), element("h2", title))
-    if (!decided) body.append(element("p", item.text || t.skipped, "muted"))
+    const name = element("h2")
+    name.append(inline(title))
+    body.append(element("span", (index + offset + 1) + " · " + kind, "sr"), name)
+    if (!decided) body.append(markdown(item.text || t.skipped, t, "muted"))
     row.append(icon(shape, 17), body)
     if (!state.done && !state.current?.discussion && !state.discussion) {
       const change = button("", () => {
@@ -436,7 +496,7 @@ function decisions(items, offset = 0) {
       })
       change.append(icon(Pencil, 15))
       change.title = t.edit
-      change.setAttribute("aria-label", t.edit + " · " + title)
+      change.setAttribute("aria-label", t.edit + " · " + name.textContent)
       row.append(change)
     }
     list.append(row)
@@ -464,7 +524,7 @@ const contentSize = new ResizeObserver(entries => {
       resized = true
     } else showEdges(target)
   }
-  if (resized) trackReading()
+  if (resized) trackReading(true)
 })
 
 function answerHistory() {
@@ -498,26 +558,72 @@ function answerHistory() {
   else empty.hidden = true
 }
 
+function diffLine(kind, text, parts) {
+  const added = kind === "added"
+  const line = element(added ? "ins" : "del")
+  const gutter = element("span", "", "gutter")
+  gutter.append(icon(added ? Plus : Minus))
+  const content = element("span", parts ? "" : text, "diff-text")
+  for (const part of parts ?? []) {
+    if (typeof part === "string") content.append(part)
+    else if (part[kind]) content.append(element("mark", part[kind]))
+  }
+  line.append(gutter, element("span", t[kind] + " ", "sr"), content)
+  return line
+}
+
+function planChanges(recap, edits) {
+  const details = element("details", "", "plan-edits")
+  const summary = element("summary")
+  const counts = element("span", "", "diff-counts")
+  summary.append(element("span", t.planChanges), counts, icon(ChevronDown))
+  details.append(summary)
+  details.open = editsOpen
+  details.ontoggle = () => {
+    if (!details.isConnected) return
+    editsOpen = details.open
+    showEdges(recap)
+  }
+  const totals = { added: 0, removed: 0 }
+  for (const group of edits.flatMap(changedLines)) {
+    const pair = element("div")
+    const parts = group.removed.length === group.added.length
+      ? group.removed.map((text, index) => changedWords(text, group.added[index])) : []
+    for (const kind of ["removed", "added"]) {
+      totals[kind] += group[kind].length
+      group[kind].forEach((text, index) => pair.append(diffLine(kind, text, parts[index])))
+    }
+    details.append(pair)
+  }
+  for (const kind of ["added", "removed"]) {
+    if (!totals[kind]) continue
+    const count = element("span", "", kind)
+    const sign = element("span", kind === "added" ? "+" : "−")
+    sign.setAttribute("aria-hidden", "true")
+    count.append(element("span", t[kind] + " ", "sr"), sign, String(totals[kind]))
+    counts.append(count)
+  }
+  return details
+}
+
 function review() {
-  const title = state.done ? t.completed : t.review
+  const update = state.planPath && state.planEdits
+  const [prompt, confirmed, confirm] = update ? [t.reviewUpdate, t.updateConfirmed, t.confirmUpdate]
+    : state.planPath ? [t.reviewPlan, t.planConfirmed, t.confirmPlan] : [t.review, t.completed, t.confirm]
+  const title = state.done ? confirmed : prompt
   const recap = element("div", "", "recap")
   recap.setAttribute("role", "region")
   recap.setAttribute("aria-label", title)
   heading(title, recap)
-  // Only topic headings have special meaning. Saved plain text and any
-  // markup in the agent's response stay readable as text.
-  for (const block of state.summary.split(/\n\s*\n|\n(?=## )/)) {
-    const [first, ...rest] = block.trim().split("\n")
-    if (!first.startsWith("## ")) {
-      recap.append(element("p", block.trim()))
-      continue
-    }
-    recap.append(element("h2", first.slice(3)))
-    if (rest.length) recap.append(element("p", rest.join("\n")))
-  }
+  if (update) {
+    const target = element("div", "", "plan-target")
+    target.append(icon(FileText), element("span", t.existingFile + " ", "sr"), element("code", state.planPath))
+    recap.append(target, planChanges(recap, state.planEdits))
+  } else if (state.planPath) recap.append(element("code", state.planPath, "plan-path"))
+  recap.append(markdown(state.summary, t))
   screen.append(recap)
   if (!state.done) {
-    answerForm(null, button(t.confirm, () => submit({ kind: "confirm", revision: state.revision }), "primary"))
+    answerForm(null, button(confirm, () => submit({ kind: "confirm", revision: state.revision }), "primary"))
   }
 }
 
@@ -603,7 +709,7 @@ function renderPanel(readingPosition, { mobile = false, fade = true } = {}) {
       screen.append(loading(last?.kind === "yes" && !state.pendingFeedback ? t.preparing : t.checking))
       if (last && !state.pendingFeedback) decisions([last], state.answers.length - 1)
     }
-    if (state.pendingFeedback) screen.append(element("p", state.feedback.at(-1), "note"))
+    if (state.pendingFeedback) screen.append(markdown(state.feedback.at(-1), t, "note"))
   }
   if (screen.classList.contains("reviewing")) {
     const area = screen.querySelector(".recap, .decisions")
@@ -635,17 +741,19 @@ function scrollChatToBottom() {
   lastBottom = paper.scrollHeight - paper.clientHeight
   paper.scrollTop = paper.scrollHeight
 }
-function trackReading() {
+function trackReading(resized = false) {
   const bottom = paper.scrollHeight - paper.clientHeight
-  // WebKit can fire scroll before ResizeObserver when the keyboard opens.
-  // Leaving the reply field restores navigation. Keep the browser's scroll to the focused choice.
-  if (chatOpen && atEnd && bottom !== lastBottom && !paper.querySelector(".choices:focus-within")) scrollChatToBottom()
+  // WebKit can restore the old scroll position between the input event and
+  // ResizeObserver. Recheck after layout unless the reader moved away.
+  if (chatOpen && atEnd && (resized || bottom !== lastBottom) && !paper.querySelector(".choices:focus-within")) {
+    scrollChatToBottom()
+  }
   const remaining = bottom - paper.scrollTop
   atEnd = remaining <= 16
   lastBottom = bottom
   paper.toggleAttribute("data-more", remaining > 1)
 }
-paper.addEventListener("scroll", trackReading, { passive: true })
+paper.addEventListener("scroll", () => trackReading(), { passive: true })
 
 // The keyboard can shrink the visual viewport, then pan it to the caret.
 // Leave zooming to the browser and embedded frame sizing to the host.
@@ -683,6 +791,7 @@ function navigateByArrow(event) {
 
 document.addEventListener("keydown", event => {
   if (pending || event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return
+  if (event.target.closest(".markdown-scroll") && event.key.startsWith("Arrow")) return
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") return navigateByArrow(event)
   if (previewOffset) {
     if (event.key === "Escape") selectQuestion(state.answers.length)
@@ -714,7 +823,7 @@ document.addEventListener("keydown", event => {
   if (event.key !== "Enter" || event.shiftKey || event.target !== document.body) return
   if (!state?.current || state.current.discussion || state.current.purpose || state.stopped || editing || inHistory) return
   event.preventDefault()
-  if (!event.repeat) screen.querySelector(".primary")?.click()
+  if (!event.repeat) (screen.querySelector(".primary:not([hidden])") ?? screen.querySelector(".send.ready"))?.click()
 })
 function reconnect() {
   clearTimeout(timer)

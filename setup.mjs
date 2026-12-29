@@ -1,10 +1,38 @@
 import { execFileSync, spawnSync } from "node:child_process"
-import { existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync, symlinkSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, readlinkSync, realpathSync, symlinkSync, unlinkSync } from "node:fs"
 import { homedir } from "node:os"
-import { isAbsolute, join, resolve } from "node:path"
+import { dirname, isAbsolute, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-export const skillNames = ["bbq", "bbq-with-docs"]
+export const skillNames = ["bbq", "bbq-a-plan-document", "bbq-with-docs"]
+const linkType = process.platform === "win32" ? "junction" : "dir"
+
+export function pointsAt(path, target) {
+  return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() &&
+    resolve(dirname(path), readlinkSync(path)) === target
+}
+
+// An update swaps the package under existing links. Only add newly shipped
+// skills to still-connected profiles, and remove their own links on rollback.
+export function updateSkillLinks(root, previous, directories) {
+  for (const name of skillNames) {
+    const target = join(root, "skills", name)
+    const available = existsSync(target)
+    if (available === existsSync(join(previous, "skills", name))) continue
+    for (const dir of directories) {
+      const path = join(dir, name)
+      try {
+        if (!available) {
+          if (pointsAt(path, target)) unlinkSync(path)
+        } else if (pointsAt(join(dir, "bbq"), join(root, "skills/bbq")) && !pointsAt(path, target)) {
+          symlinkSync(target, path, linkType)
+        }
+      } catch (error) {
+        console.error("Could not update the BBQ skill link at " + path + ". " + error.message)
+      }
+    }
+  }
+}
 
 export function profile(agent) {
   if (agent === "codex") return resolve(process.env.CODEX_HOME || join(homedir(), ".codex"))
@@ -59,7 +87,7 @@ export function refreshCodex(home, root) {
   })
 }
 
-// Check both skills and any existing server before installing or replacing files.
+// Check all skills and any existing server before installing or replacing files.
 export function prepareSetup(root, agent, skills = join(profile(agent), "skills"), standalone = false) {
   const pending = []
   for (const name of skills ? skillNames : []) {
@@ -80,7 +108,7 @@ export function prepareSetup(root, agent, skills = join(profile(agent), "skills"
     }
     register?.()
     if (pending.length) mkdirSync(skills, { recursive: true })
-    for (const { source, target } of pending) symlinkSync(source, target, process.platform === "win32" ? "junction" : "dir")
+    for (const { source, target } of pending) symlinkSync(source, target, linkType)
   }
 }
 
@@ -89,6 +117,6 @@ if (import.meta.url && process.argv[1] === fileURLToPath(import.meta.url)) {
   const agent = process.argv[2] || "codex"
   prepareSetup(import.meta.dirname, agent)()
   console.log(agent === "claude"
-    ? "Open a new Claude Code session and use /bbq or /bbq-with-docs with your topic."
-    : "Open a new Codex thread and use $bbq or $bbq-with-docs with your topic.")
+    ? "Open a new Claude Code session and use /bbq, /bbq-a-plan-document or /bbq-with-docs with your topic."
+    : "Open a new Codex thread and use $bbq, $bbq-a-plan-document or $bbq-with-docs with your topic.")
 }

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Made plan changes easier to scan with stronger red and green backgrounds, line counts and highlights on changed words. Diff snippets use the same colors.
+- Slightly reduced panel text sizes while keeping buttons and inputs at their previous sizes. Fixed a WebKit scroll jump when a reply grows to several lines.
+- Added `bbq-a-plan-document` to turn a BBQ interview into a Markdown plan. The interview tracks explicit exclusions as you answer. The Decisions section gives each confirmed choice, exclusion and open question its own single-line bullet for easier version review.
+- Pass an existing plan to `bbq-a-plan-document` to discuss changes and review specific edits before updating the same file. Unchanged decisions stay intact. BBQ refuses to overwrite intervening edits.
+- Borderless code blocks use offline syntax highlighting on a lighter surface in light mode and a darker one in dark mode. Language labels stay hidden. Agents can identify files with a filename comment inside the example.
+- The panel now displays code blocks, inline code, lists and comparison tables. You can combine checklist options with a note and type or paste code directly into the regular reply field.
 - Moved the browser prototype to a separate branch. Releases now include only the local packages, installer and checksums.
 
 ## 0.16.0

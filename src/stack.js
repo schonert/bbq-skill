@@ -1,4 +1,5 @@
 import { createElement, Check, ChevronDown, ChevronUp } from "lucide"
+import { inline } from "./markdown.js"
 import "./stack.css"
 
 const panel = document.querySelector(".interview")
@@ -44,15 +45,15 @@ function neighbor(button, index, state, t, select) {
   icon.className = "mark"
   if (answer && kind !== "skip") icon.append(glyph(Check, 14))
   const title = document.createElement("bdi")
-  title.textContent = text
+  title.append(inline(text))
   const status = document.createElement("span")
   status.textContent = labels[kind]
   status.className = "status"
   button.replaceChildren(icon, title, status, glyph(button === above ? ChevronUp : ChevronDown, 15))
   button.dataset.kind = kind
-  button.title = text
+  button.title = title.textContent
   const action = active ? t.returnToQuestion : upcoming ? t.preview : t.edit
-  button.setAttribute("aria-label", action + " · " + text + " " + labels[kind])
+  button.setAttribute("aria-label", action + " · " + title.textContent + " " + labels[kind])
   button.onclick = () => select(index)
 }
 

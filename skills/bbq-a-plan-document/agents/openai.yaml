@@ -1,0 +1,5 @@
+interface:
+  display_name: "BBQ a Plan Document"
+  short_description: "Create or revise a Markdown plan through an interview"
+  icon_small: "./assets/bbq.svg"
+  icon_large: "./assets/bbq.svg"

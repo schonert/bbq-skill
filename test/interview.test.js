@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { DatabaseSync } from "node:sqlite"
@@ -75,7 +75,7 @@ test("the selected skill survives replanning and Stop, and a different skill can
   assert.throws(() => start.parse({...sample,skill:"unknown"}))
   const reopened = openStore(dir)
   t.after(() => reopened.close())
-  for (const skill of ["bbq","bbq-with-docs"]) {
+  for (const skill of ["bbq","bbq-a-plan-document","bbq-with-docs"]) {
     const {session,current} = store.create(start.parse({...sample,skill}))
     const pending = store.interact(session,{kind:"other",id:current.id,text:"Use a waitlist"})
     assert.equal(pending.skill,skill)
@@ -445,6 +445,9 @@ test("reject empty, unbounded and forged submissions", () => {
   assert.throws(()=>start.parse({...sample,questions:[]}))
   assert.throws(()=>start.parse({...sample,questions:sample.questions.concat(q(7))}))
   assert.throws(()=>start.parse({...sample,questions:[{...q(1),recommendation:"  "}]}))
+  for (const checklist of [["Web"],["Web"," web "],["Web","Mobile\nApp"],Array.from({length:9},(_,i)=>String(i))]) {
+    assert.throws(()=>start.parse({...sample,questions:[{...q(1),checklist}]}))
+  }
   const id = "872455e1-9c36-4c41-a231-f6d02df00448"
   const prompt = {session:id,revision:1,question:"Which approach?"}
   assert.ok(discuss.safeParse(prompt).success)
@@ -696,4 +699,126 @@ test("discussion survives Stop, resume and a change to the chosen direction", t 
   const closing = tab.publish({session,revision:skipped.revision,summary:"Unresolved.",
     topics:["Assigning split jobs","Dividing the work","Recombining jobs"]})
   assert.equal(wrapUp(tab,closing).summary,"Unresolved.")
+})
+
+test("every plan review needs separate single-line bullets under Decisions", t => {
+  const {store} = setup(t)
+  const {session,current} = store.create({...sample,skill:"bbq-a-plan-document",questions:[q(1)]})
+  const {revision} = store.interact(session,{kind:"skip",id:current.id})
+  const draft = {session,revision,planPath:"booking.md",topics:dateTopics}
+  const publish = summary => store.publish(review.parse({...draft,summary}))
+  for (const summary of [
+    "# Plan\n\n## Steps\n\nSend reminders.",
+    "## Decisions\n\n### Confirmed\n\n## Steps\n\n- Send reminders.",
+    "## Decisions\n\n<!-- TODO -->",
+    "## Decisions\n\nSend reminders.",
+    "## Decisions\n\n1. Send reminders.",
+    "## Decisions\n\n| Confirmed | Open |\n| --- | --- |\n| Only remind the artist. | None |",
+    "## Decisions\n\n- Send reminders.\n-",
+    "## Decisions\n\n- <!-- TODO -->",
+    "## Decisions\n\n- Send reminders\n  to the artist.",
+    "## Decisions\n\n- Send reminders.\n  - Do not contact clients.",
+    "## Decisions\n\n- Send reminders.\n\n### Ruled out\n\nDo not contact clients.",
+    "```md\n## Decisions\n\n- Send reminders.\n```",
+    "> ## Decisions\n> - Send reminders."
+  ]) {
+    assert.throws(() => publish(summary), /## Decisions/)
+  }
+  assert.equal(store.read(session).revision,revision)
+  const open = "# Plan\n\n## Decisions\n\n### Open\n\n- Ask who gets reminders before enabling them."
+  const preview = wrapUp(store,publish(open))
+  const feedback = store.interact(session,{kind:"feedback",revision:preview.revision,text:"Remind the artist. Do not contact clients during the pilot."})
+  draft.revision = feedback.revision
+  assert.throws(() => publish("## Decisions\n\nRemind the artist."), /single-line Markdown bullets/)
+  assert.equal(store.read(session).planDraft.summary,open)
+  const revised = "## Decisions\n\n### Confirmed\n\n- Remind the artist.\n\n### Ruled out\n\n- Do not contact clients during the pilot.\n\n## Steps\n\n1. Check the recipient."
+  assert.equal(publish(revised).summary,revised)
+})
+
+test("the plan can use a translated Decisions heading independently of the panel language", t => {
+  const {store} = setup(t)
+  for (const section of ["Beslutninger\n\n- Send kun en påmindelse til kunstneren.", "Décisions (Decisions)\n\n- Prévenir uniquement l’artiste."]) {
+    const {session,current} = store.create({...sample,skill:"bbq-a-plan-document",language:"en",questions:[q(1)]})
+    const {revision} = store.interact(session,{kind:"yes",id:current.id})
+    const summary = "## " + section
+    const closing = store.publish({session,revision,summary,planPath:"plan.md",topics:dateTopics})
+    assert.equal(wrapUp(store,closing).summary,summary)
+  }
+})
+
+test("the plan CLI writes only the confirmed revision to a new file in the user's working directory", t => {
+  const {store,dir} = setup(t)
+  const cwd = mkdtempSync(join(dir,"project-"))
+  const skill = "bbq-a-plan-document"
+  const {session,current} = store.create(start.parse({ ...sample, skill, questions: [q(1)] }))
+  const save = () => execFileSync(process.execPath,[join(import.meta.dirname,"../plugin/dist/bbq.cjs"),"save-plan",session],
+    {cwd,env:{BBQ_DATA:dir},encoding:"utf8",stdio:"pipe"})
+  const answer = store.interact(session,{kind:"yes",id:current.id})
+  const draft = {session,revision:answer.revision,summary:"# First draft\n\n## Decisions\n\n- Use the new gateway.",topics:dateTopics}
+  assert.throws(() => store.publish(review.parse(draft)), /planPath/)
+  const long = {...draft,summary:draft.summary + "x".repeat(10001)}
+  assert.throws(() => review.parse(long))
+  assert.equal(review.parse({...long,planPath:"long.md"}).summary,long.summary)
+  for (const planPath of ["../out.md","/tmp/plan.md","docs/../../out.md","C:\\out.md","plan.md/../out.md","plan.js"]) {
+    assert.throws(() => review.parse({...draft,planPath}))
+  }
+  const closing = store.publish(review.parse({...draft,planPath:"original.md"}))
+  assert.equal(store.interact(session,{kind:"read"}).planPath,undefined)
+  const first = wrapUp(store,closing)
+  assert.equal(first.planPath,"original.md")
+  assert.throws(save,/Confirm the plan/)
+  const feedback = store.interact(session,{kind:"feedback",revision:first.revision,text:"Include the retry rule."})
+  assert.equal(feedback.planPath,undefined)
+  assert.equal(feedback.planDraft,undefined)
+  const paused = store.interact(session,{kind:"stop"})
+  const revising = store.resume({session,revision:paused.revision,skill})
+  assert.deepEqual(revising.planDraft,{summary:draft.summary,planPath:"original.md"})
+  assert.equal(revising.summary,null)
+  const summary = draft.summary + "\n- Reuse the same key on retry to avoid duplicate charges.\n\n## Retry\n\n```ts\nuseKey(attempt.id)\n```"
+  const planPath = "docs/plans/checkout.md"
+  const next = store.publish(review.parse({...draft,revision:revising.revision,summary,planPath}))
+  assert.equal(next.planDraft,undefined)
+  const stopped = store.interact(session,{kind:"stop"})
+  assert.throws(save,/Confirm the plan/)
+  const resumed = store.resume({session,revision:stopped.revision,skill})
+  assert.equal(resumed.planPath,planPath)
+  assert.ok(store.interact(session,{kind:"confirm",revision:next.revision}).conflict)
+  assert.deepEqual(readdirSync(cwd),[])
+  assert.equal(store.interact(session,{kind:"confirm",revision:resumed.revision}).done,true)
+  assert.deepEqual(readdirSync(cwd),[])
+  symlinkSync(dir,join(cwd,"docs"),"dir")
+  assert.throws(save,/Expected a directory/)
+  assert.equal(existsSync(join(dir,"plans")),false)
+  rmSync(join(cwd,"docs"))
+  assert.equal(save().trim(),planPath)
+  assert.equal(readFileSync(join(cwd,planPath),"utf8"),summary + "\n")
+  writeFileSync(join(cwd,planPath),"Later edits")
+  assert.throws(save,/EEXIST/)
+  assert.equal(readFileSync(join(cwd,planPath),"utf8"),"Later edits")
+  assert.deepEqual(readdirSync(cwd),["docs"])
+})
+
+test("only plan interviews accept a plan destination and an abandoned draft never reaches confirmation", t => {
+  const {store} = setup(t)
+  for (const skill of ["bbq", "bbq-with-docs", "bbq-a-plan-document"]) {
+    const {session,current} = store.create({...sample,skill,questions:[q(1)]})
+    const {revision} = store.interact(session,{kind:"yes",id:current.id})
+    const draft = {session, revision, summary:"## Decisions\n\n- Keep the original date.", planPath:"proposed.md", topics:dateTopics}
+    if (skill !== "bbq-a-plan-document") {
+      assert.throws(() => store.publish(draft),/planPath/)
+      continue
+    }
+    const closing = store.publish(draft)
+    const more = store.interact(session,{kind:"continue",id:closing.current.id})
+    const choice = store.interact(session,{kind:"choice",index:0,id:more.current.id})
+    assert.equal(choice.planPath,undefined)
+    assert.equal(store.read(session).pendingReview,undefined)
+    const next = store.publish({session,revision:choice.revision,questions:[q(2)]})
+    const final = store.interact(session,{kind:"yes",id:next.current.id})
+    const opened = wrapUp(store,store.publish({...draft,revision:final.revision,planPath:"new.md"}))
+    const edited = store.interact(session,{kind:"skip",id:opened.answers[0].id})
+    assert.equal(edited.planPath,undefined)
+    assert.equal(edited.summary,null)
+    assert.equal(store.interact(session,{kind:"confirm",revision:opened.revision}).done,false)
+  }
 })

@@ -8,7 +8,7 @@
       "interface": {
         "displayName": "BBQ",
         "shortDescription": "Stress-test an idea or decision",
-        "longDescription": "Explore a business decision, sharpen an argument or plan an event. BBQ challenges your assumptions and adapts each question to your answers. Choose BBQ with Docs to update a glossary and record approved decisions.",
+        "longDescription": "Explore a business decision, sharpen an argument or plan an event. BBQ adapts each question to your answers. Use BBQ a Plan Document for a step-by-step Markdown plan or BBQ with Docs for a glossary and approved decision records.",
         "category": "Productivity",
         "capabilities": ["Interactive", "Read", "Write"],
         "defaultPrompt": "Use $bbq:interview to help me think through an idea, one question at a time.",

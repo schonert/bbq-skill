@@ -7,6 +7,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server"
 import { interviewTools } from "./commands.js"
 import { openStore, action, watch } from "./interview.js"
+import { readPlan, savePlan } from "./plan-files.js"
 import { serve } from "./browser.js"
 import { identify, identifyShell } from "./host.js"
 import { languages } from "./locales.js"
@@ -40,11 +41,18 @@ const operations = {
     schema: z.object({}).strict(), readOnly: true, run: () => ({ releaseCheck })
   },
   ...interviewTools(getStore,
-    "Call get_release_check first and follow the panel skill. Start a private interview with the requested skill (default bbq). Prepare the first question and up to five follow-ups assuming the user accepts each recommendation. Call show_interview next.", opened),
+    "Call get_release_check first and follow the panel skill. Start a private interview with the requested skill (default bbq). Prepare the first question and up to five follow-ups assuming the user accepts each recommendation. For an existing plan capture the original with start_interview --plan PATH or supply existingPlan. Call show_interview next.", opened),
   wait_for_answer: {
     description: "Read a BBQ interview. Set after to the latest revision to wait up to 40 seconds. If stopped, stop without confirming or waiting again. Wait again on unchanged or while current.purpose is closing or topic. When nextTopic appears, ask about it in the same interview. If unopened, use the browser fallback.",
     schema: watch, readOnly: true, run: (data, host, signal) => getStore().wait(data, signal)
   }
+}
+
+// Keep the full original available on start and resume without returning it
+// alongside every answer or later draft.
+function agentView(command, value) {
+  if (!value.existingPlan || command === "start_interview" || command === "resume_interview") return value
+  return { ...value, existingPlan: { path: value.existingPlan.path } }
 }
 
 function result(value) {
@@ -53,7 +61,7 @@ function result(value) {
 
 async function connect() {
   const server = new McpServer({ name: pkg.name, version: pkg.version }, {
-    instructions: "Before starting or resuming, follow the BBQ panel skill, read its private grilling instructions and check both BBQ.md locations and follow the applicable interview instructions. Before start_interview, call get_release_check and follow the panel skill’s release check for the installed package. Never change update preferences or interrupt a resume. For bbq-with-docs also read its domain-modeling instructions. Leave the user's files untouched for bbq. A rough idea is enough to start. No project or repository is required. Use plain chat replies in discuss_question. Offer choices as soon as the alternatives are clear. A decision button or explicit typed decision settles a discussion. Use record_agreement for the latter and continue without asking again. Supply three distinct follow-ups on the latest substantive decision with each review. Keep all three on the current subject, even after a documentation approval. Keep going opens the topic discussion automatically. When nextTopic appears, ask about it without counting it as a decision. Keep checking wait_for_answer until the user confirms or stops. A stopped interview stays saved until explicitly resumed."
+    instructions: "Before starting or resuming, follow the BBQ panel skill, read its private grilling instructions and check both BBQ.md locations and follow the applicable interview instructions. Before start_interview, call get_release_check and follow the panel skill’s release check for the installed package. Never change update preferences or interrupt a resume. For bbq-with-docs also read its domain-modeling instructions. For bbq-a-plan-document review a new plan or focused planEdits to an existingPlan and save only after done is true. Leave the user's files untouched for bbq. A rough idea is enough to start. No project or repository is required. Use concise replies in discuss_question, with Markdown examples when helpful. Offer choices as soon as the alternatives are clear. A decision button or explicit typed decision settles a discussion. Use record_agreement for the latter and continue without asking again. Supply three distinct follow-ups on the latest substantive decision with each review. Keep all three on the current subject, even after a documentation approval. Keep going opens the topic discussion automatically. When nextTopic appears, ask about it without counting it as a decision. Keep checking wait_for_answer until the user confirms or stops. A stopped interview stays saved until explicitly resumed."
   })
   const host = () => identify(server.server.getClientVersion())
   for (const [name, op] of Object.entries(operations)) {
@@ -61,7 +69,7 @@ async function connect() {
       description: op.description, inputSchema: op.schema,
       annotations: { readOnlyHint: op.readOnly ?? false, destructiveHint: false, openWorldHint: false },
       _meta: { ui: { visibility: ["model"] } }
-    }, async (input, ctx) => result(await op.run(input, host(), ctx.signal)))
+    }, async (input, ctx) => result(agentView(name, await op.run(input, host(), ctx.signal))))
   }
 
   registerAppResource(server, "BBQ", uri, {}, async () => ({
@@ -117,6 +125,7 @@ export async function main(standalone = false) {
   if (standalone && releaseCheck) releaseCheck.standalone = true
   const [command, session, argument] = process.argv.slice(2)
   if (!command || command === "mcp") return connect()
+  if (command === "save-plan") return console.log(savePlan(getStore().read(watch.shape.session.parse(session))))
   if (command === "serve") {
     const port = z.coerce.number().int().min(1).max(65535).optional().parse(argument)
     const { url } = await serve({ store: getStore(), session, html, action, port })
@@ -124,11 +133,19 @@ export async function main(standalone = false) {
     return
   }
   if (command === "watch") {
-    console.log(JSON.stringify(await watchInterview(watch.required().parse({ session, after: Number(argument) }))))
+    console.log(JSON.stringify(agentView(command, await watchInterview(watch.required().parse({ session, after: Number(argument) })))))
     return
   }
   if (!Object.hasOwn(operations, command)) throw new Error("Unknown BBQ command")
   const op = operations[command]
-  const input = op.schema.parse(JSON.parse(readFileSync(0, "utf8")))
-  console.log(JSON.stringify(await op.run(input, identifyShell(process.env))))
+  const data = JSON.parse(readFileSync(0, "utf8"))
+  const fromDisk = command === "start_interview" && session === "--plan"
+  if (fromDisk) {
+    if (data.existingPlan) throw new Error("Use either --plan or existingPlan.")
+    const { path, markdown } = readPlan(argument)
+    data.existingPlan = { path, markdown }
+  }
+  const input = op.schema.parse(data)
+  if (fromDisk) input.existingPlan.directory = process.cwd()
+  console.log(JSON.stringify(agentView(command, await op.run(input, identifyShell(process.env)))))
 }

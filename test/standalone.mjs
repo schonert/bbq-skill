@@ -61,6 +61,8 @@ test("Bash installs a complete package, validates updates and serves the panel w
   const { bbq } = json(join(root, "mcp.json")).mcpServers
   assert.equal(bbq.command, join(root, "plugin/dist/bbq"))
   assert.equal(readlinkSync(bin), bbq.command)
+  const plan = join(home, ".agents/skills/bbq-a-plan-document")
+  assert.equal(readlinkSync(plan), join(root, "skills/bbq-a-plan-document"))
   assert.deepEqual(json(join(root, "plugin/mcp.json")).mcpServers.bbq, bbq)
   assert.equal(json(join(root, "plugin/dist/release.json")).command, bbq.command)
   const { session } = tool(bin, "start_interview", {
@@ -90,6 +92,7 @@ test("Bash installs a complete package, validates updates and serves the panel w
   run(bin, "uninstall")
   assert(existsSync(other))
   assert(!existsSync(bin))
+  assert.throws(() => readlinkSync(plan), { code: "ENOENT" })
   assert(!existsSync(root))
   assert(existsSync(join(env.BBQ_DATA, "sessions.sqlite")))
 })
@@ -183,7 +186,7 @@ esac`)
 })
 
 test("rollback rechecks the previous installation and leaves other files alone", t => {
-  const { root, bin, run } = fixture(t)
+  const { home, root, bin, run } = fixture(t)
   run(binary, "setup")
   const previous = join(root, "../previous")
   mkdirSync(previous)
@@ -193,6 +196,9 @@ test("rollback rechecks the previous installation and leaves other files alone",
   rmSync(previous, { recursive: true })
   // An older executable fixture implements the two offline preflight commands.
   const info = json(join(root, "install.json"))
+  const planLink = join(home, ".agents/skills/bbq-a-plan-document")
+  rmSync(planLink)
+  rmSync(join(root, "skills/bbq-a-plan-document"), { recursive: true })
   writeFileSync(join(root, "install.json"), JSON.stringify({ ...info, version: "0.0.1" }))
   writeFileSync(join(root, "plugin/dist/bbq"), `#!/bin/bash
 case "$1" in
@@ -201,6 +207,7 @@ case "$1" in
   *) exit 1 ;;
 esac`)
   run(binary, "apply-update")
+  assert.equal(readlinkSync(planLink), join(root, "skills/bbq-a-plan-document"))
   const skill = join(previous, "plugin/dist/mattpocock/grilling.md")
   const original = readFileSync(skill)
   writeFileSync(skill, "broken")
@@ -208,6 +215,7 @@ esac`)
   assert.equal(run(bin, "--version").trim(), pkg.version)
   writeFileSync(skill, original)
   run(bin, "rollback")
+  assert.throws(() => readlinkSync(planLink), { code: "ENOENT" })
   assert.equal(run(bin, "--version").trim(), "0.0.1")
   assert.equal(json(join(root, "install.json")).version, "0.0.1")
   assert.equal(json(join(previous, "install.json")).version, pkg.version)

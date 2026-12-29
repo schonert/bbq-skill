@@ -15,7 +15,7 @@ export function interviewTools(getStore, startDescription, opened) {
       schema: plan, run: data => getStore().publish(data)
     },
     discuss_question: {
-      description: "When current is null, send a plain chat message. Answer first. Offer short choices as soon as you can recommend a direction or explain alternatives, even on the first turn. Wait for the reply. For explicit agreement use record_agreement instead.",
+      description: "When current is null, send a chat message. Answer first. Offer short choices as soon as you can recommend a direction or explain alternatives, even on the first turn. Wait for the reply. For explicit agreement use record_agreement instead.",
       schema: discuss, run: data => getStore().publish(data)
     },
     record_agreement: {
@@ -23,7 +23,7 @@ export function interviewTools(getStore, startDescription, opened) {
       schema: agreement, run: data => getStore().publish(data)
     },
     review_interview: {
-      description: "Prepare the summary and exactly three follow-ups, each extending the same topic the user just explored. The panel first asks whether to wrap up or keep going. Wrap up opens the review. Keep going opens the topic discussion. Revised summaries open directly.",
+      description: "Prepare the review and exactly three follow-ups on the same topic. Include planPath for plans. Send a new plan in summary, or planEdits against the original for an existing plan. Use one bullet per decision under ## Decisions, including exclusions. Wrap up opens the review. Keep going opens the topic discussion. Revised reviews open directly.",
       schema: review, run: data => getStore().publish(data)
     }
   }

@@ -2,7 +2,7 @@
   "name": "bbq-skill",
   "version": "0.16.0",
   "private": true,
-  "description": "Two interview skills, a local MCP server and an interactive panel for thinking through decisions.",
+  "description": "Interview skills, a local MCP server and an interactive panel for decisions, documentation and implementation plans.",
   "repository": "github:schonert/bbq-skill",
   "bbq": {
     "externalSkills": {
@@ -61,10 +61,13 @@
     "@modelcontextprotocol/ext-apps": "1.7.5",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@openai/mcp-extensions": "0.3.0",
+    "diff": "10.0.1",
     "esbuild": "0.28.2",
     "lucide": "1.88.0",
+    "marked": "18.4.5",
     "mattpocock-skills": "github:mattpocock/skills#main",
     "playwright": "1.65.2",
+    "sugar-high": "2.9.1",
     "yaml": "2.9.1",
     "zod": "4.6.6"
   },

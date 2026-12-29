@@ -23,6 +23,10 @@ theAgent: Agenten
 reply: Svar…
 discuss: Fortsæt samtalen…
 sendReply: Send besked
+checklist: Vælg alle relevante svar
+details: Tilføj detaljer…
+codeBlock: Kodeblok
+table: Tabel
 replying: Tænker…
 choices: Vælg en retning
 selected: Valgt
@@ -49,6 +53,18 @@ checking: Tjekker, hvad der stadig gælder…
 preparing: Forbereder næste trin…
 closingQuestion: Klar til at runde af?
 closingHint: Se dine svar, eller gå i dybden.
+planClosingHint: Gennemgå planen og filnavnet, eller gå i dybden.
+reviewPlan: Gennemgå din plan
+planDecisions: Beslutninger
+confirmPlan: Bekræft plan
+planConfirmed: Planen er bekræftet
+reviewUpdate: Gennemgå ændringer i planen
+existingFile: Eksisterende fil
+planChanges: Ændringer
+removed: Fjernet
+added: Tilføjet
+confirmUpdate: Bekræft opdatering
+updateConfirmed: Opdateringen af planen er bekræftet
 wrapUp: Rund af
 keepGoing: Fortsæt
 keepGoingHint: Gå i dybden med emnet
@@ -62,5 +78,5 @@ conflict: Dette trin er ændret. Tjek det seneste svar, før du fortsætter.
 failed: Kunne ikke få forbindelse til BBQ. Prøv igen, eller genoptag interviewet i den oprindelige samtale.
 retry: Prøv igen
 paused: "{agent} har ikke været aktiv i et stykke tid. Brug {skill} i den oprindelige samtale for at fortsætte."
-empty: Start med {bbq} og en idé eller et valg, du står over for. Brug {bbqWithDocs}, hvis du også vil dokumentere dine beslutninger.
+empty: Start med {bbq} og en idé eller et valg, du står over for. Brug {bbqPlan} til en plan i Markdown eller {bbqWithDocs} til en ordliste og beslutningsreferater.
 update: Opdater appen for at bruge BBQ-panelet.

@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process"
 import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
-  readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs"
+  realpathSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join } from "node:path"
 import { changeInstallation, installed, refresh, root, run } from "../cli.mjs"
-import { serverCommand, skillNames } from "../setup.mjs"
+import { pointsAt, serverCommand, skillNames, updateSkillLinks } from "../setup.mjs"
 import { verifyReferences } from "../upstream.mjs"
 import { main as serve } from "./server.js"
 import pkg from "../plugin/plugin.json"
@@ -16,6 +16,8 @@ import { checkUpdate, forgetPreference, preference, update } from "./updates.js"
 const usage = `bbq setup [codex|claude] [--help]
 bbq setup [--skills-dir PATH | --no-links]
 bbq update
+bbq start_interview --plan PATH
+bbq save-plan SESSION_ID
 bbq updates [notify|manual|automatic]
 bbq rollback
 bbq doctor
@@ -63,11 +65,6 @@ function check(dir, info) {
   }
 }
 
-function pointsAt(path, target) {
-  return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() &&
-    resolve(dirname(path), readlinkSync(path)) === target
-}
-
 function link(previous) {
   if (previous && !previous.standalone) {
     console.log("For existing Claude Code registrations, run bbq setup claude. Update manual MCP entries using " + join(root, "mcp.json") + " before removing Node.")
@@ -110,6 +107,7 @@ function rollback(current) {
     throw error
   }
   renameSync(old, backup)
+  updateSkillLinks(root, backup, current.skillDirs)
   rmSync(temp, { recursive: true })
   // A rollback is an explicit choice to stay on an earlier version.
   preference("manual")

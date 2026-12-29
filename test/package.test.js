@@ -51,7 +51,7 @@ test("the archive installs private skills offline and updates after npx cache re
   assert.ok(!files.some(path=>/^(node_modules|src|test|\.codex)\/|\.sqlite$/.test(path)))
   for (const path of Object.keys(originals)) assert.ok(files.includes("plugin/" + path),path)
   assert.deepEqual(files.filter(path=>path.endsWith("SKILL.md")).sort(),[
-    "plugin/skills/interview/SKILL.md","skills/bbq-with-docs/SKILL.md","skills/bbq/SKILL.md"
+    "plugin/skills/interview/SKILL.md","skills/bbq-a-plan-document/SKILL.md","skills/bbq-with-docs/SKILL.md","skills/bbq/SKILL.md"
   ])
   assert.equal(pack.version,pkg.version)
   const preload = join(home,"offline.mjs")
@@ -73,7 +73,7 @@ test("the archive installs private skills offline and updates after npx cache re
   }
   run("setup")
   run("setup","--skills-dir",custom)
-  for (const dir of [first,custom]) assert.deepEqual(readdirSync(dir).sort(),["bbq","bbq-with-docs"])
+  for (const dir of [first,custom]) assert.deepEqual(readdirSync(dir).sort(),["bbq","bbq-a-plan-document","bbq-with-docs"])
   const independent = join(first,"grilling","SKILL.md")
   mkdirSync(dirname(independent))
   writeFileSync(independent,"User's own grilling skill")
@@ -94,6 +94,9 @@ test("the archive installs private skills offline and updates after npx cache re
   const stale = join(root,"plugin/dist/old-file")
   writeFileSync(stale,"remove on update")
   writeFileSync(server,"old version")
+  // The preceding release linked only two skills. Upgrading should expose the new one.
+  for (const dir of [first, custom]) rmSync(join(dir,"bbq-a-plan-document"))
+  rmSync(join(root,"skills/bbq-a-plan-document"),{recursive:true})
   rmSync(cache,{recursive:true})
   run("update")
   rmSync(cache,{recursive:true})
@@ -116,7 +119,7 @@ test("the archive installs private skills offline and updates after npx cache re
   assert.equal(readFileSync(independent,"utf8"),"User's own grilling skill")
   rmSync(cache,{recursive:true})
   for (const directory of [first,custom]) {
-    for (const name of ["bbq","bbq-with-docs"]) {
+    for (const name of ["bbq","bbq-a-plan-document","bbq-with-docs"]) {
       const link = realpathSync(join(directory,name))
       assert.equal(link,join(root,"skills",name))
       assert.ok(existsSync(join(link,"assets/bbq.svg")))
@@ -144,6 +147,7 @@ test("the archive installs private skills offline and updates after npx cache re
     const resumer = tools.find(tool=>tool.name==="resume_interview")
     for (const {inputSchema} of [starter,resumer]) {
       assert.deepEqual(inputSchema.properties.language.enum,languages)
+      assert.deepEqual(inputSchema.properties.skill.enum,["bbq","bbq-a-plan-document","bbq-with-docs"])
       assert.ok(!inputSchema.required.includes("language"))
     }
     const available = await client.callTool({name:"list_languages",arguments:{}})

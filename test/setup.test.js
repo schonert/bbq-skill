@@ -5,6 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { dirname, join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 
+const skills = ["bbq", "bbq-a-plan-document", "bbq-with-docs"]
+
 function temporaryHome(t) {
   const home = mkdtempSync(join(tmpdir(), "bbq-setup-"))
   t.after(() => rmSync(home, { recursive: true, force: true }))
@@ -12,7 +14,7 @@ function temporaryHome(t) {
 }
 
 function assertSkillLinks(profile) {
-  for (const name of ["bbq", "bbq-with-docs"]) {
+  for (const name of skills) {
     const skill = realpathSync(join(profile, "skills", name))
     assert.equal(skill, resolve("skills", name))
     assert.equal(realpathSync(join(skill, "../../plugin/skills/interview/SKILL.md")), resolve("plugin/skills/interview/SKILL.md"))
@@ -23,7 +25,7 @@ test("the panel links to the original skills and their format guides outside ski
   const links = file => [...readFileSync(file, "utf8").matchAll(/\]\((\.[^)]+\.md)\)/g)]
     .map(([, path]) => realpathSync(resolve(dirname(file), path)))
   const panel = resolve("plugin/skills/interview/SKILL.md")
-  for (const name of ["bbq", "bbq-with-docs"]) {
+  for (const name of skills) {
     assert.ok(links(join("skills", name, "SKILL.md")).includes(panel))
   }
   const dir = resolve("plugin/dist/mattpocock")
@@ -33,7 +35,7 @@ test("the panel links to the original skills and their format guides outside ski
   assert.deepEqual(readFileSync("plugin/assets/Matt-Pocock-skills-LICENSE.txt"), readFileSync("node_modules/mattpocock-skills/LICENSE"))
 })
 
-test("Codex and Claude point both skills at the same BBQ server", () => {
+test("Codex and Claude point all three skills at the same BBQ server", () => {
   const json = file => JSON.parse(readFileSync(file, "utf8"))
   const marketplace = json(".agents/plugins/marketplace.json")
   const plugin = json("plugin/plugin.json")
@@ -47,7 +49,7 @@ test("Codex and Claude point both skills at the same BBQ server", () => {
     assert.deepEqual(mcpServers.bbq.args, [base + "/dist/bbq.cjs"])
   }
   const icon = realpathSync(join("plugin", plugin.extensions["com.openai"].interface.logo))
-  for (const skill of ["bbq", "bbq-with-docs"]) {
+  for (const skill of skills) {
     assert.match(readFileSync(join("skills", skill, "SKILL.md"), "utf8"), /^allowed-tools: mcp__bbq__\*$/m)
     assert.equal(realpathSync(join("skills", skill, "assets/bbq.svg")), icon)
   }
@@ -70,9 +72,9 @@ require("node:fs").appendFileSync(${JSON.stringify(log)}, JSON.stringify(process
   ])
 })
 
-test("setup leaves a conflicting skill untouched and avoids installing the other half", t => {
+test("setup leaves a conflicting skill untouched and avoids a partial installation", t => {
   const home = temporaryHome(t)
-  for (const name of ["bbq", "bbq-with-docs"]) {
+  for (const name of skills) {
     const profile = join(home, name)
     const dir = join(profile, "skills", name)
     const existing = join(dir, "SKILL.md")
@@ -84,8 +86,7 @@ test("setup leaves a conflicting skill untouched and avoids installing the other
     assert.equal(result.status,1)
     assert.ok(result.stderr.includes(dir))
     assert.equal(readFileSync(existing,"utf8"),"My own skill")
-    const other = name === "bbq" ? "bbq-with-docs" : "bbq"
-    assert.equal(existsSync(join(profile,"skills",other)),false)
+    for (const other of skills.filter(skill => skill !== name)) assert.equal(existsSync(join(profile,"skills",other)),false)
   }
 })
 

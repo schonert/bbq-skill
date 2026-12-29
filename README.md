@@ -46,7 +46,7 @@ curl -fsSL https://schonert.github.io/bbq-skill/install.sh | bash
 
 Both installers use the latest stable [GitHub release](https://github.com/schonert/bbq-skill/releases). The curl command needs a release with standalone executables and `SHA256SUMS`. On supported platforms, a fresh npx install selects the standalone executable when available. Elsewhere it uses the Node package.
 
-Setup links only `bbq` and `bbq-with-docs` into `~/.agents/skills` and prints the local MCP configuration. Each release includes Matt’s original [`grilling`][grilling] and [`domain-modeling`][domain-modeling] instructions privately inside BBQ. Your other skills stay untouched. A downloaded release archive works offline.
+Setup links `bbq`, `bbq-a-plan-document` and `bbq-with-docs` into `~/.agents/skills` and prints the local MCP configuration. Each release includes Matt’s original [`grilling`][grilling] and [`domain-modeling`][domain-modeling] instructions privately inside BBQ. Your other skills stay untouched. A downloaded release archive works offline.
 
 Use `--skills-dir PATH` for another skill directory or `--no-links` to get the file paths without creating links.
 
@@ -56,16 +56,50 @@ If your agent supports MCP Apps, the panel opens in your conversation. Otherwise
 
 ## Start an interview
 
-Choose a skill using your agent’s usual syntax and tell it what you’re thinking about. Both skills end with a review of what you decided and what’s still open.
+Choose a skill using your agent’s usual syntax and tell it what you’re thinking about. All three skills end with a review of what you decided and what’s still open.
 
 | Skill | What you get |
 | --- | --- |
 | [`bbq`](skills/bbq/SKILL.md) | Talk through an idea and get a summary of decisions and trade-offs. Your agent leaves your files untouched. |
+| [`bbq-a-plan-document`](skills/bbq-a-plan-document/SKILL.md) | Create a Markdown plan or review changes to an existing one. |
 | [`bbq-with-docs`](skills/bbq-with-docs/SKILL.md) | Get the same interview and summary. Your agent also updates a glossary and asks before writing each decision record. |
 
 > Use `bbq-with-docs` to decide how our cooperative admits new members. Record the rules we agree on in our handbook.
 
 With `bbq-with-docs`, Matt’s [`domain-modeling` skill][domain-modeling] helps your agent clarify terminology, update your glossary and identify decisions worth recording. The agent follows your documentation conventions, including architecture decision records (ADRs) where applicable.
+
+### Turn an interview into a plan
+
+Start in your project and use your agent’s skill syntax. In Codex, try this.
+
+```text
+$bbq-a-plan-document We need to add a new payment gateway.
+```
+
+Your agent reads the checkout code and tests, then asks about decisions that change the implementation. For example, should the old gateway handle a retry if the new one times out? If you rule out automatic fallback to prevent double charging, the plan carries that rule into the retry logic and the tests.
+
+Every plan includes a **Decisions** section before the steps. Each choice gets its own single-line bullet so you can review changes in Git. The interview tracks what you explicitly rule out, including exceptions and temporary limits. Skipping a question or leaving an option unchecked keeps it undecided. A plan might include these bullets.
+
+- **Confirmed.** Keep the payment pending until the gateway confirms its status.
+- **Ruled out.** Do not switch providers after a timeout. The first charge may have succeeded.
+- **Open.** Ask when to alert support before setting the escalation timer.
+
+If a decision is missing or conflicts with the project, the plan tells the implementing agent to check the facts and ask you before proceeding with that part.
+
+**Wrap up** opens the full Markdown preview and proposed filename. Check the sequence, affected files, code examples, test commands, rollout and open questions. Use **Request a change** to revise it. **Confirm plan** tells your agent to save the file. The agent leaves implementation, glossary and decision records alone.
+
+Give a destination or let the agent follow your project’s plan convention. The default is `docs/plans/<topic>.md` in a project. Outside a project, try `$bbq-a-plan-document Help us organize a neighborhood tool library` for a plan with responsibilities, milestones and checks in `<topic>-plan.md`. The agent chooses an unused name to preserve existing files.
+
+### Revise an existing plan
+
+```text
+$bbq-a-plan-document docs/plans/payment-gateway.md
+$bbq-a-plan-document docs/plans/payment-gateway.md Add mobile checkout to the staff pilot.
+```
+
+Give just the path and the first question asks what should change. Include the change and your agent goes straight to its consequences. It checks which decisions, exclusions, steps and tests are affected. Unchanged bullets retain their exact wording, spacing and order.
+
+Use **Wrap up** to see how many lines the update adds and removes. Expand **Changes** to compare the lines. Highlights call out changed words and values. The full updated plan appears below. **Confirm update** lets your agent update that same file. If someone edited the file during the interview, BBQ leaves their changes intact and the agent needs to review the latest version with you.
 
 ### Guide recommendations with `BBQ.md`
 
@@ -79,7 +113,7 @@ Create a `BBQ.md` file to tell your agent what to ask about and how to weigh tra
 
 Your agent might recommend trying one dinner and waiting until a second host volunteers before setting a monthly schedule.
 
-Both skills look in two places when you start or resume an interview.
+All three skills look in two places when you start or resume an interview.
 
 - Use `~/.config/bbq/BBQ.md` for personal defaults across interviews.
 - For local preferences, put `BBQ.md` in your project root or a subfolder. The agent uses the nearest one on the path from your working directory to the project root. Outside a project, it checks just the working directory.
@@ -94,7 +128,7 @@ If your language is unavailable, the agent can still interview you in it. Withou
 
 ## How BBQ uses Matt’s skills
 
-Both BBQ modes use the same [`grilling` instructions][grilling] that [`grill-me`][grill-me-source] calls. [`grill-with-docs`][with-docs] and `bbq-with-docs` also use [`domain-modeling`][domain-modeling]. GitHub Actions checks those files daily and publishes a new BBQ patch release after changes pass both browser suites. Each release includes the [tested skill files](docs/setup.md#private-skill-dependencies).
+All BBQ interviews use the same [`grilling` instructions][grilling] that [`grill-me`][grill-me-source] calls. [`grill-with-docs`][with-docs] and `bbq-with-docs` also use [`domain-modeling`][domain-modeling]. GitHub Actions checks those files daily and publishes a new BBQ patch release after changes pass both browser suites. Each release includes the [tested skill files](docs/setup.md#private-skill-dependencies).
 
 BBQ presents each round one card at a time and adds **prepared follow-ups, editable answers and saved sessions**. While you read, your agent can prepare up to five questions.
 
@@ -108,6 +142,10 @@ Use **Other** to give your own answer or ask a question. For the supper club, yo
 
 <img src="docs/supper-club.png" width="560" alt="The agent suggests letting guests bring a dish or help with setup and cleanup. You can let guests choose a role or make contributions optional.">
 
+On a checklist, select any combination and add details before sending. Questions, discussions, answers and reviews can include Markdown lists, comparison tables, inline code and fenced code blocks. Type or paste code directly into the reply field. Keep secrets out of examples. The panel displays HTML, images and links as text.
+
+Add a language such as `ts`, `python`, `sql` or `diff` after the opening backticks for offline syntax highlighting that follows the panel’s theme. The language tag stays hidden. Unknown or unlabeled languages stay plain. Your agent can put a real or illustrative filename in a comment at the top of a snippet, such as `// example-checkout.ts`.
+
 Pick an option or type your decision to continue. A clear written decision appears with a check mark. If you’re unsure, ask another question in **Keep discussing** or choose **Skip** to leave the decision open.
 
 <details>
@@ -115,7 +153,7 @@ Pick an option or type your decision to continue. A clear written decision appea
 
 | Key | Action |
 | --- | --- |
-| **Enter** | Accept the recommendation when no control has focus. In a text field, send your reply. |
+| **Enter** | Accept the recommendation when no control has focus. In a text field, send your reply. Inside a code block, start a new line. Use the send button or **Ctrl/⌘ + Enter** to send from inside a block. |
 | **↑** | Focus **Other**, the discussion reply field, or **Request a change** on the review page. Use **Shift + Enter** for a new line. |
 | **←** / **→** | On the current question, go to **Previous** or **Skip**. While browsing, move between cards without submitting anything. |
 | **1**, **2**, **3** | Choose a numbered option in a discussion when the text field is unfocused. |
@@ -142,17 +180,17 @@ The final review lists open questions and summarizes what you decided. Here’s 
 
 > The first supper will be a potluck. Each household can bring a dish or help with setup or cleanup. We still need to choose a date.
 
-Use **Request a change** to correct the summary or **Confirm decisions** to finish. You can still read your answers in **History** after confirming.
+Use **Request a change** to correct the summary or **Confirm decisions** to finish. Use **Confirm plan** for a new plan and **Confirm update** for an existing file. You can still read your answers in **History** after confirming.
 
 **Stop** saves your place without confirming the review. Any documentation already written stays in place. Your agent gives you a resume command with your session ID. Keep it if you plan to continue in a new conversation.
 
-To resume, use the same skill and the same [session data](#session-data). Invoke `bbq resume SESSION_ID` or `bbq-with-docs resume SESSION_ID` using your agent’s skill syntax and the saved ID.
+To resume, use the same skill and the same [session data](#session-data). Invoke `bbq resume SESSION_ID`, `bbq-a-plan-document resume SESSION_ID` or `bbq-with-docs resume SESSION_ID` using your agent’s skill syntax and the saved ID.
 
 ## Session data
 
 If your browser allows tab storage, unsent drafts survive a reload in the same tab. Stopping the interview or confirming your decisions clears those drafts.
 
-Both skills save questions, answers, discussion transcripts and reviews in `~/.local/state/bbq/sessions.sqlite` by default. Set `BBQ_DATA` to choose another directory. The `bbq` skill instructs your agent to leave your files alone. Your agent’s filesystem permissions stay unchanged.
+All three skills save questions, answers, discussion transcripts and reviews in `~/.local/state/bbq/sessions.sqlite` by default. When you revise a plan, the session also stores the original Markdown and proposed edits. Set `BBQ_DATA` to choose another directory. The `bbq` skill instructs your agent to leave your files alone. Your agent’s filesystem permissions stay unchanged.
 
 If you already have `~/.local/state/grill/sessions.sqlite` and no database in the new location, BBQ keeps using the existing file so you can resume interviews. If you set `GRILL_DATA` previously, you can rename it to `BBQ_DATA` and keep the same path. `BBQ_DATA` takes precedence.
 
@@ -160,7 +198,7 @@ BBQ’s local server passes your answers to your agent. You don’t need a separ
 
 ## Update or remove
 
-Ask your agent to run `bbq update`. In a terminal, run `bbq update` for the standalone package or `npx github:schonert/bbq-skill update` for either installation. One update covers both skills, the server and panel for your linked clients. Restart the server and start a fresh conversation. Your [saved interviews](#session-data) stay on disk.
+Ask your agent to run `bbq update`. In a terminal, run `bbq update` for the standalone package or `npx github:schonert/bbq-skill update` for either installation. One update covers all three skills, the server and panel for your linked clients. Restart the server and start a fresh conversation. Your [saved interviews](#session-data) stay on disk.
 
 Standalone installs default to a brief update notice. Use `bbq updates manual` to skip checks, `bbq updates automatic` to opt in to installation before new interviews, or `bbq updates notify` to restore the default. Run `bbq doctor` to check your install and `bbq rollback` to return to the last standalone release.
 
@@ -213,7 +251,7 @@ The [test workflow](.github/workflows/test.yml) and [skill update workflow](.git
 
 ## Credits and licenses
 
-Matt Pocock maintains the [interview and documentation skills](https://github.com/mattpocock/skills). Each release includes the [original MIT notice](plugin/assets/Matt-Pocock-skills-LICENSE.txt). The panel uses [Inter](plugin/assets/Inter-OFL.txt) and [Lucide](plugin/assets/Lucide-LICENSE.txt).
+Matt Pocock maintains the [interview and documentation skills](https://github.com/mattpocock/skills). Each release includes the [original MIT notice](plugin/assets/Matt-Pocock-skills-LICENSE.txt). The panel uses [Inter](plugin/assets/Inter-OFL.txt), [Lucide](plugin/assets/Lucide-LICENSE.txt), [Marked](https://github.com/markedjs/marked) for Markdown parsing and [Sugar High](https://github.com/huozhi/sugar-high) for syntax highlighting. The bundled panel includes both parser licenses.
 
 [grill-me-source]: https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md
 [grilling]: https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md

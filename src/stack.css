@@ -72,7 +72,7 @@ main.stack:has(.reviewing) { min-height: 0 }
   border: 1.5px solid light-dark(#989793, #929294);
   background: transparent;
 }
-.stack-row .status { color: var(--subtle); font-size: var(--caption); font-weight: 400; white-space: nowrap }
+.stack-row .status { color: var(--subtle); font-size: var(--small); font-weight: 400; white-space: nowrap }
 .stack-row > svg { color: var(--icon) }
 .stack .neighbor:enabled:active { scale: .99 }
 .stack .preview-back { margin-block-start: 16px; background: var(--secondary-fill); padding-inline: 12px }
@@ -93,7 +93,7 @@ main.stack:has(.reviewing) { min-height: 0 }
 /* Phones give the whole stack to the current card. A narrow desktop
    sidebar keeps both neighboring titles and reserves the top row. */
 @media (max-width: 480px), (pointer: coarse) and ((max-width: 600px) or (max-height: 500px)) {
-  :root { --body: 1rem; --heading: clamp(1.1875rem, 5.5vw, 1.375rem); --pad: 16px }
+  :root { --body: .9375rem; --heading: clamp(1.125rem, 5.5vw - .0625rem, 1.3125rem); --large-control: 1rem; --pad: 16px }
   main.stack {
     container: viewport / size;
     grid-template-rows: minmax(var(--above, 0px), max-content) minmax(0, 1fr) max-content;
@@ -173,8 +173,8 @@ main.stack:has(.reviewing) { min-height: 0 }
       background: none;
     }
     .decision .choices { margin-block-start: auto }
-    /* The editing note replaces the navigation below the answer field. */
-    .response .note { min-height: 2lh; margin-block: 8px 0 }
+    /* Match the navigation row's 44px target and 6px gap while editing. */
+    .response .note { min-height: max(2lh, 44px); margin-block: 6px 0 }
     /* Keep the header on one row when Cancel appears on small phones. */
     @container (width < 21rem) {
       header:has(#history span) { column-gap: 6px }
@@ -189,7 +189,7 @@ main.stack:has(.reviewing) { min-height: 0 }
 
 @container reading (height >= 27rem) {
   .suggestion { margin-block-start: 22px; padding: 16px }
-  .suggestion .muted { font-size: .9375rem }
+  .suggestion .muted { font-size: .875rem }
   .recommendation-label {
     display: block;
     margin-block-end: 6px;

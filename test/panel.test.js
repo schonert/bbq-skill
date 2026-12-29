@@ -112,8 +112,8 @@ async function appHost(page, client, shown) {
   return {frame:page.frameLocator("iframe"),calls,show}
 }
 
-test("the empty panel offers both skills and a paused panel names only its own skill", async t => {
-  for (const [locale,skill] of [["en-US","bbq"],["da-DK","bbq-with-docs"]]) {
+test("the empty panel offers all three skills and a paused panel names only its own skill", async t => {
+  for (const [locale,skill] of [["en-US","bbq"],["en-US","bbq-a-plan-document"],["da-DK","bbq-with-docs"]]) {
     const {page} = await setup(t,locale)
     const client = {
       readResource: async () => ({contents:[{mimeType:"text/html;profile=mcp-app",text:html}]}),
@@ -121,6 +121,7 @@ test("the empty panel offers both skills and a paused panel names only its own s
     }
     const {frame,show} = await appHost(page,client,{structuredContent:{empty:true,host:identify({name:"codex"})}})
     await frame.getByText("$bbq-with-docs").waitFor()
+    assert.ok(await frame.getByText("$bbq-a-plan-document").isVisible())
     assert.ok(await frame.getByText(/\$bbq\s/).isVisible())
     assert.equal(await frame.locator("html").getAttribute("lang"),locale.slice(0,2))
     await show({structuredContent:{session:"paused"}})
@@ -1291,6 +1292,7 @@ test("a narrow panel keeps the topic readable and lets you return from history w
   await page.goto(url)
   await page.getByRole("button",{name:"Accept",exact:true}).click()
   await page.getByRole("button",{name:"History"}).waitFor()
+  await waitForLayout(page)
   const topic = await page.getByText(title).boundingBox()
   const status = await page.getByText("Question 2").boundingBox()
   assert.ok(topic.y + topic.height <= status.y, "A long title should have its own line")
@@ -1620,6 +1622,21 @@ test("long questions and answers share a bounded column and Stop preserves the i
   await stop.click()
   await page.getByRole("heading",{name:"Interview stopped"}).waitFor()
   assert.equal(store.read(session).stopped,true)
+})
+
+test("panel copy uses a smaller type scale than the answer controls", async t => {
+  const {page,dir} = await setup(t)
+  const {url} = await browserTab(t,dir,sample)
+  await page.goto(url)
+  await page.locator("#recommendation").waitFor()
+  for (const [width, expected] of [[960,[17,14,13,15,15,13]],[400,[21,15,14,16,16,13]]]) {
+    await page.setViewportSize({width,height:820})
+    await waitForLayout(page)
+    const sizes = await page.evaluate(() =>
+      ["h1","#recommendation p","#recommendation .muted p",".actions .primary","textarea","#stop"]
+        .map(selector => parseFloat(getComputedStyle(document.querySelector(selector)).fontSize)))
+    assert.deepEqual(sizes,expected)
+  }
 })
 
 test("Inter, readable wrapping and reduced motion persist across steps and theme changes",async t=>{
@@ -2026,12 +2043,11 @@ test("the Danish fallback restores an open conversation and lets the user keep t
   await page.keyboard.press("ArrowUp")
   assert.ok(await input.evaluate(el=>document.activeElement===el))
   const paper = page.locator(".paper")
-  const atBottom = () => paper.evaluate(el=>el.scrollTop > 0 && Math.abs(el.scrollTop + el.clientHeight - el.scrollHeight) <= 1)
   const header = page.locator("header")
   const top = (await header.boundingBox()).y
   await paper.evaluate(el=>el.scrollTo(0,0))
   await page.keyboard.insertText("En linje\n".repeat(8))
-  assert.ok(await atBottom())
+  await assertChatAtBottom(page)
   assert.equal((await header.boundingBox()).y,top)
   assert.equal(await page.evaluate(()=>window.scrollY),0)
   assert.ok(await header.evaluate(el=>{
@@ -2041,7 +2057,7 @@ test("the Danish fallback restores an open conversation and lets the user keep t
   await input.fill("")
   const text = "Hvad sker der med <b>originalen</b>?"
   await page.keyboard.insertText(text)
-  assert.ok(await atBottom())
+  await assertChatAtBottom(page)
   await page.getByRole("button",{name:"Send besked"}).click()
   await page.getByText(text).waitFor()
   const next = store.read(session)
@@ -2052,6 +2068,7 @@ test("the Danish fallback restores an open conversation and lets the user keep t
   assert.ok(await paper.evaluate(el=>el.scrollTop === 0 && el.scrollHeight > el.clientHeight))
   cli("discuss_question",{revision:next.revision,question:"Skal originalen altid kunne findes?"})
   await page.getByPlaceholder("Svar…").waitFor()
+  await waitForLayout(page)
   assert.equal(await paper.evaluate(el=>el.scrollTop),0)
   assert.ok(await page.getByText(idea).isVisible())
   assert.equal(await page.getByRole("button",{name:"Gem et udkast"}).count(),0)
@@ -2125,4 +2142,256 @@ test("the harness is named from its own details and never from an identifier", (
   assert.equal(identifyShell({CLAUDECODE:"1"}).name,"Claude")
   assert.equal(identifyShell({AI_AGENT:"claude-code_agent"}).name,"Claude")
   assert.equal(identifyShell({}),undefined)
+})
+
+test("reviewing an existing plan shows exact edits and the full plan before confirming an update", async t => {
+  const {page,dir} = await setup(t)
+  const planPath = "docs/plans/gateway.md"
+  const planEdits = [
+    {before:"- Alert support after 30 minutes.",after:"- Alert support after 15 minutes."},
+    {before:"- Never switch providers after a timeout.",after:"- Never switch providers after a timeout.\n- Count downtime toward the deadline."},
+    {before:'<img src="https://example.invalid/old">',after:""}
+  ]
+  const markdown = "# Staff pilot\n\n## Decisions\n\n" + planEdits[0].before +
+    "\n" + planEdits[1].before + "\n\n## Checks\n\nTrigger one alert.\n\n" + planEdits[2].before
+  const {url,store,session} = await browserTab(t,dir,{
+    skill:"bbq-a-plan-document",title:"Payment routing",existingPlan:{path:planPath,markdown},
+    questions:[{question:"When should support hear about delays?",recommendation:"After 15 minutes."}]
+  })
+  const {revision} = store.interact(session,{kind:"yes",id:store.read(session).current.id})
+  store.publish({session,revision,planPath,planEdits,topics:["Timeouts","First alert","Escalation"]})
+  await page.goto(url)
+  await page.getByRole("button",{name:"Wrap up"}).click()
+  const review = page.getByRole("region",{name:"Review plan changes"})
+  await review.getByText(planPath,{exact:true}).waitFor()
+  assert.equal(await page.locator("form button").count(),1)
+  assert.deepEqual(await review.getByRole("listitem").allTextContents(),[
+    "Alert support after 15 minutes.","Never switch providers after a timeout.","Count downtime toward the deadline."
+  ])
+  const changes = review.locator("summary").filter({hasText:"Changes"})
+  assert.deepEqual(await changes.locator(".diff-counts > span").allTextContents(),["Added +2","Removed −2"])
+  assert.ok(await review.locator("del").first().isHidden())
+  await changes.press("Enter")
+  await review.locator("details[open]").waitFor()
+  assert.deepEqual(await review.locator("del").allTextContents(),["Removed " + planEdits[0].before,"Removed " + planEdits[2].before])
+  assert.deepEqual(await review.locator("ins").allTextContents(),["Added " + planEdits[0].after,"Added - Count downtime toward the deadline."])
+  assert.deepEqual(await review.locator("mark").allTextContents(),["30","15"])
+  assert.equal(await review.locator("img").count(),0)
+  assert.equal(store.read(session).done,false)
+  const colors = () => review.locator("details").evaluate(el => ["del","ins","del mark","ins mark"]
+    .map(selector => getComputedStyle(el.querySelector(selector)).backgroundColor))
+  const light = await colors()
+  assert.equal(new Set(light).size,4)
+  await page.emulateMedia({colorScheme:"dark"})
+  await waitForLayout(page)
+  const dark = await colors()
+  assert.equal(new Set(dark).size,4)
+  assert.notEqual(dark[0],light[0])
+  assert.notEqual(dark[1],light[1])
+  await page.getByRole("button",{name:"History (1)"}).click()
+  await page.getByRole("button",{name:"Back"}).click()
+  assert.ok(await review.locator("details[open]").isVisible())
+  await page.setViewportSize({width:320,height:620})
+  await waitForLayout(page)
+  assert.ok(await review.evaluate(el=>el.scrollWidth <= el.clientWidth))
+  await page.getByRole("button",{name:"Confirm update"}).click()
+  await page.getByRole("heading",{name:"Plan update confirmed"}).waitFor()
+  assert.equal(store.read(session).done,true)
+})
+
+test("the plan panel renders Markdown as inert content and confirms the complete reviewed file", async t => {
+  const {page, dir} = await setup(t)
+  const client = await connectClient(t, dir, "codex")
+  const call = async (name, args) => {
+    const reply = await client.callTool({name, arguments:args})
+    assert.ok(!reply.isError,JSON.stringify(reply.content).slice(0,500))
+    return reply.structuredContent
+  }
+  const network = []
+  await page.route("**/*",route => { network.push(route.request().url()); return route.abort() })
+  const code = 'const charge = await gateway.charge({ key: attempt.id, amount: order.total });\n\nif (charge.status === "pending") {\n  return waitForCallback();\n}'
+  const example = "```ts\n" + code + "\n```"
+  const question = {
+    question:"Should we reuse `attempt.id` after a timeout?",
+    context:"The proposed call uses one key per attempt.\n\n" + example,
+    recommendation:"Yes. Keep **the same key** until the gateway returns a final result.",
+    why:"- A timeout can hide a successful charge.\n- A new key could charge the customer twice."
+  }
+  const fallback = {
+    question:"May checkout switch providers after a timeout?",
+    recommendation:"No. Do not switch providers while the charge is uncertain.",
+    why:"The first charge may have succeeded."
+  }
+  const {session} = await call("start_interview",{skill:"bbq-a-plan-document",title:"New payment gateway",questions:[question,fallback]})
+  const shown = await client.callTool({name:"show_interview",arguments:{session}})
+  const {frame} = await appHost(page,client,shown)
+  assert.equal(await frame.locator("h1 code").textContent(),"attempt.id")
+  const pre = frame.getByRole("region",{name:"Code block · ts"})
+  assert.equal(await pre.locator("code").textContent(),code)
+  assert.equal(await frame.locator("#recommendation strong").textContent(),"the same key")
+  assert.equal(await frame.getByRole("listitem").count(),2)
+  await screenshot(page,"plan-question")
+  await pre.focus()
+  await page.keyboard.press("ArrowRight")
+  await page.keyboard.press("ArrowUp")
+  assert.ok(await pre.evaluate(el => el === document.activeElement))
+  assert.equal((await call("wait_for_answer",{session})).answers.length,0)
+  await frame.getByRole("button",{name:"Yes",exact:true}).click()
+  const accepted = await call("wait_for_answer",{session,after:1})
+  assert.equal(accepted.answers[0].text,question.recommendation)
+  await frame.getByRole("button",{name:"No",exact:true}).click()
+  const excluded = await call("wait_for_answer",{session,after:accepted.revision})
+  assert.equal(excluded.answers[1].text,fallback.recommendation)
+  const attack = '<img src="https://example.invalid/x" onerror="alert(1)">'
+  const summary = "# Add a payment gateway\n\n## Decisions\n\n- **Confirmed.** Reuse the key after a timeout.\n" +
+    "- **Ruled out.** Do not switch providers while the charge is uncertain.\n" +
+    "- **Open.** Ask when to alert support before setting the timer.\n\n## Handle timeouts\n\n1. Reuse `attempt.id`.\n2. Verify the second provider receives no calls.\n\n" + example +
+    "\n\n| Result | Action |\n| --- | --- |\n| Pending | Wait |\n| Paid | Finish |\n\n" + attack + "\n\n![image](https://example.invalid/x) [link](javascript:alert(1))"
+  const planPath = "docs/plans/gateway.md"
+  const next = await call("review_interview",{session, revision:excluded.revision, planPath, summary, topics:["Late callbacks","Charge retries","Repeat refunds"]})
+  await frame.getByRole("button",{name:"Wrap up"}).click()
+  const review = frame.getByRole("region",{name:"Review your plan",exact:true})
+  await review.getByText(planPath,{exact:true}).waitFor()
+  assert.ok(await review.getByRole("heading",{name:"Decisions",exact:true}).isVisible())
+  assert.deepEqual(await review.locator("ul > li").allTextContents(),[
+    "Confirmed. Reuse the key after a timeout.",
+    "Ruled out. Do not switch providers while the charge is uncertain.",
+    "Open. Ask when to alert support before setting the timer."
+  ])
+  assert.equal(await review.locator("pre code").textContent(),code)
+  assert.equal(await review.getByRole("columnheader").count(),2)
+  assert.equal(await review.locator("img, a, script").count(),0)
+  assert.ok((await review.textContent()).includes(attack))
+  assert.deepEqual(network,[])
+  await screenshot(page,"plan-review")
+  for (const [width,scale] of [[320,2],[320,1],[680,1]]) {
+    await page.setViewportSize({width,height:620})
+    await frame.locator("html").evaluate((root, scale) => root.style.fontSize = scale + "em",scale)
+    await waitForLayout(frame)
+    assert.ok(await review.evaluate(el => el.scrollWidth <= el.clientWidth))
+    assert.ok(await frame.getByRole("button",{name:"Confirm plan"}).isVisible())
+  }
+  await frame.getByRole("button",{name:"Confirm plan"}).click()
+  await frame.getByRole("heading",{name:"Plan confirmed"}).waitFor()
+  const saved = await call("wait_for_answer",{session,after:next.revision})
+  assert.equal(saved.done,true)
+  assert.equal(saved.summary,summary)
+  assert.equal(saved.planPath,planPath)
+})
+
+test("a checklist and multiline code survive draft recovery, history edits and discussion", async t => {
+  const {page,dir} = await setup(t,"en-US","dark",phone)
+  const question = {
+    question:"Which channels need the new gateway at launch?",
+    context:"| Channel | Today |\n| --- | --- |\n| Web | Cards |\n| App | Wallet |",
+    checklist:["Web","Mobile app","In store"],
+    recommendation:"Start with web checkout."
+  }
+  const {url,store,session} = await browserTab(t,dir,{skill:"bbq-a-plan-document",title:"Payment channels",questions:[question]})
+  await page.goto(url)
+  const web = page.getByRole("checkbox",{name:"Web"})
+  const app = page.getByRole("checkbox",{name:"Mobile app"})
+  const input = page.getByRole("textbox")
+  await web.check()
+  await app.check()
+  assert.equal(await page.getByRole("button",{name:"Accept",exact:true}).count(),0)
+  await screenshot(page,"plan-checklist")
+  await input.fill("Only for new orders.\n```")
+  assert.equal(await page.locator("form button").count(),1)
+  await input.press("Enter")
+  await page.keyboard.insertText("if (newOrder) {")
+  await input.press("Enter")
+  await page.keyboard.insertText("  pay();")
+  await input.press("Enter")
+  await page.keyboard.insertText("}\n```")
+  const code = "if (newOrder) {\n  pay();\n}"
+  const note = "Only for new orders.\n```\n" + code + "\n```"
+  assert.equal(await input.inputValue(),note)
+  assert.equal(store.read(session).answers.length,0)
+  await page.reload()
+  assert.ok(await web.isChecked())
+  assert.ok(await app.isChecked())
+  assert.equal(await input.inputValue(),note)
+  await page.getByRole("button",{name:"Send answer"}).click()
+  await page.locator(".decisions pre").waitFor()
+  assert.equal(store.read(session).answers[0].text,"- Web\n- Mobile app\n\n" + note)
+  await page.getByRole("button",{name:/^Change ·/}).click()
+  assert.ok(await web.isChecked())
+  assert.equal(await input.inputValue(),note)
+  await app.uncheck()
+  await page.getByRole("button",{name:"Send answer"}).click()
+  await page.locator(".decisions pre").waitFor()
+  const state = store.read(session)
+  assert.equal(state.answers[0].text,"- Web\n\n" + note)
+  store.publish({session,revision:state.revision,answerId:state.answers[0].id,
+    message:"Use the order flag.\n\n```js\nif (order.isNew) pay();\n```",choices:["Use the flag"]})
+  await page.reload()
+  assert.equal(await page.locator(".reply pre code").textContent(),code)
+  assert.equal(await page.locator(".decision pre code").textContent(),"if (order.isNew) pay();")
+  await screenshot(page,"plan-discussion")
+})
+
+test("borderless fenced code follows the panel theme and keeps filenames and snippets copyable", async t => {
+  const {page,dir} = await setup(t)
+  const fence = (label, text) => "```" + label + "\n" + text + "\n```"
+  const snippet = [
+    "// example-checkout.ts",
+    "const payment = await gateway.lookup(order.id)",
+    "",
+    "// Keep the order open while we wait.",
+    'if (payment.status === "pending") {',
+    "  return checkAgain(15)",
+    "}"
+  ].join("\n")
+  const question = {
+    question:"When should checkout check the payment again?",
+    context:fence("ts",snippet),
+    recommendation:"Check again after 15 seconds.",
+    why:"A delayed payment can still settle without another charge."
+  }
+  const {url,store,session} = await browserTab(t,dir,{skill:"bbq-a-plan-document",title:"Payment status",questions:[question]})
+  await page.goto(url)
+  const code = page.getByRole("region",{name:"Code block · ts"}).locator("code")
+  const palette = () => code.locator("span").evaluateAll(tokens => tokens.map(token => getComputedStyle(token).color))
+  const checkSurface = async light => {
+    const surface = await code.evaluate(node => {
+      const block = node.closest(".code-block")
+      const rgb = el => getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number)
+      return {
+        block:rgb(block), panel:rgb(node.closest(".interview")),
+        border:getComputedStyle(block).borderWidth, text:block.textContent
+      }
+    })
+    assert.equal(surface.text,snippet)
+    assert.equal(surface.border,"0px")
+    assert.ok(surface.block.every((c,i) => light ? c > surface.panel[i] : c < surface.panel[i]))
+  }
+  assert.equal(await code.textContent(),snippet)
+  await checkSurface(true)
+  const light = await palette()
+  assert.ok(new Set(light).size >= 4)
+  await screenshot(page,"syntax-light")
+  await page.emulateMedia({colorScheme:"dark"})
+  await waitForLayout(page)
+  await checkSurface(false)
+  const dark = await palette()
+  assert.ok(dark.length === light.length && dark.every((color,index) => color !== light[index]))
+  assert.equal(await code.textContent(),snippet)
+  await screenshot(page,"syntax-dark")
+
+  const markup = '<img src="https://example.invalid/x" onerror="alert(1)"> &amp; </code>'
+  const blocks = [["html",markup],["diff","- old\n+ new"],["PY title","return True"],["unknown",markup],["",snippet]]
+  const reply = blocks.map(([label, text]) => fence(label,text)).join("\n\n")
+  await page.getByRole("textbox").fill(reply)
+  await page.getByRole("button",{name:"Send answer"}).click()
+  const history = page.locator(".decisions pre code")
+  await history.first().waitFor()
+  assert.equal(store.read(session).answers[0].text,reply)
+  assert.deepEqual(await history.allTextContents(),blocks.map(([,text]) => text))
+  assert.equal(await history.locator(":not(span)").count(),0)
+  assert.deepEqual(await history.evaluateAll(nodes => nodes.map(node => node.childElementCount > 0)),[true,true,true,false,false])
+  const diff = history.nth(1)
+  assert.equal(await diff.innerText(),blocks[1][1])
+  const rows = await diff.locator("span").evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundColor))
+  assert.notEqual(rows[0],rows[1])
 })

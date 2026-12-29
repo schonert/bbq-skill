@@ -1,32 +1,38 @@
 import { z } from "zod"
+import { existingPlan, maxPlanLength, planEdits, planPath, preparePlanReview } from "./plans.js"
 import { command } from "./host.js"
 import { languages, locales } from "./locales.js"
 
 const text = z.string().trim().min(1)
+const examples = "Use Markdown for inline code, fenced examples, lists or comparison tables when helpful. Tag code fences by language. Prefer a first-line comment naming the real file or a clearly illustrative filename when the format allows."
+const distinct = labels => new Set(labels.map(label => label.toLowerCase())).size === labels.length
 const question = z.object({
   question: text.max(1600).describe("One short, self-contained decision question. Put background in context."),
-  context: text.max(1600).optional().describe("Brief scenario or constraints shown below the question, if needed."),
+  context: text.max(4000).optional().describe("Brief scenario or constraints shown below the question, if needed. " + examples),
+  checklist: z.array(text.max(100).regex(/^[^\n\r]+$/)).min(2).max(8).refine(distinct, "Use distinct options").optional()
+    .describe("For one decision with several compatible answers, offer short labels the user may combine with a note. Selections return as a list in an Other answer."),
   recommendation: text.max(1600).describe(
     "Lead with the decision in the user's language. Prefer Yes, No or Depends when they fit. Use other wording when clearer. " +
     "State any condition up front. Give a short, standalone answer to this question alone. The button saves it verbatim. " +
     "Omit settled decisions and give each independent choice its own card."
   ),
-  why: text.max(2400).optional().describe("Explain the main reason or trade-off for this answer without introducing another decision.")
+  why: text.max(2400).optional().describe("Explain the main reason or trade-off for this answer without introducing another decision. " + examples)
 }).strict()
 const session = z.string().uuid()
 const revision = z.number().int().nonnegative()
-const skill = z.enum(["bbq", "bbq-with-docs"]).describe("The skill invoked by the user. Only bbq-with-docs includes documentation edits.")
+const skill = z.enum(["bbq", "bbq-a-plan-document", "bbq-with-docs"]).describe(
+  "The invoked skill. bbq leaves files alone, bbq-a-plan-document produces one confirmed Markdown plan, bbq-with-docs maintains a glossary and approved decision records."
+)
 const language = z.enum(languages).optional().describe(
   "Panel language. Choose the user's language when available. Omit to use the host or browser on start, or keep the saved choice on resume."
 )
 const branch = z.array(question).min(1).max(6).describe(
   "Ordered path. Each question must apply if the user accepts every earlier recommendation. Stop before any uncertain step."
 )
-const choices = minimum => z.array(text.max(100)).min(minimum).max(3)
-  .refine(labels => new Set(labels.map(label => label.toLowerCase())).size === labels.length, "Use distinct choices")
+const choices = minimum => z.array(text.max(100)).min(minimum).max(3).refine(distinct, "Use distinct choices")
 
 export const start = z.object({
-  skill: skill.optional(), language, title: text.max(160), questions: branch
+  skill: skill.optional(), language, title: text.max(160), questions: branch, existingPlan: existingPlan.optional()
 }).strict()
 export const plan = z.object({
   session, revision,
@@ -36,7 +42,7 @@ export const plan = z.object({
 export const discuss = z.object({
   session, revision,
   answerId: session.optional().describe("On the first turn only, move the latest exploratory Other answer into the conversation using its ID."),
-  message: text.max(4000).optional().describe("One plain chat reply. Answer directly, then explain briefly. No title. Ask one follow-up only if the answer changes the decision."),
+  message: text.max(4000).optional().describe("One chat reply. Answer directly, then explain briefly. Ask one follow-up only if the answer changes the decision. " + examples),
   question: text.max(1600).optional().describe("Legacy field. Use message for new replies."),
   context: text.max(2400).optional().describe("Legacy field for question only."),
   choices: choices(1).optional().describe("Offer one to three short actions as soon as the direction or alternatives are clear, recommended first. The user can keep typing.")
@@ -50,10 +56,14 @@ export const agreement = z.object({
 }).strict()
 export const review = z.object({
   session, revision,
-  summary: text.max(10000).describe("Summarize the outcomes briefly. For several topics, put each short heading on its own line starting with ## and follow it with one or two sentences. History already contains the questions and answers."),
+  summary: text.max(maxPlanLength).optional().describe("For a new plan, provide the complete Markdown document with one single-line bullet per choice, exclusion or open question under ## Decisions. Include steps, examples and verification. For an existing plan omit summary and use planEdits. Otherwise summarize outcomes briefly under short ## headings."),
+  planPath: planPath.optional().describe("Required only for bbq-a-plan-document. Use the existing plan's exact path for revisions or an unused relative .md path for a new plan."),
+  planEdits: planEdits.optional(),
   topics: choices(3).describe("Exactly three short, distinct follow-ups that all extend the current subject. Ground each in the latest substantive decision and the user's answers. Skip generic prompts, documentation approvals and unrelated subjects."),
   retain: z.array(z.string().uuid()).optional()
 }).strict()
+  .refine(input => input.planEdits ? input.planPath && !input.summary : input.summary, "Provide summary or, for updates, planPath and planEdits")
+  .refine(input => input.planPath || !input.summary || input.summary.length <= 10000, "Keep decision summaries within 10000 characters")
 export const resume = z.object({ session, revision, skill: skill.optional(), language }).strict()
 export const watch = z.object({ session, after: revision.optional() }).strict()
 export const action = z.discriminatedUnion("kind", [
@@ -82,6 +92,8 @@ export function panelState(state) {
   const view = { session, skill, title, revision, current, answers, summary, done, stopped, feedback, pendingFeedback, discussion: state.discussion, ready: state.ahead.length }
   if (state.host) view.host = state.host
   if (state.language) view.language = state.language
+  if (state.planPath) view.planPath = state.planPath
+  if (state.planEdits) view.planEdits = state.planEdits
   if (state.nextTopic) view.nextTopic = state.nextTopic
   if (!stopped) view.upcoming = state.ahead.map(card => card.question)
   return view
@@ -139,6 +151,28 @@ function closingCard() {
   return { id: crypto.randomUUID(), purpose: "closing" }
 }
 
+function showReview(state, { summary, planPath, planEdits }) {
+  state.summary = summary
+  if (planPath) state.planPath = planPath
+  if (planEdits) state.planEdits = planEdits
+  delete state.revising
+  delete state.planDraft
+}
+
+function reviseReview(state) {
+  if (!state.summary) return
+  // A new interviewer may resume between feedback and the revised plan. Keep
+  // the old draft available to the agent only, never as a confirmable review.
+  if (state.planPath) {
+    state.planDraft = { summary: state.summary, planPath: state.planPath }
+    if (state.planEdits) state.planDraft.planEdits = state.planEdits
+  }
+  state.revising = true
+  state.summary = null
+  delete state.planPath
+  delete state.planEdits
+}
+
 function topicPrompt(state, language) {
   const copy = locales[state.language ?? language] ?? locales.en
   return {
@@ -157,7 +191,7 @@ function closeQuestions(state, input) {
       return true
     }
     if (input.kind !== "wrap_up") return false
-    state.summary = state.pendingReview.summary
+    showReview(state, state.pendingReview)
   } else {
     if (input.kind === "back_to_closing") {
       state.current = closingCard()
@@ -185,8 +219,7 @@ function applyAnswer(state, input) {
     else {
       state.feedback.push(input.text)
       state.pendingFeedback = true
-      state.revising = true
-      state.summary = null
+      reviseReview(state)
     }
     return true
   }
@@ -202,8 +235,7 @@ function applyAnswer(state, input) {
     // that still hold without asking the same questions a second time.
     state.reconsider = [...state.answers.splice(editing + 1), ...(state.reconsider || [])]
     state.answers.pop()
-    if (state.summary) state.revising = true
-    state.summary = null
+    reviseReview(state)
     if (state.pendingReview) {
       delete state.pendingReview
       state.current = null
@@ -240,6 +272,10 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
     const state = { session: crypto.randomUUID(), skill: input.skill ?? "bbq", title: input.title, revision: 1, current, ahead,
       answers: [], feedback: [], summary: null, done: false, ...(host && { host }) }
     if (input.language) state.language = input.language
+    if (input.existingPlan) {
+      if (state.skill !== "bbq-a-plan-document") throw new Error("Use existingPlan only for bbq-a-plan-document.")
+      state.existingPlan = input.existingPlan
+    }
     insert(state)
     return state
   }
@@ -258,19 +294,24 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
       discussQuestion(state, input)
     } else {
       if (state.discussion || state.current?.discussion) throw new Error("Finish the discussion before planning or reviewing")
-      if (input.summary && state.current) throw new Error("The displayed question has no answer yet")
-      if (input.summary && state.nextTopic) throw new Error("Ask about the requested topic before reviewing again")
-      if (state.current && input.questions.length > 5) throw new Error("Up to five unseen questions fit behind the displayed one")
-      if (!input.summary && !state.current && !input.questions.length) throw new Error("Ask the next question or send a review")
-      settle(state, input.retain)
-      if (input.summary && state.revising) {
+      if (input.summary || input.planEdits) {
+        if (state.current) throw new Error("The displayed question has no answer yet")
+        if (state.nextTopic) throw new Error("Ask about the requested topic before reviewing again")
+        if (Boolean(input.planPath) !== (state.skill === "bbq-a-plan-document")) {
+          throw new Error("Supply planPath only for bbq-a-plan-document and include it on every plan review")
+        }
+        const draft = input.planPath ? preparePlanReview(state.existingPlan, input) : { summary: input.summary }
+        settle(state, input.retain)
         // Changes to a review the user already opened go straight back to it.
-        delete state.revising
-        state.summary = input.summary
-      } else if (input.summary) {
-        state.pendingReview = { summary: input.summary, topics: review.shape.topics.parse(input.topics) }
-        state.current = closingCard()
+        if (state.revising) showReview(state, draft)
+        else {
+          state.pendingReview = { ...draft, topics: review.shape.topics.parse(input.topics) }
+          state.current = closingCard()
+        }
       } else {
+        if (state.current && input.questions.length > 5) throw new Error("Up to five unseen questions fit behind the displayed one")
+        if (!state.current && !input.questions.length) throw new Error("Ask the next question or send a review")
+        settle(state, input.retain)
         const cards = prepare(input.questions)
         state.current ??= cards.shift()
         state.ahead = cards

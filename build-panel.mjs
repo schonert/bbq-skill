@@ -13,8 +13,10 @@ export const plugins = [{
 }]
 
 export async function buildPanel() {
+  const licenses = await Promise.all(["diff", "marked", "sugar-high"].map(name => readFile(`node_modules/${name}/LICENSE`, "utf8")))
   const browser = await build({
     entryPoints: ["src/panel.js"], bundle: true, minify: true, plugins,
+    banner: { js: "/* " + licenses.join("\n") + " */" },
     write: false, loader: { ".woff2": "dataurl" }, target: "es2022", outfile: "panel.js"
   })
   const html = await readFile("src/panel.html", "utf8")

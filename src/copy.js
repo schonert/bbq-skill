@@ -25,6 +25,7 @@ export function localize(locale, host, language) {
   const values = {
     agent: host?.name ?? copy.theAgent,
     bbq: command("bbq", host),
+    bbqPlan: command("bbq-a-plan-document", host),
     bbqWithDocs: command("bbq-with-docs", host)
   }
   const format = (text, skill) => text.replace(/\{(\w+)\}/g, (_, key) => key === "skill" ? command(skill, host) : values[key])

@@ -8,7 +8,7 @@ import { join, resolve, sep } from "node:path"
 import { parseArgs } from "node:util"
 import pkg from "./package.json" with { type: "json" }
 import { latestRelease, stable, standaloneTarget } from "./release.mjs"
-import { prepareSetup, profile, refreshCodex, serverCommand, skillNames } from "./setup.mjs"
+import { prepareSetup, profile, refreshCodex, serverCommand, skillNames, updateSkillLinks } from "./setup.mjs"
 import { verifyReferences } from "./upstream.mjs"
 
 // A host may launch BBQ without the BBQ_HOME used at setup. macOS can report
@@ -35,7 +35,7 @@ bbq-skill update
 
 GitHub launcher options: --standalone to migrate, --node to use the Node package.
 
-Setup installs BBQ and links only bbq and bbq-with-docs into ~/.agents/skills by default.
+Setup installs BBQ and links bbq, bbq-a-plan-document and bbq-with-docs into ~/.agents/skills by default.
 Each release includes the original grilling and domain-modeling instructions privately.
 Use --skills-dir to choose a harness's skill directory, or --no-links for direct paths.
 The optional Codex and Claude Code installers also register the MCP server.
@@ -191,6 +191,7 @@ export async function run(native) {
         if (previous) renameSync(backup, root)
         throw error
       }
+      if (previous && !noLinks) updateSkillLinks(root, backup, directories)
       if (save) native.save(backup)
       else if (previous) rmSync(backup, { recursive: true })
     })
@@ -200,9 +201,9 @@ export async function run(native) {
   console.log("Installed BBQ " + pkg.version + " at " + root)
   if (native) native.link(previous)
   refresh(profiles, codex)
-  if (setup && skills) console.log("Linked both skills in " + skills)
+  if (setup && skills) console.log("Linked BBQ skills in " + skills)
   if (setup && !agent) {
-    console.log("You can also open either skill directly.")
+    console.log("You can also open any skill directly.")
     for (const name of skillNames) console.log(join(root, "skills", name, "SKILL.md"))
     console.log("For stdio MCP, use " + join(root, "mcp.json") + " or copy the server entry below.")
     console.log(mcp)
