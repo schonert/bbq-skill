@@ -88,6 +88,8 @@ For code you write in questions, replies and plans, prefer a short filename comm
 
 When a decision can include several options, such as which checkout channels to support, offer a `checklist` of two to eight distinct short labels. Recommend a specific set. The user can accept it, select a different combination and add details, or type a custom answer. Read the resulting `other` list and any qualifications together. Use discussion `choices` for mutually exclusive alternatives.
 
+When the user might know of options you missed, include `"checklistAdd": {"label": "Add a task", "placeholder": "Task name"}` alongside `checklist`. Match the label and optional placeholder to the question and the user's language. Omit `checklistAdd` for a fixed set of choices. The answer includes only checked items and any details.
+
 For `bbq-a-plan-document`, ask about consequential exclusions as the interview unfolds. After each answer and on resume, track what must stay unchanged, what is forbidden and what is deferred. Preserve scope and exceptions, including accepted “No” recommendations. Recheck follow-ups against those limits and later corrections. Never infer a prohibition from a skip, unchecked option or discarded suggestion.
 
 Before calling `start_interview` or `plan_questions`, check every card, including prepared follow-ups. Can the user tell what you recommend from the opening words? Could they agree with one part of the answer but reject another? Remove settled details and give each remaining independent decision its own card.

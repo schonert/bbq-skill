@@ -85,9 +85,29 @@ h1 { margin: 0; font-size: var(--heading); line-height: 1.42; font-weight: 550; 
 .suggestion .markdown + .markdown { margin-block-start: 6px }
 .checklist { min-width: 0; padding: 0; border: 0; margin: 16px 0 0 }
 .checklist legend { font-size: var(--small); font-weight: 550; padding: 0; margin-block-end: 4px }
-.checklist label { font-size: var(--large-control); display: flex; align-items: center; gap: 10px; cursor: pointer; min-height: 44px; padding-block: 6px }
-.checklist label + label { border-block-start: 1px solid var(--line) }
+.checklist :is(label, .custom-option) { font-size: var(--large-control); display: flex; align-items: center; gap: 10px; min-height: 44px; padding-block: 6px }
+.checklist :is(label, input) { cursor: pointer }
+.checklist :is(label + label, .custom-option) { border-block-start: 1px solid var(--line) }
 .checklist input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--primary-fill) }
+.checklist .add-option { margin-inline-start: -6px; padding-inline-start: 6px; gap: 10px; text-align: start }
+.custom-option .quiet { flex: none; margin-block: -7px; margin-inline-end: -8px }
+.custom-option [contenteditable] {
+  flex: 1;
+  min-width: 0;
+  padding-block: 6px;
+  margin-block: -6px;
+  cursor: text;
+  caret-color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.custom-option [contenteditable]:focus-visible { outline: none }
+.custom-option [contenteditable]:empty::before {
+  content: attr(aria-placeholder);
+  color: var(--subtle);
+  pointer-events: none;
+}
+.checklist-error { color: var(--removed); font-size: var(--small) }
+.checklist-error:not(:empty) { padding-inline-start: 28px; padding-block-end: 8px }
 .muted, .note { font-size: var(--small); color: var(--subtle) }
 button, textarea { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0 }
 button {
@@ -193,7 +213,9 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
 /* The arrow has 2px more internal space than the prepared icon. */
 .directions button:last-child { padding-inline-end: 6px }
 @media (pointer: fine) {
-  .directions button { min-height: 28px }
+  .directions button, .checklist button { min-height: 28px }
+  /* Keep the X centered in the same spot as the button shrinks. */
+  .custom-option .quiet { min-width: 28px; padding-inline: 6px; margin-inline-end: -4px }
 }
 .note { margin-top: 14px }
 .decisions { padding: 0; list-style: none; margin: 20px 0 0 }

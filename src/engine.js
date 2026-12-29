@@ -8,20 +8,25 @@ import { agentFile, instruction } from "./guidance.js"
 const text = z.string().trim().min(1)
 const examples = "Use Markdown for inline code, fenced examples, lists or comparison tables when helpful. Tag code fences by language. Prefer a first-line comment naming the real file or a clearly illustrative filename when the format allows."
 const distinct = labels => new Set(labels.map(label => label.toLowerCase())).size === labels.length
+const option = text.max(100).regex(/^[^\n\r]+$/)
 const question = z.object({
   agentFile: agentFile.optional().describe("Only for the separate setup opt-in. BBQ shows the exact filename and sentence and records approval only on acceptance."),
   question: text.max(1600).describe("One short, self-contained decision question. Put background in context."),
   context: text.max(4000).optional().describe("Brief scenario or constraints shown below the question, if needed. " + examples),
   yesNo: z.boolean().optional().describe("Use rarely, only for a clear yes/no permission where Yes is recommended. Begin the recommendation with Yes. Adds a separate No button beside Other and Yes. Never combine with a checklist."),
-  checklist: z.array(text.max(100).regex(/^[^\n\r]+$/)).min(2).max(8).refine(distinct, "Use distinct options").optional()
+  checklist: z.array(option).min(2).max(8).refine(distinct, "Use distinct options").optional()
     .describe("For one decision with several compatible answers, offer short labels the user may combine with a note. Selections return as a list in an Other answer."),
+  checklistAdd: z.object({
+    label: option.describe("Short action in the user's language, such as Add a task."),
+    placeholder: option.optional().describe("Hint inside each new row, such as Task name.")
+  }).strict().optional().describe("Only with checklist. Include when the user may add their own options. Omit for a fixed list."),
   recommendation: text.max(1600).describe(
     "Lead with the decision in the user's language. Prefer Yes, No or Depends when they fit. Use other wording when clearer. " +
     "State any condition up front. Give a short, standalone answer to this question alone. The button saves it verbatim. " +
     "Omit settled decisions and give each independent choice its own card."
   ),
   why: text.max(2400).optional().describe("Explain the main reason or trade-off for this answer without introducing another decision. " + examples)
-}).strict()
+}).strict().refine(item => !item.checklistAdd || item.checklist, "Use checklistAdd only with a checklist.")
 const session = z.string().uuid()
 const revision = z.number().int().nonnegative()
 const skill = z.enum(["bbq", "bbq-a-plan-document", "bbq-with-docs"]).describe(
@@ -87,7 +92,9 @@ export const action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("save_and_stop"), revision }).strict(),
   z.object({ kind: z.literal("yes"), id: session }),
   z.object({ kind: z.literal("no"), id: session, language }).strict(),
-  z.object({ kind: z.literal("other"), id: session, text: text.max(8000) }),
+  // Keep the answer as Markdown. Only the trailing user-created rows need a
+  // count so the editor can distinguish them from a list typed in the notes.
+  z.object({ kind: z.literal("other"), id: session, text: text.max(8000), customCount: z.number().int().positive().optional() }),
   // Saved discussions can still have a fourth choice. Check the index against the actual prompt on submission.
   z.object({ kind: z.literal("choice"), id: session, index: z.number().int().min(0).max(3) }).strict(),
   z.object({ kind: z.literal("skip"), id: session }),
@@ -285,6 +292,11 @@ function applyAnswer(state, input) {
   if (card.purpose) return closeQuestions(state, input)
   if (["wrap_up", "continue", "back_to_closing"].includes(input.kind)) return false
   if (card.discussion && input.kind === "yes") return false
+  if (input.customCount) {
+    if (!card.checklistAdd || input.kind !== "other") return false
+    const lines = input.text.split("\n\n", 1)[0].split("\n")
+    if (input.customCount > lines.length || !lines.every(line => /^- .{1,100}$/.test(line))) return false
+  }
   if (input.kind === "no" && !card.yesNo) return false
   if (input.kind === "choice" && !card.choices?.[input.index]) return false
   if (editing >= 0) {
@@ -309,7 +321,10 @@ function applyAnswer(state, input) {
     const text = input.kind === "choice" ? card.choices[input.index]
       : input.kind === "yes" ? card.recommendation
       : input.kind === "no" ? (locales[state.language ?? input.language] ?? locales.en).no : (input.text ?? "")
-    state.answers.push({ ...card, id: crypto.randomUUID(), kind: input.kind, text })
+    const answer = { ...card, id: crypto.randomUUID(), kind: input.kind, text }
+    if (input.customCount) answer.customCount = input.customCount
+    else delete answer.customCount
+    state.answers.push(answer)
   }
   if (editing < 0 && input.kind === "yes") {
     state.current = state.ahead.shift() ?? null

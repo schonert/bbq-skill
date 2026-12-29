@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The website now shows how BBQ reviews a change to the guest checkout principle and a new checkout goal.
+- Agents can let you add your own checklist items. Type directly in the new row and press **Enter** to add another. The compact add button stays below the list, and the **X** on the right removes a row you added.
 
 ## 0.22.1
 

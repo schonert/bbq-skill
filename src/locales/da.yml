@@ -59,6 +59,11 @@ reply: Svar…
 discuss: Fortsæt samtalen…
 sendReply: Send besked
 checklist: Vælg alle relevante svar
+newOption: Ny valgmulighed
+deleteOption: Slet valgmulighed
+duplicateOption: Denne valgmulighed er allerede på listen.
+longOption: Brug højst 100 tegn pr. valgmulighed.
+longAnswer: Forkort dit svar til højst 8.000 tegn.
 details: Tilføj detaljer…
 codeBlock: Kodeblok
 table: Tabel

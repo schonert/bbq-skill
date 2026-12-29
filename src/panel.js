@@ -1,7 +1,7 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps"
 import {
   createElement, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, CircleCheck, CircleDashed, CircleUserRound,
-  Check, Copy, CornerDownLeft, FileText, History, Layers2, MessageCirclePlus, Minus, Pencil, Plus, Search, Square
+  Check, Copy, CornerDownLeft, FileText, History, Layers2, MessageCirclePlus, Minus, Pencil, Plus, Search, Square, X
 } from "lucide"
 import "@openai/mcp-extensions/app/styles.css"
 import "./panel.css"
@@ -225,15 +225,17 @@ async function interact(input) {
   }
 }
 
-// A checklist is one editable Other answer. The first paragraph contains the
-// selected labels, followed by any details. Drafts and history use the same text.
-function checklist(options, input) {
+// The selected rows make up the first paragraph of one Other answer. Retain
+// unchecked additions in the local draft only.
+function checklist(card, input, draft) {
   const field = element("fieldset", "", "checklist")
   field.append(element("legend", t.checklist))
+  const options = card.checklist
   const bullets = options.map(option => "- " + option)
   const [first, ...notes] = input.value.split("\n\n")
   const lines = first.split("\n")
-  const restoring = first && first === bullets.filter(line => lines.includes(line)).join("\n")
+  const custom = draft === undefined && card.customCount ? lines.splice(-card.customCount) : []
+  const restoring = first && lines.join("\n") === bullets.filter(line => lines.includes(line)).join("\n")
   if (restoring) input.value = notes.join("\n\n")
   const checks = options.map((option, i) => {
     const label = element("label")
@@ -247,15 +249,120 @@ function checklist(options, input) {
     field.append(label)
     return check
   })
+
+  const extras = new Map()
+  const error = element("p", "", "checklist-error")
+  error.id = "checklist-error"
+  error.setAttribute("role", "status")
+  let add
+  function newRow(value = "", checked = true) {
+    const row = element("div", "", "custom-option")
+    const check = element("input")
+    check.type = "checkbox"
+    check.checked = checked
+    check.onchange = () => input.oninput()
+    const editor = element("span", value)
+    editor.contentEditable = "plaintext-only"
+    editor.dir = "auto"
+    editor.setAttribute("role", "textbox")
+    editor.setAttribute("aria-label", t.newOption)
+    editor.setAttribute("aria-placeholder", card.checklistAdd.placeholder ?? t.newOption)
+    editor.setAttribute("aria-errormessage", error.id)
+    editor.setAttribute("enterkeyhint", "next")
+    const deleteRow = () => {
+      const next = row.nextElementSibling?.querySelector("input") ?? add
+      extras.delete(editor)
+      row.remove()
+      input.oninput()
+      next.focus()
+    }
+    const remove = button("", deleteRow)
+    remove.title = t.deleteOption
+    remove.append(icon(X))
+    const changed = () => {
+      // WebKit pastes line breaks as br elements. Keep each label on one
+      // logical line even when it wraps, and clear stray brs for the hint.
+      const text = editor.childElementCount ? editor.innerText : editor.textContent
+      if (editor.childElementCount || /[\r\n\u2028\u2029]/.test(text)) {
+        editor.textContent = text.trim() ? text.replace(/[\r\n\u2028\u2029]+/g, " ") : ""
+        window.getSelection()?.collapse(editor, editor.childNodes.length)
+      }
+      input.oninput()
+    }
+    editor.oninput = event => { if (!event.isComposing) changed() }
+    editor.addEventListener("compositionend", changed)
+    editor.onkeydown = event => {
+      if (event.isComposing) return
+      if (event.key === "Enter") {
+        event.preventDefault()
+        if (!event.repeat && editor.textContent.trim() && editor.getAttribute("aria-invalid") !== "true") add.click()
+      } else if (event.key === "Escape" || (event.key === "Backspace" && !editor.textContent.trim())) {
+        event.preventDefault()
+        if (editor.textContent.trim()) add.focus()
+        else deleteRow()
+      }
+    }
+    extras.set(editor, { check, remove })
+    row.append(check, editor, remove)
+    add.before(row)
+    return editor
+  }
+
+  if (card.checklistAdd) {
+    add = button(card.checklistAdd.label, () => {
+      // Removing an empty row on blur would move Send between press and click.
+      const last = field.querySelector(".custom-option:last-of-type [contenteditable]")
+      const editor = last && !last.textContent.trim() ? last : newRow()
+      extras.get(editor).check.checked = true
+      input.oninput()
+      editor.focus({ preventScroll: true })
+      add.scrollIntoView({ block: "nearest" })
+    }, "quiet add-option")
+    add.prepend(icon(Plus, 18))
+    field.append(add, error)
+    for (const { value, checked } of draft?.extras ?? []) newRow(value, checked)
+    if (restoring) for (const line of custom) newRow(line.slice(2))
+    contentSize.observe(field)
+  }
   screen.append(field)
+
   return () => {
     const checked = bullets.filter((_, i) => checks[i].checked)
+    const prefix = checked.length ? checked.join("\n") + "\n\n" : ""
+    const saved = { text: prefix + input.value, extras: [] }
+    const seen = new Set(options.map(option => option.toLowerCase()))
+    let message = "", customCount = 0, invalidRow
+    for (const [editor, { check, remove }] of extras) {
+      const value = editor.textContent.trim()
+      check.setAttribute("aria-label", value || t.newOption)
+      remove.setAttribute("aria-label", value ? t.deleteOption + " " + value : t.deleteOption)
+      if (!value) {
+        editor.removeAttribute("aria-invalid")
+        continue
+      }
+      saved.extras.push({ value, checked: check.checked })
+      const duplicate = seen.has(value.toLowerCase())
+      seen.add(value.toLowerCase())
+      const problem = value.length > 100 ? t.longOption : duplicate ? t.duplicateOption : ""
+      editor.setAttribute("aria-invalid", String(Boolean(check.checked && problem)))
+      if (!check.checked) continue
+      if (problem) invalidRow ??= editor.parentElement
+      message ||= problem
+      checked.push("- " + value)
+      customCount++
+    }
     const selected = checked.length ? checked.join("\n") + "\n\n" : ""
     const remaining = 8000 - selected.length - input.value.length
+    if (remaining < 0) message ||= t.longAnswer
+    if (error.textContent !== message) error.textContent = message
+    if (message) {
+      const row = invalidRow ?? document.activeElement.closest(".custom-option") ?? add
+      if (row && row.nextElementSibling !== error) row.after(error)
+    }
     checks.forEach((check, i) => {
       check.disabled = !check.checked && remaining < bullets[i].length + (selected ? 1 : 2)
     })
-    return selected
+    return { selected, customCount, invalid: Boolean(message), draft: saved.extras.length ? saved : saved.text }
   }
 }
 
@@ -273,10 +380,11 @@ function answerForm(card, primary) {
   input.setAttribute("aria-label", label)
   if (card) input.id = "other"
   input.setAttribute("aria-keyshortcuts", "ArrowUp")
-  input.value = drafts.get(key) ?? (card?.kind === "other" ? card.text : "")
-  const updateChecklist = card?.checklist && checklist(card.checklist, input)
-  let selected = ""
-  const answer = () => selected + input.value
+  const draft = drafts.get(key)
+  input.value = draft?.text ?? draft ?? (card?.kind === "other" ? card.text : "")
+  const updateChecklist = card?.checklist && checklist(card, input, draft)
+  let list
+  const answer = () => (list?.selected ?? "") + input.value
   const send = element("button", "", "send")
   send.append(icon(ArrowUp, 17))
   // Sandboxed MCP panels can block native form submissions before the submit event.
@@ -305,10 +413,11 @@ function answerForm(card, primary) {
   }
   const updateForm = () => {
     if (updateChecklist) {
-      selected = updateChecklist()
+      list = updateChecklist()
+      const { selected } = list
       input.placeholder = selected ? t.details : t.other
       input.setAttribute("aria-label", selected ? t.details : label)
-      input.maxLength = 8000 - selected.length
+      input.maxLength = Math.max(0, 8000 - selected.length)
       primary.hidden = Boolean(selected)
     }
     const example = /^ {0,3}(`{3,}|~{3,})/m.test(input.value)
@@ -316,9 +425,9 @@ function answerForm(card, primary) {
     input.spellcheck = !example
     input.setAttribute("enterkeyhint", example ? "enter" : "send")
     fitText()
-    const ready = Boolean(answer().trim())
+    const ready = !list?.invalid && Boolean(answer().trim())
     if (!card) primary.disabled = ready
-    send.disabled = !card && !ready
+    send.disabled = Boolean(list?.invalid) || (!card && !ready)
     send.tabIndex = ready ? 0 : -1
     send.classList.toggle("ready", ready)
     send.title = !card ? t.sendChange : !ready ? label : card.discussion ? t.sendReply : t.submit
@@ -326,7 +435,7 @@ function answerForm(card, primary) {
   }
   input.oninput = () => {
     updateForm()
-    drafts.set(key, answer())
+    drafts.set(key, list?.draft ?? answer())
     saveDrafts()
     if (card?.discussion) scrollChatToBottom()
   }
@@ -350,7 +459,10 @@ function answerForm(card, primary) {
   send.onclick = () => {
     const text = answer().trim()
     if (!text) return input.focus()
-    submit(card ? { kind: "other", id: key, text } : { kind: "feedback", revision: key, text })
+    if (!card) return submit({ kind: "feedback", revision: key, text })
+    const reply = { kind: "other", id: key, text }
+    if (list?.customCount) reply.customCount = list.customCount
+    submit(reply)
   }
 }
 
@@ -556,13 +668,23 @@ topic.onscroll = () => showEdges(topic)
 const contentSize = new ResizeObserver(entries => {
   let resized = false
   for (const { target } of entries) {
-    if (target === paper || target === screen) resized = true
+    if (target === paper || target === screen || target.classList.contains("checklist")) resized = true
     else if (target.classList.contains("response")) {
       paper.style.setProperty("--response-height", target.offsetHeight + "px")
       resized = true
     } else showEdges(target)
   }
-  if (resized) trackReading(true)
+  if (resized) {
+    // Typing can wrap a label or open the keyboard after the new row has focus.
+    const row = document.activeElement?.closest(".custom-option")
+    if (row) {
+      const next = row.nextElementSibling
+      if (row.matches(":last-of-type")) row.parentElement.querySelector(".add-option").scrollIntoView({ block: "nearest" })
+      else if (next?.matches(".checklist-error")) next.scrollIntoView({ block: "nearest" })
+      row.scrollIntoView({ block: "nearest" })
+    }
+    trackReading(true)
+  }
 })
 
 function answerHistory() {
@@ -963,7 +1085,7 @@ function navigateByArrow(event) {
 }
 
 document.addEventListener("keydown", event => {
-  if (pending || event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return
+  if (pending || event.isComposing || event.target.isContentEditable || event.altKey || event.metaKey || event.ctrlKey) return
   if (stopOptions.matches(":popover-open")) {
     if (event.key === "Escape") {
       event.preventDefault()

@@ -468,6 +468,32 @@ test("duplicate tabs, independent sessions and a reopened process stay isolated"
   assert.throws(()=>store.read("missing"),/unavailable/)
 })
 
+test("only an open checklist takes extra rows on initial and prepared questions", t => {
+  const {store} = setup(t)
+  const checklist = ["Set hours", "Publish the page"]
+  const checklistAdd = { label:"Add a task", placeholder:"Task name" }
+  const card = { ...q(1), checklist, checklistAdd }
+  const begin = item => start.parse({ ...sample, questions:[item] })
+  assert.throws(() => begin({ ...q(1), checklistAdd }), /only with a checklist/)
+  for (const setting of [{}, {label:" "}, {label:"Add\na task"}, {...checklistAdd,placeholder:" "}, {...checklistAdd,placeholder:"a".repeat(101)}]) {
+    assert.throws(() => begin({ ...card, checklistAdd:setting }))
+  }
+  const {session, current, revision} = store.create(begin({ ...q(1), checklist }))
+  const extra = {kind:"other", text:"- Invite a client", customCount:1}
+  assert.ok(store.interact(session,{ ...extra, id:current.id }).conflict)
+  const next = store.publish(plan.parse({session, revision, questions:[card]}))
+  const shown = store.interact(session,{kind:"yes", id:next.current.id})
+  assert.deepEqual(shown.current.checklistAdd, checklistAdd)
+  const id = shown.current.id
+  assert.throws(() => action.parse({...extra,id,customCount:-1}))
+  assert.ok(store.interact(session,{...extra,id,customCount:2}).conflict)
+  const added = store.interact(session,action.parse({...extra,id})).answers.at(-1)
+  assert.equal(added.customCount,1)
+  assert.deepEqual(added.checklist,checklist)
+  const changed = store.interact(session,{kind:"other", id:added.id, text:"- A note"})
+  assert.ok(!Object.hasOwn(changed.answers.at(-1),"customCount"))
+})
+
 test("reject empty, unbounded and forged submissions", () => {
   assert.throws(()=>start.parse({...sample,questions:[]}))
   assert.throws(()=>start.parse({...sample,questions:sample.questions.concat(q(7))}))

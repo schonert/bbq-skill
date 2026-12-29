@@ -164,7 +164,9 @@ Use **Other** to give your own answer or ask a question. For the supper club, yo
 
 <img src="docs/supper-club.png" width="560" alt="The agent suggests letting guests bring a dish or help with setup and cleanup. You can let guests choose a role or make contributions optional.">
 
-On a checklist, select any combination and add details before sending. Questions, discussions, answers and reviews can include Markdown lists, comparison tables, inline code and fenced code blocks. Type or paste code directly into the reply field. Keep secrets out of examples. The panel displays HTML, images and links as text.
+On a checklist, select any combination and add details before sending. When your agent allows more options, use the button below the list, such as **Add a task**. Type directly in the new checked row. Press **Enter** to add another row or use the **X** on the right to delete one you added. Only checked items with text and your details go into the answer.
+
+Questions, discussions, answers and reviews can include Markdown lists, comparison tables, inline code and fenced code blocks. Type or paste code directly into the reply field. Keep secrets out of examples. The panel displays HTML, images and links as text.
 
 Add a language such as `ts`, `python`, `sql` or `diff` after the opening backticks for offline syntax highlighting that follows the panel’s theme. The language tag stays hidden. Unknown or unlabeled languages stay plain. Your agent can put a real or illustrative filename in a comment at the top of a snippet, such as `// example-checkout.ts`.
 

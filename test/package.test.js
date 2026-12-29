@@ -167,6 +167,10 @@ test("the archive installs private skills offline and updates after npx cache re
     assert.equal(card.properties.yesNo.type,"boolean")
     assert.match(card.properties.yesNo.description,/rarely/i)
     assert.ok(!card.required.includes("yesNo"))
+    assert.equal(card.properties.checklistAdd.properties.label.type,"string")
+    assert.equal(card.properties.checklistAdd.properties.placeholder.type,"string")
+    assert.deepEqual(card.properties.checklistAdd.required,["label"])
+    assert.ok(!card.required.includes("checklistAdd"))
     for (const field of ["question","context","recommendation","why"]) {
       assert.ok(card.properties[field].description?.trim(), "Missing guidance for " + field)
     }
