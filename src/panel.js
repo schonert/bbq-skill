@@ -10,6 +10,7 @@ import { localize } from "./copy.js"
 import { command } from "./host.js"
 import { inline, insideFence, markdown } from "./markdown.js"
 import { changedLines, changedWords } from "./plan-diff.js"
+import { guidanceReview } from "./guidance-review.js"
 import { version } from "../plugin/plugin.json"
 
 let locale = navigator.language, host, language
@@ -35,6 +36,7 @@ let state, request, latestRequest, timer, editing, pending = false, inHistory = 
 let drafts = new Map(), draftStorage, fieldSize
 let previewOffset = 0
 let historyQuery = "", historyTop = 0, reviewTop = 0, editsOpen = false
+let guidanceOpen = false
 
 function icon(shape, size = 16) {
   return createElement(shape, { width: size, height: size, "aria-hidden": true })
@@ -117,6 +119,7 @@ function accept(next) {
     stopOptions.hidePopover()
     reviewTop = 0
     editsOpen = false
+    guidanceOpen = false
   }
   const reading = !atEnd && state?.discussion && next.current?.discussion && !inHistory
   // Feedback targets one review revision, even if the new summary reads the same.
@@ -758,8 +761,12 @@ function setupSummary(recap) {
   if (review.advisory) recap.append(element("p", t.advisory(review.advisory), "advisory"))
   for (const key of ["findings", "managed", "references", "excluded"]) {
     if (!review[key].length) continue
-    const list = element("ul")
-    for (const item of review[key]) list.append(element("li", typeof item === "string" ? item : t.source(item)))
+    const list = element("ul", "", key)
+    for (const item of review[key]) {
+      const row = element("li", typeof item === "string" ? item : t.source(item))
+      if (key === "managed") row.dataset.source = item.role
+      list.append(row)
+    }
     recap.append(element("h2", t[key]), list)
   }
   if (review.instruction) {
@@ -776,6 +783,7 @@ function review() {
     : state.planPath ? [state.done ? t.planConfirmed : t.reviewPlan, t.confirmPlan]
     : [state.done ? t.completed : t.review, t.confirm]
   const recap = element("div", "", "recap")
+  recap.id = "review-content"
   recap.setAttribute("role", "region")
   recap.setAttribute("aria-label", title)
   heading(title, recap)
@@ -788,6 +796,12 @@ function review() {
   else recap.append(markdown(state.summary, t))
   screen.append(recap)
   if (!state.done) {
+    if (state.guidanceChanges?.length) {
+      screen.append(guidanceReview(recap, state, t, guidanceOpen, open => {
+        guidanceOpen = open
+        showEdges(recap)
+      }))
+    }
     answerForm(null, button(confirm, () => submit({ kind: "confirm", revision: state.revision }), "primary"))
   }
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.22.0
+
+- Before confirming setup, a plan or a docs interview, turn on **Show principles and goals** to see changes under each decision. New wording appears below the previous wording. Hover over or tap the compass or target to identify a principle or goal.
+- BBQ can remove a specific principle or goal when the team retires it. The review shows the exact passage crossed out.
 - Updated the website for product and engineering teams. Try a checkout decision across two chats, plan a payment rollout or design a shared inbox. The demos span the screen on phones and use the README’s day and night artwork.
 - The website credits Matt Pocock and Lauren Tan. The FAQ explains which skills BBQ bundles and how Lauren’s three skills inspired the questions in Setup and Review.
 - Updated search and link previews for Codex and Claude Code. The website loads smaller images, keeps the gallery in place and starts each demo when it comes into view.

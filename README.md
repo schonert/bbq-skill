@@ -202,6 +202,8 @@ The final review lists open questions and summarizes what you decided. Here’s 
 
 > The first supper will be a potluck. Each household can bring a dish or help with setup or cleanup. We still need to choose a date.
 
+If a setup, plan or docs interview proposes changes to guidance, turn on **Show principles and goals** before confirming. Each addition, removal or revision appears under the related decision. Hover over or tap the compass or target to see its label.
+
 Use **Request a change** to correct the summary or **Confirm decisions** to finish. Use **Confirm plan** for a new plan and **Confirm update** for an existing file. You can still read your answers in **History** after confirming.
 
 **Stop** saves your place without confirming the review. Any documentation already written stays in place. Copy the resume command from the panel and paste it into chat. It includes your session ID. Keep it if you plan to continue in a new conversation.
@@ -269,7 +271,7 @@ If Playwright reports missing system libraries on Linux, `npx playwright install
 
 ### Publish a release
 
-Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.21.0`.
+Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.22.0`.
 
 ```sh
 tag="v$(node -p "require('./package.json').version")"

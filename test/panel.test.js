@@ -2218,6 +2218,115 @@ test("the harness is named from its own details and never from an identifier", (
   assert.equal(identifyShell({}),undefined)
 })
 
+function projectCli(dir) {
+  return (name,input) => JSON.parse(execFileSync(process.execPath,[join(dist,"bbq.cjs"),name], {
+    cwd:dir,env:{BBQ_DATA:dir},input:JSON.stringify(input)
+  }))
+}
+
+test("review shows staged principles and goals under their decisions only on request", async t => {
+  const {page,dir} = await setup(t,"en-US","dark")
+  const run = projectCli(dir)
+  writeFileSync(join(dir,"BBQ.md"),"| Source | Audience | BBQ access |\n| --- | --- | --- |\n" +
+    "| [Principles](PRINCIPLES.md) | All agents | Edit |\n| [Goals](GOALS.md) | All agents | Edit |\n")
+  writeFileSync(join(dir,"PRINCIPLES.md"),"# Principles\n\nRequire an account.\n")
+  writeFileSync(join(dir,"GOALS.md"),"# Goals\n\nReach 70% completion.\n")
+  const decision = "Let guests pay first."
+  const {url,store,session} = await browserTab(t,dir,{
+    skill:"bbq-a-plan-document",title:"Checkout",project:run("project").project,
+    questions:[{question:"When should we offer signup?",recommendation:"Offer signup after payment."}]
+  })
+  const answer = store.interact(session,{kind:"yes",id:store.read(session).current.id})
+  const entries = [
+    {role:"goals",anchor:"Measures",before:"Reach 70% completion.",after:"Reach 75% completion."},
+    {role:"principles",anchor:decision,before:"Require an account.",after:""},
+    {role:"principles",anchor:decision,after:"Prioritize completed orders."},
+    {role:"goals",after:"Keep refunds flat."}
+  ]
+  const {revision} = run("stage-lessons",{session,revision:answer.revision,
+    lessons:entries.map(entry=>({answerIds:[answer.answers[0].id],entry}))})
+  const summary = "# Checkout\n\n## Decisions\n\n- "+decision+"\n- Send receipts.\n\n## Measures\nCount orders.\n\n## Checks\nTest payments."
+  const planPath = "checkout.md"
+  store.publish({session,revision,summary,planPath,topics:changeTopics})
+  await page.goto(url)
+  await page.getByRole("button",{name:"Wrap up"}).click()
+  const toggle = page.getByRole("switch",{name:"Show principles and goals"})
+  const review = page.getByRole("region",{name:"Review your plan",exact:true})
+  const cards = review.locator(".guidance-card")
+  assert.equal(await toggle.getAttribute("aria-checked"),"false")
+  assert.equal(await toggle.locator(".guidance-count").textContent(),"4 changes")
+  assert.ok(await cards.first().isHidden())
+  await toggle.press("Space")
+  await cards.first().waitFor()
+  assert.equal(await cards.count(),4)
+  const content = await review.innerText()
+  assert.match(content,/Let guests pay first.*Require an account.*Prioritize completed orders.*Send receipts/s)
+  assert.match(content,/Count orders.*Reach 70%.*Reach 75%.*Test payments/s)
+  const revised = cards.filter({hasText:"Reach 75%"})
+  assert.match(await revised.locator("del").textContent(),/Reach 70%/)
+  assert.match(await revised.locator("ins").textContent(),/Reach 75%/)
+  assert.ok(await cards.filter({hasText:"Keep refunds flat."}).locator("ins").isVisible())
+  assert.match(content,/Offer signup after payment.*Keep refunds flat/s)
+  const removal = cards.filter({hasText:"Require an account."})
+  assert.equal(await removal.locator("ins").count(),0)
+  assert.equal(await removal.locator("del").evaluate(el=>getComputedStyle(el).textDecorationLine),"line-through")
+  await screenshot(page,"guidance-cards")
+  await removal.getByRole("button",{name:"Principle"}).hover()
+  await page.getByRole("tooltip").filter({hasText:"Principle"}).waitFor()
+  await page.keyboard.press("Escape")
+  await page.getByRole("tooltip").waitFor({state:"hidden"})
+  await page.mouse.move(0,0)
+  await toggle.focus()
+  await page.keyboard.press("Shift+Tab")
+  await page.getByRole("tooltip").filter({hasText:"Goal"}).waitFor()
+  await page.keyboard.press("Escape")
+  await page.getByRole("button",{name:"History (1)"}).click()
+  await page.getByRole("button",{name:"Back"}).click()
+  assert.equal(await toggle.getAttribute("aria-checked"),"true")
+  assert.ok(await revised.isVisible())
+  const input = page.getByPlaceholder("Request a change…")
+  await input.fill("Keep the current guidance.")
+  await input.press("Enter")
+  await page.getByText("Keep the current guidance.").waitFor()
+  store.publish({session,revision:store.read(session).revision,summary,planPath})
+  await review.waitFor()
+  assert.equal(await toggle.count(),0)
+  assert.equal(await cards.count(),0)
+  await page.getByRole("button",{name:"Confirm plan"}).click()
+  await page.getByRole("heading",{name:"Plan confirmed"}).waitFor()
+  assert.equal(store.read(session).summary,summary)
+})
+
+test("setup on a phone shows a goal beside its finding and names the icon on tap", async t => {
+  const {page,dir} = await setup(t,"en-US","light",phone)
+  const client = await connectClient(t,dir,"codex")
+  const run = projectCli(dir)
+  const {session,revision} = (await client.callTool({name:"start_interview",arguments:{
+    project:run("project").project,setup:{},title:"Checkout",questions:[]
+  }})).structuredContent
+  const findings = ["Improve guest checkout.","Keep return policies unchanged."]
+  run("review-setup",{session,revision,findings,
+    sources:[{role:"goals",access:"managed",path:"GOALS.md",audience:"all"}],
+    lessons:[{role:"goals",anchor:findings[0],after:"Complete 75% of guest checkouts."}]})
+  const {frame} = await appHost(page,client,await client.callTool({name:"show_interview",arguments:{session}}))
+  const toggle = frame.getByRole("switch",{name:"Show principles and goals"})
+  await toggle.tap()
+  const recap = frame.getByRole("region",{name:"Review product setup"})
+  const goal = recap.getByRole("button",{name:"Goal",exact:true})
+  await goal.waitFor()
+  assert.match(await recap.innerText(),/Improve guest checkout.*Complete 75%.*Keep return policies/s)
+  assert.ok(await recap.evaluate(el=>el.scrollWidth <= el.clientWidth))
+  await goal.tap()
+  await frame.getByRole("tooltip").filter({hasText:"Goal"}).waitFor()
+  await goal.tap()
+  await frame.getByRole("tooltip").waitFor({state:"hidden"})
+  await toggle.tap()
+  await frame.getByRole("tooltip").waitFor({state:"hidden"})
+  await goal.waitFor({state:"hidden"})
+  await frame.getByRole("button",{name:"Confirm setup"}).tap()
+  await page.locator("iframe[data-close-requested]").waitFor()
+})
+
 test("reviewing an existing plan shows exact edits and the full plan before confirming an update", async t => {
   const {page,dir} = await setup(t)
   const planPath = "docs/plans/gateway.md"
@@ -2475,9 +2584,7 @@ test("borderless fenced code follows the panel theme and keeps filenames and sni
 test("product setup reviews findings and access in plain language with one confirmation", async t => {
   const {page,dir} = await setup(t,"en-US","light",{viewport:{width:375,height:720}})
   const client = await connectClient(t,dir,"codex")
-  const run = (name,input) => JSON.parse(execFileSync(process.execPath,[join(dist,"bbq.cjs"),name], {
-    cwd:dir,env:{BBQ_DATA:dir},input:JSON.stringify(input)
-  }))
+  const run = projectCli(dir)
   const {project} = run("project")
   const start = await client.callTool({name:"start_interview",arguments:{
     project,setup:{},skill:"bbq",title:"Checkout",questions:[{question:"Help other agents find this?",recommendation:"Yes.",agentFile:"AGENTS.md"}]
@@ -2512,9 +2619,7 @@ test("product setup reviews findings and access in plain language with one confi
 test("BBQ Review opens directly on the current guidance and closes without a setup prompt", async t => {
   const {page,dir} = await setup(t)
   const client = await connectClient(t,dir,"codex")
-  const run = (name,input) => JSON.parse(execFileSync(process.execPath,[join(dist,"bbq.cjs"),name], {
-    cwd:dir,env:{BBQ_DATA:dir},input:JSON.stringify(input)
-  }))
+  const run = projectCli(dir)
   writeFileSync(join(dir,"BBQ.md"),"| Source | Audience | BBQ access |\n| --- | --- | --- |\n| [Goals](GOALS.md) | All agents | Read only |\n")
   const {project} = run("project")
   const {session,revision} = (await client.callTool({name:"start_interview",arguments:{

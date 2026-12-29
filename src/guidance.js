@@ -164,7 +164,10 @@ export function writeMap(text, sources) {
 
 const passage = z.string().max(20000).refine(text => text.trim() && !/\0|\r(?!\n)|<!--\s*\/?bbq:/i.test(text),
   "Use ordinary Markdown without BBQ comments.").transform(text => text.replaceAll("\r\n", "\n"))
-export const lesson = z.object({ role, before: passage.optional(), after: passage }).strict()
+export const lesson = z.object({
+  role, before: passage.optional(), after: z.union([passage, z.literal("")]),
+  anchor: z.string().trim().min(1).max(1600).regex(/^[^\n\r\0]+$/).optional()
+}).strict().refine(entry => entry.after || entry.before, "A removal needs the exact original passage.")
 
 // Remove only matching, standalone comments from older releases. Leave
 // examples in code blocks, handwritten comments and the enclosed prose alone.
@@ -182,9 +185,10 @@ export function stripLessonMarkers(text, role) {
   return text
 }
 
-export function writeLessons(original, role, entries) {
+export function writeLessons(original, role, entries, applied = new Set()) {
   const edits = entries.filter(entry => entry.before !== undefined)
   let { text } = editMarkdown(original, edits)
+  const changes = edits.filter(entry => entry.before !== entry.after)
   const additions = new Set()
   for (const entry of entries) {
     if (entry.before !== undefined) continue
@@ -193,6 +197,9 @@ export function writeLessons(original, role, entries) {
     additions.add(addition)
     if (("\n" + text.replaceAll("\r\n", "\n") + "\n").includes("\n" + addition + "\n")) continue
     text = append(text || "# " + titles[role] + "\n", addition)
+    changes.push(entry)
   }
-  return text === original ? original : stripLessonMarkers(text, role)
+  if (text === original) return original
+  for (const entry of changes) applied.add(entry)
+  return stripLessonMarkers(text, role)
 }

@@ -60,7 +60,11 @@ Example input for `review-setup` after the team kept control of its goals file. 
   ],
   "excluded": ["old/roadmap.md"],
   "linkAnswer": "ACCEPTED_ANSWER_ID",
-  "lessons": [{"role":"principles","after":"Offer guest checkout so first-time shoppers can pay without creating an account."}]
+  "lessons": [{
+    "role": "principles",
+    "anchor": "Guests can buy without signing up because fewer steps matter more than account creation.",
+    "after": "Offer guest checkout so first-time shoppers can pay without creating an account."
+  }]
 }
 ```
 
@@ -84,6 +88,7 @@ Example input for `stage-lessons` when revising an existing goal.
     "answerIds": ["SETTLED_ANSWER_ID"],
     "entry": {
       "role": "goals",
+      "anchor": "Checkout completion",
       "before": "Help more shoppers finish checkout. Count completed orders.",
       "after": "Help more shoppers finish checkout. Compare completed orders per visitor each month and keep the refund rate steady."
     }
@@ -93,9 +98,11 @@ Example input for `stage-lessons` when revising an existing goal.
 
 Use these editing rules for both `review-setup` and `stage-lessons`.
 
+- Place each change under the decision that explains it. Set `anchor` on the lesson itself to the exact visible text of one setup finding, docs summary heading or plan decision bullet. Leave out Markdown formatting and list markers. Reuse an anchor for several changes to one decision. Before review, check the anchors against the final wording and refresh the pending batch if needed. The panel shows these cards when the user turns on **Show principles and goals**. Keep the anchors out of the documents.
 - Read the current file first. Write ordinary Markdown in its language and style. People can edit any passage. Keep the surrounding text, handwritten notes, scope, exceptions and still-valid evidence intact. Never add tracking comments, IDs or a required template.
 - For an existing principle or goal, copy the exact passage into `before` and put its revised wording in `after`. Include enough context to match once. Match the file on disk, even when revising a staged draft. Keep edits separate and small. Omit old BBQ comments from both fields. If a match fails, reread the file and reconcile the change. Never append a competing version. When staging a revision, include the current answer IDs for any decisions or exceptions carried forward in the passage.
-- For a genuinely new decision, supply only `role` and `after`. BBQ appends it and supplies the title for a new file. Skip anything the file already says. On resume, check each saved passage against the file and update it in place if the user corrects it.
+- For a genuinely new decision, supply `role` and `after` and omit `before`. BBQ appends it and supplies the title for a new file. Skip anything the file already says. On resume, check each saved passage against the file and update it in place if the user corrects it.
+- When a decision explicitly retires a principle or goal, copy precisely the obsolete passage into `before` and set `after` to an empty string. Preserve unrelated text and the document title. Use a single replacement when the rule still applies with new wording.
 - State the choice and its reason for a principle. Distinguish a default from a requirement. For a goal, explain the outcome, how to check it and what to protect.
 
 ## Save guidance after a plan or docs interview

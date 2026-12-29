@@ -2,6 +2,13 @@ stop: Stop
 stopHint: Stop og gem din plads
 stopOptions: Vælg, hvordan du vil stoppe
 saveLessons: Gem principper og mål
+showGuidance: Vis principper og mål
+oneChange: 1 ændring
+changeCount: "{count} ændringer"
+principle: Princip
+goal: Mål
+previousWording: Tidligere formulering
+replacement: Ny formulering
 saveAndStop: Gem og stop
 reviewSetup: Gennemgå produktopsætning
 confirmSetup: Bekræft opsætning

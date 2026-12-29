@@ -75,7 +75,7 @@ export const lessonDraft = z.object({
 }).strict()
 
 // Keep only file versions and the proposed changes in the private session.
-// The panel gets the findings and source choices, never the source documents.
+// The panel gets findings, source choices and changed passages, never the file drafts.
 function draft(directory) {
   const files = new Map()
   function open(path) {
@@ -97,6 +97,9 @@ function draft(directory) {
 }
 
 function applyLessons(open, sources, entries, previous) {
+  // Only preview and replay passages that actually changed a file. A proposal
+  // can include an addition that the destination already contains.
+  const applied = new Set()
   for (const [role, changes] of Map.groupBy(entries, entry => entry.role)) {
     const target = sources.find(item => item.role === role && item.access === "managed")
     if (!target) throw new Error("No managed destination for " + role)
@@ -107,13 +110,14 @@ function applyLessons(open, sources, entries, previous) {
     const saved = previous?.files.find(item => item.path === target.path)
     if (saved?.after !== file.before) {
       try {
-        file.text = writeLessons(file.text ?? "", role, changes)
+        file.text = writeLessons(file.text ?? "", role, changes, applied)
       } catch (error) {
         throw new Error(target.path + " " + error.message, { cause: error })
       }
     }
     delete target.pending
   }
+  return applied
 }
 
 function addAdvisory(open, sources) {
@@ -161,7 +165,8 @@ function prepareSetup(state, input, context) {
       item.pending = true
     }
   }
-  applyLessons(open, sources, lessons)
+  const applied = applyLessons(open, sources, lessons)
+  if (applied.size) review.changes = lessons.filter(entry => applied.has(entry))
   review.advisory = addAdvisory(open, sources)
   for (const item of sources) {
     const file = open(item.path)
@@ -197,11 +202,11 @@ function prepareLessons(context, items, previous) {
   }
   const sources = context.sources
   const pending = sources.filter(item => item.pending)
-  applyLessons(open, sources, items.map(item => item.entry), previous)
+  const applied = applyLessons(open, sources, items.map(item => item.entry), previous)
   if (pending.some(item => !item.pending)) main.text = writeMap(main.text, sources)
   if (pending.some(item => !item.pending && item.audience === "bbq")) addAdvisory(open, sources)
   const files = finish()
-  return files && { files, items }
+  return files && { files, items: items.filter(item => applied.has(item.entry)) }
 }
 
 // Both operations are local. Only settled answers can back an automatic
@@ -309,7 +314,9 @@ export function saveGuidance(state, setup, recheckedVersion) {
     return text?.includes(entry.after) && !latest.some(({ entry: change }) =>
       change.role === entry.role && (change.before?.includes(entry.after) || change.after === entry.after))
   })
-  state.savedLessons = [...prior, ...latest.map(({ answerIds, entry: { before, ...entry } }) => ({ answerIds, entry }))]
+  const retained = latest.filter(({ entry }) => entry.after !== "")
+    .map(({ answerIds, entry: { before, anchor, ...entry } }) => ({ answerIds, entry }))
+  state.savedLessons = [...prior, ...retained]
   delete state.lessons
   delete state.saveLessonsOnStop
   return { saved }

@@ -1,0 +1,126 @@
+:root {
+  --principle-icon: light-dark(#006a9f, #89cdfd);
+  --goal-icon: light-dark(#7748a6, #d0aff8);
+  --principle-card: light-dark(#f3f6f8, var(--wash));
+  --goal-card: light-dark(#f8f5f1, var(--wash));
+  --guidance-addition: light-dark(var(--added), #a0e1c2);
+}
+.guidance-toggle {
+  flex: none;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 450;
+  color: var(--detail);
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  margin-top: 12px;
+  text-align: start;
+  -webkit-tap-highlight-color: transparent;
+}
+.guidance-toggle:not(:disabled):active { scale: none }
+.guidance-toggle:focus-visible { outline: none }
+.guidance-toggle:focus-visible .guidance-track { outline: 2px solid var(--focus); outline-offset: 3px }
+.guidance-count {
+  margin-inline-start: auto;
+  font-size: var(--small);
+  color: var(--subtle);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.guidance-track {
+  flex: none;
+  width: 30px;
+  height: 18px;
+  border-radius: 100px;
+  padding: 2px;
+  background: color-mix(in srgb, var(--subtle) 40%, var(--paper));
+}
+.guidance-track::after {
+  content: "";
+  display: block;
+  background: var(--paper);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #0002;
+}
+[aria-checked=true] .guidance-track { background: var(--primary-fill) }
+[aria-checked=true] .guidance-track::after { transform: translateX(12px) }
+[aria-checked=true]:dir(rtl) .guidance-track::after { transform: translateX(-12px) }
+.reviewing .guidance-toggle + .review { margin-block-start: 4px; padding-block-start: 0; border-top: none }
+@container (max-width: 21rem) {
+  .guidance-count { display: none }
+}
+@media (max-width: 480px) {
+  .reviewing .guidance-toggle { margin-block-start: auto }
+}
+.recap .guidance-group, .recap .markdown > .guidance-group {
+  display: grid;
+  gap: 6px;
+  margin-block-start: 9px;
+}
+.guidance-context { font-weight: 550; margin-block-start: 10px }
+.guidance-card {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: var(--detail);
+  font-size: var(--body);
+  line-height: 1.5;
+}
+.guidance-card.principles { background: var(--principle-card); --accent: var(--principle-icon) }
+.guidance-card.goals { background: var(--goal-card); --accent: var(--goal-icon) }
+.guidance-icon {
+  position: relative;
+  color: var(--accent);
+  margin: calc((1.5em - 28px) / 2) -6px;
+  width: 28px;
+  min-height: 28px;
+  max-inline-size: none;
+  border-radius: 7px;
+  font-size: inherit;
+  cursor: help;
+  -webkit-tap-highlight-color: transparent;
+}
+.guidance-icon:focus-visible { outline-offset: 0 }
+.guidance-icon:is(:active, :has(+ :popover-open)) { background: color-mix(in srgb, var(--accent) 12%, transparent) }
+.guidance-tip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: none;
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: var(--caption);
+  font-weight: 500;
+  color: var(--paper);
+  background: var(--primary-fill);
+  box-shadow: 0 2px 6px #0001, 0 4px 12px #0001;
+}
+.guidance-wording { text-wrap: pretty; font-variant-numeric: tabular-nums }
+.guidance-wording .passage, .passage-title { display: block }
+.recap .guidance-wording .markdown > * + * { margin-block-start: 4px }
+.guidance-wording del {
+  color: color-mix(in srgb, var(--subtle) 90%, var(--ink));
+  text-decoration-thickness: 1.25px;
+}
+.guidance-wording del:only-child { color: var(--removed) }
+.guidance-wording ins { text-decoration: none }
+.guidance-wording ins:only-child { color: var(--guidance-addition); font-weight: 450 }
+.guidance-wording del + ins { margin-top: 2px }
+@media (pointer: coarse) {
+  .guidance-card { padding-block: 12px }
+  .guidance-icon::before { content: ""; position: absolute; inset: -8px }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guidance-toggle:not(:focus-visible) .guidance-track { transition: background-color 160ms ease }
+  .guidance-toggle:not(:focus-visible) .guidance-track::after { transition: transform 160ms cubic-bezier(.23, 1, .32, 1) }
+  .guidance-group, .guidance-tip { transition: opacity 140ms ease-out }
+  @starting-style {
+    .guidance-group, .guidance-tip:popover-open { opacity: 0 }
+  }
+}

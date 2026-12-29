@@ -62,17 +62,20 @@ test("setup keeps source bodies and the pending task out of the panel, and deliv
   assert.equal(first.setupBatch,undefined)
   const panel = act(first,"read")
   assert.equal(panel.setup,true)
+  assert.deepEqual(panel.guidanceChanges,[rule])
   assert.deepEqual(panel.setupReview.managed.map(item=>item.path),["PRINCIPLES.md",".bbq/docs/GOALS.md"])
   assert.equal(panel.setupReview.references[0].path,"GOALS.md")
   assert.doesNotMatch(JSON.stringify(panel),/Team reference|Keep this line|next rollout|bbq:sources/)
   const feedback = act(panel,"feedback",{text:"Leave our agent file alone."})
   assert.equal(feedback.setupReview,undefined)
+  assert.equal(feedback.guidanceChanges,undefined)
   const final = review(feedback, {...data,linkAnswer:undefined})
   assert.ok(act(first,"confirm").conflict)
   const confirmed = act(final,"confirm")
   assert.ok(confirmed.done && confirmed.continueAfterSetup)
   assert.deepEqual(store.panel("checkout"),{empty:true})
   assert.equal(confirmed.setupReview,undefined)
+  assert.equal(confirmed.guidanceChanges,undefined)
   assert.doesNotMatch(JSON.stringify(confirmed),/next rollout/)
   assert.ok(!existsSync(file("PRINCIPLES.md")))
   assert.deepEqual(save(),{ saved:["PRINCIPLES.md","BBQ.md"],pending })
@@ -109,6 +112,7 @@ test("BBQ Review opens unchanged guidance without staging files and accepts a re
   const snapshot = current(start)
   const panel = act(snapshot,"read")
   assert.equal(panel.done,false)
+  assert.equal(panel.guidanceChanges,undefined)
   assert.deepEqual(panel.setupReview.findings,["Offer guest checkout."])
   assert.deepEqual(panel.setupReview.managed.map(item => item.path),["PRINCIPLES.md"])
   assert.deepEqual(panel.setupReview.references.map(item => item.path),["GOALS.md"])
@@ -299,6 +303,60 @@ test("ordinary Markdown edits use the same snapshot and keep the team's formatti
   assert.throws(() => update([revised,{before:revised.after,after:"Next"}]),/match once/)
 })
 
+test("setup previews only actual edits and removes the exact approved passage", t => {
+  const {run,begin,review,act,write,read} = setup(t)
+  write("BBQ.md",writeMap("",[principles,goals]))
+  write("PRINCIPLES.md","Keep this note.\r\n\r\nRequire an account.\r\n")
+  write("GOALS.md",goal.after+"\n")
+  const start = begin()
+  const anchor = "Guests can pay without creating an account."
+  const removal = {role:"principles",before:"Require an account.\n",after:"",anchor}
+  const addition = {role:"goals",after:"Keep refunds below 2%.",anchor}
+  assert.throws(()=>review(start,{lessons:[{role:"goals",after:""}]}),/exact original passage/)
+  assert.throws(()=>review(start,{lessons:[{...removal,before:"Missing."}]}),/match once/)
+  const draft = review(start,{findings:[anchor],lessons:[removal,goal,addition]})
+  const panel = act(draft,"read")
+  assert.deepEqual(panel.guidanceChanges,[removal,addition])
+  assert.doesNotMatch(JSON.stringify(panel),/Keep this note|Complete more orders/)
+  assert.match(read("PRINCIPLES.md"),/Require an account/)
+  const stopped = act(panel,"stop")
+  assert.doesNotMatch(JSON.stringify(stopped),/Require an account/)
+  const resumed = run("resume_interview",{session:stopped.session,revision:stopped.revision})
+  assert.deepEqual(act(resumed,"read").guidanceChanges,[removal,addition])
+  act(resumed,"confirm")
+  run("save-setup "+start.session)
+  assert.equal(read("PRINCIPLES.md"),"Keep this note.\r\n\r\n")
+  assert.equal(read("GOALS.md"),goal.after+"\n\n"+addition.after+"\n")
+})
+
+test("docs review groups real changes by their decision and keeps anchors out of saved guidance", t => {
+  const {store,run,begin,act,write,read} = setup(t)
+  write("BBQ.md",writeMap("",[principles,goals]))
+  write("PRINCIPLES.md",ruleFile)
+  write("GOALS.md","Private note.\n\nCount new accounts.\n\n"+goal.after+"\n")
+  const start = begin({skill:"bbq-with-docs",setup:undefined,questions:[question]})
+  const {session,revision,answers} = act(start,"yes")
+  const answerIds = [answers[0].id]
+  const anchor = "Pay first"
+  const revisionEntry = {...correction,anchor}
+  const removal = {role:"goals",before:"Count new accounts.\n\n",after:"",anchor}
+  const addition = {role:"principles",after:"Delay signup until the receipt.",anchor}
+  const unchanged = {role:"goals",before:"Private note.",after:"Private note."}
+  const lessons = [revisionEntry,removal,goal,unchanged,addition].map(entry=>({entry,answerIds}))
+  const staged = run("stage-lessons",{session,revision,lessons})
+  assert.equal(act(staged,"read").guidanceChanges,undefined)
+  const draft = store.publish({session,revision:staged.revision,summary:"## Pay first\n\nAllow guest orders.",topics})
+  assert.equal(act(draft,"read").guidanceChanges,undefined)
+  const panel = act(draft,"wrap_up")
+  assert.deepEqual(panel.guidanceChanges,[revisionEntry,removal,addition].map(entry=>({...entry,answerIds})))
+  assert.doesNotMatch(JSON.stringify(panel),/Private note|Complete more orders|docs\/pilot|PRINCIPLES.md|GOALS.md/)
+  assert.equal(act(panel,"confirm").guidanceChanges,undefined)
+  run("save-lessons "+session)
+  assert.equal(read("PRINCIPLES.md"),ruleFile.replace(correction.before,correction.after)+"\n"+addition.after+"\n")
+  assert.equal(read("GOALS.md"),"Private note.\n\n"+goal.after+"\n")
+  assert.deepEqual(store.read(session).savedLessons,[correction,addition].map(({role,after})=>({entry:{role,after},answerIds})))
+})
+
 test("only an approved change removes legacy wrappers and preserves surrounding Markdown", t => {
   const {run,begin,review,act,write,read} = setup(t)
   const sources = [principles,{...goals,access:"reference"}]
@@ -474,6 +532,7 @@ test("a History correction can retain later decisions and stage guidance directl
   assert.equal(staged.current,null)
   const review = run("review_interview",{session,revision:staged.revision,summary,planPath:"orders.md",topics})
   assert.equal(review.summary,summary)
+  assert.deepEqual(act(review,"read").guidanceChanges,[{...entry,answerIds}])
   assert.equal(read("PRINCIPLES.md"),ruleFile)
   act(review,"confirm")
   assert.deepEqual(run("save-lessons "+session).saved,["PRINCIPLES.md"])

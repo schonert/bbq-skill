@@ -128,7 +128,16 @@ export function panelState(state) {
   if (state.planPath) view.planPath = state.planPath
   if (state.planEdits) view.planEdits = state.planEdits
   if (state.setup) view.setup = true
-  if (state.setupReview && !done) view.setupReview = state.setupReview
+  const { changes: setupChanges, ...setupReview } = state.setupReview ?? {}
+  if (state.setupReview && !done) view.setupReview = setupReview
+  if (summary && !done && !stopped) {
+    // Older batches with keyed lessons lack exact passages. Keep the approved
+    // file drafts private and show only edits with known wording.
+    const changes = setupChanges ?? state.lessons?.items
+      ?.filter(({ entry }) => typeof entry?.after === "string" && entry.after !== entry.before)
+      .map(({ entry, answerIds }) => ({ ...entry, answerIds }))
+    if (changes?.length) view.guidanceChanges = changes
+  }
   if (state.setup && done && state.continueAfterSetup) view.continueAfterSetup = true
   if (state.lessons && !done && !stopped) view.canSaveLessons = true
   if (state.nextTopic) view.nextTopic = state.nextTopic
