@@ -283,9 +283,18 @@ To test a published tag on Apple Silicon and Intel Macs, run `gh workflow run ma
 
 ## Credits and licenses
 
-Matt Pocock maintains the [interview and documentation skills](https://github.com/mattpocock/skills). Each release includes the [original MIT notice](plugin/assets/Matt-Pocock-skills-LICENSE.txt). The panel uses [Inter](plugin/assets/Inter-OFL.txt), [Lucide](plugin/assets/Lucide-LICENSE.txt), [Marked](https://github.com/markedjs/marked) for Markdown parsing and [Sugar High](https://github.com/huozhi/sugar-high) for syntax highlighting. The bundled panel includes both parser licenses.
+**[Matt Pocock](https://github.com/mattpocock/skills)** created [`grill-me`][grill-me-source] and [`grill-with-docs`][with-docs]. They shaped how BBQ asks one question at a time, builds a glossary and records decisions. BBQ bundles his [`grilling`][grilling] and [`domain-modeling`][domain-modeling] skills unchanged with the [original MIT notice](plugin/assets/Matt-Pocock-skills-LICENSE.txt).
+
+**[Lauren Tan (@poteto)][lauren-skills]** shared three skills that inspired the questions behind BBQ Setup and BBQ Review.
+
+- `/design-principles` asks which priority wins when two goals conflict and when to make an exception.
+- `/project-goals` asks how the team measures success for the product as a whole and for each of its parts.
+- `/empirical-research` asks what evidence supports a recommendation and what would change it.
+
+The panel uses [Inter](plugin/assets/Inter-OFL.txt) for type, [Lucide](plugin/assets/Lucide-LICENSE.txt) for icons, [Marked](https://github.com/markedjs/marked) for Markdown parsing and [Sugar High](https://github.com/huozhi/sugar-high) for syntax highlighting. The bundled panel includes both parser licenses.
 
 [grill-me-source]: https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md
 [grilling]: https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md
 [with-docs]: https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md
 [domain-modeling]: https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/SKILL.md
+[lauren-skills]: https://x.com/poteto/status/2137630422595231887

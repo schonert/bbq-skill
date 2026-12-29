@@ -1,88 +1,106 @@
 // Refresh the feature previews from the bundled panel. Only run when updating the examples.
-import { readFile } from "node:fs/promises"
+import { execFileSync } from "node:child_process"
+import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { chromium } from "playwright"
 import { parse } from "yaml"
 import { interview } from "./interview.js"
 
 const demos = parse(await readFile("site/demos.yml", "utf8"))
-const pitmaster = demos.find(demo => demo.persona === "Pitmaster")
-const respond = interview(pitmaster)
-const start = structuredClone(respond({ kind: "read" }))
-// Show the alternate path after agreeing to wait for the other guests.
-const alternative = interview(pitmaster)
-const revised = alternative({ kind: "read" })
-alternative({ kind: "other", id: revised.current.id, text: "Let’s all eat together." })
-revised.answers[0].kind = "agreed"
-const closing = respond({ kind: "read" })
-for (const index of pitmaster.questions.keys()) {
-  const { id, choices } = closing.current
-  respond({ kind: choices ? "choice" : index === 1 ? "skip" : "yes", id, index: 0 })
-}
+const product = demos.find(demo => demo.nextChat)
+const engineering = demos.find(demo => demo.plan)
+const respond = interview(product)
+const state = respond({ kind: "read" })
+const start = structuredClone(state)
+for (const _ of product.questions) respond({ kind: "yes", id: state.current.id })
+const history = structuredClone(state)
+const setup = respond({ kind: "wrap_up" })
 const examples = [
+  { name: "guidance", state: { ...setup, setupReview: { ...setup.setupReview, findings: [
+    "Prioritize completed orders over signups.",
+    "Raise checkout completion. Keep refunds flat."
+  ] } } },
+  { name: "plan", state: {
+    ...setup, setup: undefined, skill: "bbq-a-plan-document", title: engineering.title, planPath: engineering.plan.path,
+    planEdits: [
+      { before: "Staff pilot on web.", after: "Staff pilot on web and mobile." },
+      { before: "Test a double click on Pay.", after: "Test a double click on Pay.\nTest a retry on reconnect." }
+    ]
+  } },
   { name: "prepared", state: start },
-  { name: "reconsidered", state: revised },
   { name: "discussion", state: { ...start, current: {
-    discussion: [{ question: "Toast the buns on the grill.", reply: "What if the grill is full?" }],
-    question: "Use the broiler. You can toast all twelve buns on one sheet pan."
+    discussion: [{ question: start.current.question, reply: product.hint }],
+    question: "Require an account for subscriptions so buyers can manage renewals."
   } } },
-  { name: "history", state: { ...closing, answers: closing.answers.slice(0, 2) } },
-  { name: "saved", state: { ...closing, stopped: true } },
-  { name: "closing", state: closing },
+  { name: "history", state: { ...history, answers: history.answers.slice(0, 2) } },
   { name: "records", state: { ...start, skill: "bbq-with-docs", ready: 0, upcoming: [], current: {
     question: "Save this decision?",
-    recommendation: "Yes. Record why we chose to grill in two batches."
+    recommendation: "Yes. Record why we kept guest checkout for one-time orders."
   } } }
 ]
 
 const browser = await chromium.launch()
+const directory = await mkdtemp(join(tmpdir(), "bbq-previews-"))
 try {
   for (const theme of ["light", "dark"]) {
-    const page = await browser.newPage({ viewport: { width: 864, height: 1200 }, deviceScaleFactor: 2, reducedMotion: "reduce" })
-    let state
+    const page = await browser.newPage({ viewport: { width: 1088, height: 1536 }, deviceScaleFactor: 2, reducedMotion: "reduce" })
+    let view
     await page.route("**/*", route => route.request().method() === "POST"
-      ? route.fulfill({ json: state }) : route.fulfill({ path: "plugin/dist/panel.html" }))
+      ? route.fulfill({ json: view }) : route.fulfill({ path: "plugin/dist/panel.html" }))
     const frames = []
     for (const example of examples) {
-      state = example.state
+      view = example.state
       await page.goto("https://panel.test/" + example.name + "#preview")
-      await page.locator("#screen :is(h1, .conversation, .decision)").waitFor()
+      await page.locator("#screen :is(h1, .conversation, .decision)").first().waitFor()
       if (example.name === "history") await page.locator("#history").click()
+      if (example.name === "plan") await page.locator(".plan-edits summary").click()
       frames.push(await page.locator("main").evaluate((panel, name) => {
         panel.classList.add(name)
-        // This crop shows only the conversation, with normal text padding.
         if (name === "discussion") panel.querySelector(".response").remove()
         return panel.outerHTML
       }, example.name))
     }
-    // Show one detail per frame at a readable scale. Keep the panel's own type and controls.
-    await page.evaluate(html => { document.body.innerHTML = html }, frames.join(""))
+    // The last pair shows the same reviews cropped for narrow screens.
+    await page.evaluate(html => { document.body.innerHTML = html }, [...frames, ...frames.slice(0, 2)].join(""))
     await page.addStyleTag({ content: `
       :root { color-scheme: ${theme}; --pad: 20px }
-      body { display: grid; grid-template-columns: 1fr 1fr; background: transparent }
+      body { display: grid; grid-template: repeat(4, 384px) / 1fr 1fr; background: transparent }
       main.stack {
-        width: 100%;
-        height: 300px; min-height: 0; padding: 0 42px; align-content: center;
+        width: 100%; height: 100%; min-height: 0; padding: 0 46px; align-content: center;
         grid-template-rows: auto auto auto; gap: 0;
       }
-      .stack .interview { box-shadow: none }
-      h1, .item h2, .conversation p { text-wrap: balance }
+      main.stack:nth-child(n+3) { zoom: 1.38; padding-inline: 32px }
+      main.stack:nth-child(n+7) { zoom: 1.48; padding-inline: 20px; --pad: 16px }
+      main.plan:nth-child(n+7) { zoom: 1.37; padding-inline: 24px }
+      main:nth-child(n+7) .review, main.guidance:nth-child(n+7) .recap > :is(p, :nth-last-child(-n+2)) { display: none }
+      .stack .interview { box-shadow: none; border-radius: 16px }
       .paper { padding-block: 20px }
-      .stack .neighbor { margin-top: 10px; min-height: 46px; gap: 7px; padding-inline: 12px }
-      :is(.prepared, .reconsidered) .paper { padding-block: 16px }
-      :is(.prepared, .reconsidered) .suggestion { margin-top: 10px }
-      .reconsidered .neighbor:first-child { margin: 0 0 10px }
-      .reconsidered [data-kind=upcoming], .reconsidered .agreement { display: none }
-      .reconsidered h1 { margin-top: 0 }
-      .neighbor .status { display: none }
-      :is(.prepared, .reconsidered) :is(.context, .muted, .actions),
+      .reviewing .recap { mask-image: none; padding-block-end: 0 }
+      .recap h1 { margin-block-end: 16px }
+      .plan-target { margin-block-start: -8px }
+      .plan-edits { margin-block-end: 0 }
+      .plan .markdown, .guidance .review { display: none }
+      .stack .neighbor { margin-top: 10px; min-height: 46px; gap: 7px; padding-inline: 12px; border-radius: 12px }
+      .prepared .paper { padding-block: 16px }
+      .prepared .suggestion { margin-top: 10px }
+      .prepared .neighbor bdi { white-space: normal }
+      main.stack.history { zoom: 1.27 }
+      .neighbor .status, .prepared :is(.context, .muted, .actions),
       .records .navigation, main header { display: none }
-      .saved header { display: flex }
       .conversation { margin-bottom: 14px }
     ` })
     await page.evaluate(() => document.fonts.ready)
-    await page.screenshot({ path: "site/features-" + theme + ".png", omitBackground: true })
+    const clipped = await page.evaluate(() => Array.from(document.querySelectorAll(".paper, .recap, .decisions"))
+      .filter(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)
+      .map(el => el.closest("main").className + " " + el.className))
+    if (clipped.length) throw Error("Clipped feature preview in " + theme + " mode: " + clipped.join(", "))
+    const screenshot = join(directory, theme + ".png")
+    await page.screenshot({ path: screenshot, omitBackground: true })
+    execFileSync("vips", ["webpsave", screenshot, "site/features-" + theme + ".webp", "--lossless", "--strip", "--effort", "5"])
     await page.close()
   }
 } finally {
   await browser.close()
+  await rm(directory, { recursive: true, force: true })
 }

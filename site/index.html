@@ -3,28 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BBQ interview skill for Codex and Claude Code</title>
-  <meta name="description" content="Teach your agents how you make decisions. BBQ uses Matt Pocock’s grill-me interviews to capture product principles and goals for Codex and Claude Code.">
+  <title>BBQ product planning skills for Codex and Claude Code</title>
+  <meta name="description" content="Turn product decisions into shared Markdown guidance and implementation plans for Codex and Claude Code. Try a BBQ interview in your browser.">
   <meta name="robots" content="max-image-preview:large">
   <link rel="canonical" href="https://schonert.github.io/bbq-skill/">
   <meta property="og:url" content="https://schonert.github.io/bbq-skill/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="BBQ">
-  <meta property="og:title" content="BBQ interview skill for Codex and Claude Code">
-  <meta property="og:description" content="Teach your agents how you make decisions. Turn product trade-offs from BBQ interviews into guidance your team can use in the next task.">
+  <meta property="og:title" content="BBQ product planning skills for Codex and Claude Code">
+  <meta property="og:description" content="Turn product decisions into shared Markdown guidance and implementation plans for Codex and Claude Code. Try a BBQ interview in your browser.">
+  <meta property="og:locale" content="en_US">
   <meta property="og:image" content="https://schonert.github.io/bbq-skill/cover.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="2480">
   <meta property="og:image:height" content="1240">
   <meta property="og:image:alt" content="BBQ asks whether the newest team invitation should replace an older one.">
   <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image:alt" content="BBQ asks whether the newest team invitation should replace an older one.">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "SoftwareSourceCode",
       "name": "BBQ",
       "alternateName": "bbq-skill",
-      "description": "BBQ helps teams teach Codex, Claude Code and other agents how they make product decisions.",
+      "description": "BBQ helps product and engineering teams turn product decisions into shared Markdown guidance and implementation plans for Codex and Claude Code.",
+      "inLanguage": "en",
       "url": "https://schonert.github.io/bbq-skill/",
       "image": "https://schonert.github.io/bbq-skill/cover.jpg",
       "codeRepository": "https://github.com/schonert/bbq-skill",
@@ -41,26 +44,158 @@
       if (mode === "light" || mode === "dark") root.style.colorScheme = mode
     } catch {}
     root.dataset.theme = root.style.colorScheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+    // Preload just the chosen cover, including when a saved theme overrides the system.
+    const cover = document.createElement("link")
+    cover.rel = "preload"
+    cover.as = "image"
+    cover.fetchPriority = "high"
+    cover.href = root.dataset.theme === "dark" ? "./cover-night.webp" : "./cover-day.webp"
+    document.head.append(cover)
+
+    // Both feature sections share one screenshot file. Leave the CSS fallback
+    // intact without scripting and when the browser can't observe the sections.
+    if ("IntersectionObserver" in window) {
+      root.style.setProperty("--previews", "none")
+      const previews = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return
+        previews.disconnect()
+        root.style.removeProperty("--previews")
+      }, { rootMargin: "320px 0px" })
+      document.addEventListener("DOMContentLoaded", () => {
+        for (const section of document.querySelectorAll("#features, #interviews")) previews.observe(section)
+      })
+    }
   </script>
-  <link rel="stylesheet" href="./site.css">
-  <link rel="stylesheet" href="./features.css">
+  <style>/* styles */</style>
   <script src="./site.js" defer></script>
 </head>
-<body>
+<body id="top">
   <header>
-    <nav class="prose" aria-label="Main">
+    <nav class="wide" aria-label="Main">
+      <a class="brand" href="#top" aria-label="BBQ home">BBQ</a>
+      <a href="#demos">Demos</a>
+      <a href="#features">Features</a>
       <a href="#install">Install</a>
-      <a href="#demos"><i data-icon="Play"></i>Demos</a>
-      <button id="theme" aria-label="Switch theme"></button>
+      <a href="#faq">FAQ</a>
       <a data-preview="repo" href="https://github.com/schonert/bbq-skill">GitHub</a>
+      <button id="theme" aria-label="Switch theme"></button>
     </nav>
   </header>
   <main>
-    <div class="intro prose">
-      <h1>Teach your agents<br> how you make decisions.</h1>
-      <p>BBQ turns product trade-offs into principles and goals your agents can use in the next task. It builds on <span>Matt Pocock’s
-        <a id="original" data-preview="skill" data-card-id="skills" href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md">grill-me skill.</a></span></p>
+    <div class="intro column">
+      <h1>Teach your agents how you build products.</h1>
+      <p>BBQ asks how a feature should work and why. Codex and Claude&nbsp;Code use the decisions you save to plan the next one.</p>
+      <div class="actions">
+        <a href="#install"><i data-icon="Terminal"></i>Install BBQ</a>
+        <a href="#demos"><i data-icon="Play"></i>Try a demo</a>
+      </div>
+      <p class="credit">
+        Built on the skills behind <strong>Matt Pocock’s</strong>
+        <a id="original" data-preview="grillMe" data-card-id="skills" href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md"><code>grill-me</code></a> and
+        <a data-preview="withDocs" href="https://github.com/mattpocock/skills/blob/main/skills/engineering/grill-with-docs/SKILL.md"><code>grill-with-docs</code></a>
+        <span class="product-credit">Product questions inspired by <a data-preview="lauren" href="https://x.com/poteto/status/2137630422595231887">Lauren Tan</a></span>
+      </p>
     </div>
+
+    <section id="demos" class="wide" aria-labelledby="demos-title">
+      <h2 id="demos-title" class="sr">Try a BBQ interview</h2>
+      <noscript>
+        <p class="column">BBQ asks one question at a time and explains its recommendation. Enable JavaScript to try a guest checkout decision, plan a payment rollout or design a shared inbox.</p>
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="./cover-night.jpg">
+          <img src="./cover.jpg" width="2480" height="1240" alt="BBQ recommends canceling an older invitation so it can’t give a viewer editing rights.">
+        </picture>
+      </noscript>
+      <div class="stage">
+        <div class="toolbar">
+          <div role="tablist" aria-label="Choose a demo"><!-- demo tabs --></div>
+          <div class="arrows">
+            <button id="prev" aria-label="Previous demo"><i data-icon="ArrowLeft"></i></button>
+            <button id="next" aria-label="Next demo"><i data-icon="ArrowRight"></i></button>
+          </div>
+        </div>
+        <div class="track">
+          <div role="tabpanel" aria-busy="true" aria-hidden="true">
+            <div class="demo-placeholder" aria-hidden="true"><span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="caption">
+        <p>Scripted demo. <span id="demo-note">No files are saved.</span></p>
+        <button id="restart" aria-label="Restart demo"><i data-icon="RotateCcw"></i>Restart</button>
+      </div>
+    </section>
+
+    <section id="features" class="wide" aria-label="Product guidance and implementation plans">
+      <article>
+        <div class="feature-art guidance" role="img" aria-label="BBQ’s review shows why guests can check out, what to measure and which Markdown files to update."></div>
+        <div>
+          <h2>Bring past decisions into the next chat</h2>
+          <p>BBQ keeps your team’s principles and goals in Markdown. When a new decision conflicts with one, your agent asks whether it’s an exception or a new rule.</p>
+          <p>For example, subscribers need an account to manage renewals. Everyone else can still pay as a guest.</p>
+        </div>
+      </article>
+      <article>
+        <div class="feature-art plan" role="img" aria-label="A plan comparison expands a payment pilot from web to mobile and adds a test for retries on reconnect."></div>
+        <div>
+          <h2>Review the plan before you write code</h2>
+          <p>With <code>bbq-a-plan-document</code>, your agent checks the code and turns your answers into a Markdown plan with steps, tests and open questions.</p>
+          <p>Expand a payment pilot to mobile and the plan adds a test for what happens when a phone reconnects. Review the changes before you save.</p>
+        </div>
+      </article>
+      <article>
+        <div class="feature-art sources">
+          <figure>
+            <figcaption>
+              <span><i data-icon="FileText"></i>BBQ.md</span>
+              <button id="show-source" aria-controls="source-table source-markdown" hidden>View source</button>
+            </figcaption>
+            <table id="source-table" aria-label="Example project guidance">
+              <thead>
+                <tr><th>Source</th><th>Audience</th><th>BBQ access</th></tr>
+              </thead>
+              <tbody>
+                <tr><td data-path="PRINCIPLES.md">Principles</td><td>All agents</td><td>Edit</td></tr>
+                <tr><td data-path="GOALS.md">Goals</td><td>All agents</td><td>Read only</td></tr>
+                <tr><td data-path=".bbq/docs/GOALS.md">Goals</td><td>BBQ only</td><td>Edit</td></tr>
+              </tbody>
+            </table>
+            <pre id="source-markdown" hidden><code></code></pre>
+          </figure>
+        </div>
+        <div>
+          <h2>Choose what your agents share</h2>
+          <p>Use <code>BBQ.md</code> to choose which files BBQ can update and which it should only read. Keep working goals in BBQ while sharing settled principles with the team.</p>
+          <p>Setup can point Codex and Claude&nbsp;Code to that guidance so they use it in everyday coding tasks, too.</p>
+        </div>
+      </article>
+    </section>
+
+    <section id="interviews" class="column" aria-labelledby="interviews-title">
+      <h2 id="interviews-title">Inside an interview</h2>
+      <div class="feature-grid">
+        <article>
+          <div class="feature-art prepared" aria-hidden="true"></div>
+          <h3>See what’s coming</h3>
+          <p>Your agent can prepare up to five follow-ups while you read. Accept a suggestion and go straight to the next question.</p>
+        </article>
+        <article>
+          <div class="feature-art discussion" aria-hidden="true"></div>
+          <h3>Ask why</h3>
+          <p>Question a recommendation or bring up an edge case. Your agent explains the trade-off and rethinks any follow-ups that no longer fit.</p>
+        </article>
+        <article>
+          <div class="feature-art history" aria-hidden="true"></div>
+          <h3>Change your mind</h3>
+          <p>Edit an earlier answer in History. Your agent checks which later decisions still hold, so you only revisit the ones that depend on it.</p>
+        </article>
+        <article>
+          <div class="feature-art records" aria-hidden="true"></div>
+          <h3>Keep a decision record</h3>
+          <p>Use <code>bbq-with-docs</code> to update your glossary and draft a record of what you decided and why. You approve each record before it’s saved.</p>
+        </article>
+      </div>
+    </section>
 
     <section id="install" class="prose" aria-labelledby="install-title">
       <div class="install-heading">
@@ -96,105 +231,61 @@
       <noscript>
         <p>In Claude Code, start a new session and type <code>/bbq-setup</code>. For other agents, follow the instructions in your terminal.</p>
       </noscript>
-      <p>Tell BBQ that completed purchases matter more than new accounts so the next agent knows why guest checkout should stay visible. Choose <code>bbq-review</code> to see or change what BBQ remembers.</p>
-      <p>Use <code>bbq</code> for a read-only interview, <code>bbq-a-plan-document</code> for a plan or <code>bbq-with-docs</code> for a glossary and decision records. Plans and docs can also keep your principles and goals up to date.</p>
+      <p>Choose which principles and goals your agent should use. You can revisit them anytime with <code>bbq-review</code>.</p>
       <p><a id="setup-guide" data-preview="setup" data-card-id="setup-card" href="https://github.com/schonert/bbq-skill/blob/main/docs/setup.md">Read the setup guide</a></p>
-    </section>
-
-    <section id="demos" aria-labelledby="demos-title">
-      <h2 id="demos-title" class="column">Try a BBQ interview</h2>
-      <noscript>
-        <p class="column">If a payment times out, should checkout try another gateway? Enable JavaScript to try the Developer interview and review the plan.</p>
-        <img class="column" src="./cover.jpg" width="2480" height="1240" loading="lazy" alt="BBQ recommends canceling an older invitation so it can’t give a viewer editing rights.">
-      </noscript>
-      <div class="toolbar column">
-        <div role="tablist" aria-label="Interview persona"></div>
-        <div class="arrows">
-          <button id="prev" aria-label="Previous demo"><i data-icon="ArrowLeft"></i></button>
-          <button id="next" aria-label="Next demo"><i data-icon="ArrowRight"></i></button>
-        </div>
-      </div>
-      <div class="track">
-        <div role="tabpanel" aria-busy="true" aria-hidden="true">
-          <div class="demo-placeholder" aria-hidden="true"><span></span></div>
-        </div>
-      </div>
-      <div class="caption column">
-        <p>Scripted demo<span id="demo-plan" hidden> of <code>$bbq-a-plan-document</code></span><span id="demo-note">. Answers stay in this tab.</span></p>
-        <button id="restart"><i data-icon="RotateCcw"></i>Restart demo</button>
-      </div>
-    </section>
-
-    <section id="features" class="column" aria-labelledby="features-title">
-      <h2 id="features-title">How BBQ interviews work</h2>
-      <div class="feature-grid">
-        <article>
-          <div class="feature-art prepared" aria-hidden="true"></div>
-          <h3>Prepping questions as you answer</h3>
-          <p>Your agent can have up to five follow-ups ready. Accept a suggestion and go straight to the next question.</p>
-        </article>
-        <article>
-          <div class="feature-art reconsidered" aria-hidden="true"></div>
-          <h3>Rethinking the follow-ups</h3>
-          <p>After each answer, your agent checks the questions it prepared. It rewrites or drops any that no longer fit.</p>
-        </article>
-        <article>
-          <div class="feature-art discussion" aria-hidden="true"></div>
-          <h3>Stir up a conversation</h3>
-          <p>Ask why your agent made a suggestion or offer an alternative. Talk through the trade-offs before you decide.</p>
-        </article>
-        <article>
-          <div class="feature-art history" aria-hidden="true"></div>
-          <h3>Flip an earlier decision</h3>
-          <p>Edit any answer in your history. Your agent checks which later decisions still hold, so you don’t have to start over.</p>
-        </article>
-        <article>
-          <div class="feature-art saved" aria-hidden="true"></div>
-          <h3>Save your place for later</h3>
-          <p>Stop at any point. Your agent gives you a command to pick up where you left off, even in a new conversation.</p>
-        </article>
-        <article>
-          <div class="feature-art closing" aria-hidden="true"></div>
-          <h3>Wrap it up or go back for seconds</h3>
-          <p>Review what you’ve decided and what’s still open. If you have more to discuss, pick a follow-up or ask your own question.</p>
-        </article>
-        <article>
-          <div class="feature-art records" aria-hidden="true"></div>
-          <h3>Document your decisions</h3>
-          <p>With <code>bbq-with-docs</code>, your agent keeps a glossary and drafts a record of what you decided and why. You approve it before it’s saved.</p>
-        </article>
-      </div>
     </section>
 
     <section id="faq" class="prose" aria-labelledby="faq-title">
       <h2 id="faq-title">Frequently asked questions</h2>
       <details>
-        <summary>What can I use BBQ for?</summary>
-        <p>Bring a decision you’re stuck on, a plan you want to test or a story you’re writing. For example, should readers know that a letter is a forgery before the main character does? Your agent suggests an answer, explains the trade-offs and adapts the next question to your reply.</p>
+        <summary>How does BBQ learn from my decisions?</summary>
+        <p>During setup, your agent reads your docs, code and tests, then asks about trade-offs. You review the principles and goals it proposes. Once you confirm, they live in Markdown files you choose. Future interviews read those files. Plan and docs interviews can update them as you make new decisions.</p>
       </details>
       <details>
-        <summary>Which AI agents work with BBQ?</summary>
-        <p>BBQ includes installers for Codex and Claude Code. You can also <a data-preview="setup" href="https://github.com/schonert/bbq-skill/blob/main/docs/setup.md#manual-setup">set up BBQ manually</a> for agents that can read skill instructions and either call a local MCP server or run shell commands.</p>
+        <summary>What do BBQ Setup and Review ask?</summary>
+        <div class="examples">
+          <p>Three skills shared by <a data-preview="lauren" href="https://x.com/poteto/status/2137630422595231887">Lauren Tan (@poteto)</a> inspired the questions in Setup and Review. Here’s how they apply to guest checkout.</p>
+          <dl>
+            <dt><code>/design-principles</code></dt>
+            <dd>Which matters more, completed orders or new accounts? Should subscriptions be an exception?</dd>
+            <dt><code>/project-goals</code></dt>
+            <dd>Should we track revenue for the whole store and completion rate for checkout?</dd>
+            <dt><code>/empirical-research</code></dt>
+            <dd>What did our last test tell us about guest checkout? What result would change our recommendation?</dd>
+          </dl>
+        </div>
       </details>
       <details>
-        <summary>Do the demos use AI?</summary>
-        <p>No. Each demo runs in your browser. It recognizes phrases about the scenario and offers choices when your reply could mean several things. Your answers stay in this tab until you restart the demo or reload the page.</p>
+        <summary>What if a decision only applies this once?</summary>
+        <p>When a choice conflicts with a saved principle, your agent can ask whether it’s an exception or a new rule. A shortcut for a pilot can stay in that plan. Use <code>bbq-review</code> to check or correct the guidance for future work.</p>
       </details>
       <details>
-        <summary>Where does BBQ run?</summary>
-        <p>BBQ runs on the machine where you install it. Your AI agent leads the interview. You answer in the conversation or open a temporary link in a browser on the same machine.</p>
+        <summary>Can my team use this outside BBQ?</summary>
+        <p>Yes. Setup can add a line to <code>AGENTS.md</code> or <code>CLAUDE.md</code> that points to shared guidance in <code>BBQ.md</code>. Commit those files so your teammates’ agents can use the same priorities in everyday coding tasks.</p>
       </details>
       <details>
-        <summary>Who can see my answers?</summary>
-        <p>After installation, BBQ <a data-preview="sessions" href="https://github.com/schonert/bbq-skill#session-data">saves interviews locally</a> and shares your answers with your agent. If your agent uses a cloud model, its provider may process your answers. Keep temporary links private. Anyone who can open one can access that interview.</p>
+        <summary>Can I try an interview without changing files?</summary>
+        <p>Yes. Use <code>bbq</code> with a question or a rough idea. You’ll get a summary of decisions and open questions. Your project stays untouched. You can also stop and resume in a new chat with the command BBQ gives you.</p>
       </details>
       <details>
-        <summary>How does BBQ relate to grill-me?</summary>
-        <p>Matt Pocock wrote <a data-preview="skill" href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md">grill-me.</a> BBQ uses the same interview instructions and adds a panel where you can preview follow-ups, edit answers and review your decisions.</p>
+        <summary>Which agents work with BBQ?</summary>
+        <p>BBQ includes installers for Codex and Claude Code. You can also <a data-preview="setup" href="https://github.com/schonert/bbq-skill/blob/main/docs/setup.md#manual-setup">set up BBQ manually</a> for agents that can read skills and either call a local MCP server or run shell commands.</p>
+      </details>
+      <details>
+        <summary>Do these demos use AI?</summary>
+        <p>No. The demos run a script in your browser. Try a suggestion or type your own reply to see how the interview changes. Nothing goes to a model or writes to your repo. Restart a demo or reload this page to clear your answers.</p>
+      </details>
+      <details>
+        <summary>Who can see my answers after I install BBQ?</summary>
+        <p>BBQ <a data-preview="sessions" href="https://github.com/schonert/bbq-skill#session-data">saves interviews locally</a> and shares answers with your agent. Its model provider may process them. Keep temporary interview links private. Anyone with repo access can read guidance you commit, including files marked for BBQ only.</p>
+      </details>
+      <details>
+        <summary>How does BBQ relate to grill-me and grill-with-docs?</summary>
+        <p><a data-preview="pocock" href="https://github.com/mattpocock/skills">Matt Pocock</a> created both. BBQ uses his <a data-preview="grilling" href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md"><code>grilling</code></a> skill to work through a plan one question at a time. In <code>bbq-with-docs</code>, his <a data-preview="modeling" href="https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/SKILL.md"><code>domain-modeling</code></a> skill helps your agent build a shared glossary and record what you decided and why. BBQ bundles both skills unchanged.</p>
       </details>
       <details>
         <summary>How is BBQ licensed?</summary>
-        <p>The BBQ repository has no project-wide license. Matt Pocock’s bundled skills use the <a data-preview="mit" href="https://github.com/schonert/bbq-skill/blob/main/plugin/assets/Matt-Pocock-skills-LICENSE.txt">MIT License.</a> The <a data-preview="inter" href="./Inter-OFL.txt">Inter font</a> and <a data-preview="lucide" href="./Lucide-LICENSE.txt">Lucide icons</a> have their own licenses.</p>
+        <p>The BBQ repository has no project-wide license. Matt Pocock’s skills ship with the <a data-preview="mit" href="./Matt-Pocock-skills-LICENSE.txt">original MIT notice</a>. The <a data-preview="inter" href="./Inter-OFL.txt">Inter font</a> and <a data-preview="lucide" href="./Lucide-LICENSE.txt">Lucide icons</a> have their own licenses.</p>
       </details>
     </section>
   </main>

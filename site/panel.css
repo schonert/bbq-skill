@@ -1,5 +1,10 @@
 /* Let scroll gestures at the edge of the demo reach the page. */
 * { overscroll-behavior: auto !important }
+body { background: transparent }
+.stack .interview {
+  box-shadow: 0 2px 6px #0000000a, 0 12px 36px -8px #11180f29;
+}
+.stack .neighbor { box-shadow: 0 2px 12px #11180f0d }
 
 /* Match the phone card's 10px top and bottom insets across the gallery. */
 @media (max-width: 600px) {

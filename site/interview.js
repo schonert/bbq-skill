@@ -44,7 +44,7 @@ function implementationPlan(plan, cards, answered, requests) {
 
 // A question's unique wording identifies the same decision across edits, even
 // when it changes position. Only the panel IDs change between revisions.
-export function interview({ title, questions, more, detours = [], plan: proposal }) {
+export function interview({ title, questions, more, detours = [], plan: proposal, nextChat }) {
   const state = {
     session: crypto.randomUUID(), language: "en", skill: proposal ? "bbq-a-plan-document" : "bbq", title,
     answers: [], revision: 0, feedback: [], done: false
@@ -61,6 +61,8 @@ export function interview({ title, questions, more, detours = [], plan: proposal
   function prompt(card) {
     state.summary = null
     delete state.planPath
+    delete state.setup
+    delete state.setupReview
     state.current = { ...card, id: String(state.revision) }
   }
 
@@ -74,8 +76,9 @@ export function interview({ title, questions, more, detours = [], plan: proposal
       return
     }
     const entries = []
+    const findings = []
     const open = []
-    for (const { kind, label, question, text, request } of answers) {
+    for (const { kind, label, question, text, request, why } of answers) {
       if (kind === "skip") open.push(request || question)
       else if (kind === "other" && isQuestion(text)) open.push(text)
       else {
@@ -85,12 +88,25 @@ export function interview({ title, questions, more, detours = [], plan: proposal
         const title = original && isQuestion(request) ? request : heading
         const detail = original && !isQuestion(request) ? request + "\n" : ""
         entries.push("## " + title + "\n" + detail + text)
+        if (nextChat) findings.push(kind === "yes" && why ? text + " " + why : text)
       }
     }
     open.push(...topics)
     if (open.length) entries.push("## Open questions\n" + open.join("\n"))
     if (state.feedback.length) entries.push("## Requested changes\n" + state.feedback.join("\n"))
     state.summary = entries.join("\n\n")
+    if (nextChat) {
+      // Use the panel's setup review. The example files exist only in this demo.
+      state.setup = {}
+      state.setupReview = {
+        findings,
+        managed: [
+          { path: "PRINCIPLES.md", role: "principles" },
+          { path: "GOALS.md", role: "goals" }
+        ],
+        references: [], excluded: [...open, ...state.feedback]
+      }
+    }
   }
 
   function plan(preview) {
@@ -227,7 +243,18 @@ export function interview({ title, questions, more, detours = [], plan: proposal
     const editing = answers.find(answer => answer.id === id)
     if (id && !editing && current?.id !== id) return state
     state.revision++
-    if (kind === "confirm") state.done = true
+    if (kind === "confirm") {
+      state.done = true
+      if (nextChat) {
+        // Model the next request with the final answer, including corrections.
+        // Use the regular recap here so the sandbox stays open after confirmation.
+        delete state.setup
+        delete state.setupReview
+        const branch = answered(questions[0])?.branch ?? "open"
+        state.summary = "## Your next request\n" + nextChat.prompt +
+          "\n\n## How your agent responds\n" + nextChat[branch]
+      }
+    }
     else if (kind === "feedback") feedback(text)
     else if (kind === "wrap_up") review()
     else if (kind === "continue") {

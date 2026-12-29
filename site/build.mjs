@@ -1,5 +1,5 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises"
-import { build } from "esbuild"
+import { build, transform } from "esbuild"
 import { parse } from "yaml"
 import { z } from "zod"
 import { start, discuss } from "../src/interview.js"
@@ -23,7 +23,7 @@ const choice = question.pick({ question: true, label: true }).extend({ choices: 
 const card = z.union([question, choice])
 const topic = question.extend({
   match: phrases,
-  adapt: z.enum(["grill", "alert"]).optional(),
+  adapt: z.literal("alert").optional(),
   open: phrase.optional(),
   replaces: phrases.optional()
 })
@@ -31,6 +31,7 @@ const demos = z.array(z.strictObject({
   persona: z.string().trim().min(1),
   title: start.shape.title,
   hint: phrase.optional(),
+  nextChat: z.strictObject({ prompt: phrase, agree: phrase, disagree: phrase, open: phrase }).optional(),
   plan: z.strictObject({ path: planPath, intro: phrase, rollout: phrase }).optional(),
   questions: z.array(z.union([question.extend({ otherwise: card.optional(), match: phrases.optional() }), choice])).min(1).max(6),
   more: z.array(topic.partial({ match: true })).min(1).max(3),
@@ -38,6 +39,7 @@ const demos = z.array(z.strictObject({
 })).min(1).parse(parse(await readFile("site/demos.yml", "utf8")))
 if (new Set(demos.map(d => d.persona)).size !== demos.length) throw Error("Use unique demo personas")
 for (const demo of demos) {
+  if (demo.plan && demo.nextChat) throw Error(demo.persona + " needs either a plan or product setup")
   if (demo.questions.at(-1).otherwise) throw Error(demo.persona + " needs a question after otherwise")
   if (demo.questions.some((card, i) => card.match && demo.questions[i - 1]?.otherwise)) {
     throw Error(demo.persona + " can only bring independent questions forward")
@@ -55,13 +57,27 @@ for (const demo of demos) {
 const out = "site/dist"
 await mkdir(out, { recursive: true })
 for (const file of [
-  "site/index.html", "site/sitemap.xml", "site/favicon.svg", "site/site.css", "site/features.css", "install.sh",
-  "site/features-light.png", "site/features-dark.png", "site/meadow.webp",
-  "docs/cover.jpg", "plugin/assets/Inter-OFL.txt", "plugin/assets/Lucide-LICENSE.txt"
+  "site/sitemap.xml", "site/favicon.svg", "install.sh",
+  "site/features-light.webp", "site/features-dark.webp", "site/cover-day.webp", "site/cover-night.webp",
+  "docs/cover.jpg", "docs/cover-night.jpg", "plugin/assets/Inter-OFL.txt", "plugin/assets/Lucide-LICENSE.txt",
+  "plugin/assets/Matt-Pocock-skills-LICENSE.txt"
 ]) {
   await copyFile(file, out + "/" + file.split("/").at(-1))
 }
 await copyFile("node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2", out + "/inter.woff2")
+
+// Render the controls at their final size before the interactive gallery starts.
+const tabIcons = new Map([["Product", "Layers"], ["Engineering", "CodeXml"], ["Design", "PenTool"]])
+const tabs = demos.map(({ persona }, index) => {
+  const icon = tabIcons.get(persona)
+  const label = persona.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+  return `<button role="tab" aria-selected="${index === 0}" tabindex="${index ? -1 : 0}">${icon ? `<i data-icon="${icon}"></i>` : ""}${label}</button>`
+})
+const [html, styles, features] = await Promise.all(["index.html", "site.css", "features.css"].map(file => readFile("site/" + file, "utf8")))
+const css = await transform(styles + "\n" + features, { loader: "css", minify: true })
+await writeFile(out + "/index.html", html
+  .replace("/* styles */", () => css.code)
+  .replace("<!-- demo tabs -->", () => tabs.join("")))
 
 // Only the sandbox can see when its first question is actually laid out.
 // The iframe load event fires before the host and the panel finish connecting.
@@ -91,6 +107,11 @@ const panel = await readFile("plugin/dist/panel.html", "utf8")
 const demoStyles = await readFile("site/panel.css", "utf8")
 await writeFile(out + "/panel.html", panel
   .replace("<head>", '<head>\n  <meta name="robots" content="noindex">')
+  // The English scripts use Inter Latin. Keep system fallbacks for typed replies
+  // instead of embedding the extra Latin Extended font in every sandbox.
+  .replace(/@font-face\{font-family:Inter;[^}]*unicode-range:U\+0100-[^}]*\}/, "")
+  // The sandbox cannot autofocus the installed panel's stop confirmation.
+  .replace('<button type="button" autofocus>', '<button type="button">')
   .replace("</head>", `<style>${demoStyles}</style></head>`)
   .replace("</body>", `<script>(${demoReady})()</script></body>`))
 await build({

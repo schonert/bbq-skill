@@ -54,16 +54,6 @@ export function adapt(card, text) {
   if (!card.adapt || !text) return card
   const digits = words(text).replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/g,
     n => counts.indexOf(n))
-  if (card.adapt === "grill") {
-    const count = Number(digits.match(/\b(?:fits?|holds?|space for|room for|only|cook) (?:only )?([1-5])\b/)?.[1])
-    if (!count) return card
-    const rest = 6 - count
-    return {
-      ...card, context: "The grill holds " + count + (count === 1 ? " patty." : " patties."),
-      recommendation: "Grill " + count + " and cook the other " + rest + " in a skillet on the stove.",
-      why: "With the grill alone, each group of six would need " + Math.ceil(6 / count) + " batches."
-    }
-  }
   if (card.adapt === "alert") {
     const duration = digits.match(/\b[1-9]\d{0,3} (?:minute|hour)s?\b/)?.[0]
     if (duration) return { ...card, recommendation: "Alert support after " + duration + "." }

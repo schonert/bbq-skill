@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Updated the website for product and engineering teams. Try a checkout decision across two chats, plan a payment rollout or design a shared inbox. The demos span the screen on phones and use the README’s day and night artwork.
+- The website credits Matt Pocock and Lauren Tan. The FAQ explains which skills BBQ bundles and how Lauren’s three skills inspired the questions in Setup and Review.
+- Updated search and link previews for Codex and Claude Code. The website loads smaller images, keeps the gallery in place and starts each demo when it comes into view.
+- Credited Matt Pocock and Lauren Tan in the README and listed how each of Lauren’s three skills shaped BBQ Setup and BBQ Review.
 - Refreshed the light and dark README covers and all seven screenshots to show the reply controls at the bottom of the panel.
 
 ## 0.21.0

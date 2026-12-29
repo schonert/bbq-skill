@@ -9,7 +9,7 @@ on:
       - "src/**"
       - "plugin/assets/**"
       - "plugin/plugin.json"
-      - "docs/cover.jpg"
+      - "docs/cover*.jpg"
       - "package*.json"
       - "build.mjs"
       - "build-panel.mjs"

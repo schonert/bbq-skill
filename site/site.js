@@ -1,12 +1,12 @@
-import { createElement, ArrowLeft, ArrowRight, ArrowUpRight, CircleCheck, Copy, Moon, Play, RotateCcw, Sun } from "lucide"
+import { createElement, ArrowLeft, ArrowRight, ArrowUpRight, CircleCheck, CodeXml, Copy, FileText, Layers, Moon, PenTool, Play, RotateCcw, Sun, Terminal } from "lucide"
 import { mount } from "./demo.js"
 
 const $ = selector => document.querySelector(selector)
 const icon = (shape, size) => createElement(shape, { width: size, height: size, "aria-hidden": true })
-const icons = { ArrowLeft, ArrowRight, CircleCheck, Copy, Play, RotateCcw }
+const icons = { ArrowLeft, ArrowRight, CircleCheck, CodeXml, Copy, FileText, Layers, PenTool, Play, RotateCcw, Terminal }
 for (const node of document.querySelectorAll("[data-icon]")) {
   const name = node.dataset.icon
-  const size = { ArrowLeft: 19, ArrowRight: 19, CircleCheck: 21, Copy: 18 }[name] ?? 14
+  const size = { ArrowLeft: 19, ArrowRight: 19, CircleCheck: 21, Copy: 18, FileText: 18, Terminal: 18, Play: 14, RotateCcw: 14 }[name] ?? 16
   node.replaceWith(icon(icons[name], size))
 }
 
@@ -14,7 +14,6 @@ const system = matchMedia("(prefers-color-scheme: dark)")
 const root = document.documentElement
 const theme = () => root.style.colorScheme || (system.matches ? "dark" : "light")
 const motion = matchMedia("(prefers-reduced-motion: reduce)")
-const behavior = () => motion.matches ? "instant" : "smooth"
 const tablist = $('[role="tablist"]')
 const track = $(".track")
 let selected = 0
@@ -24,47 +23,43 @@ let navigating = false
 const panelTemplate = track.firstElementChild
 panelTemplate.remove()
 const slides = DEMOS.map((demo, index) => {
-  const tab = document.createElement("button")
+  const tab = tablist.children[index]
   tab.id = "persona-" + index
-  tab.role = "tab"
-  tab.textContent = demo.persona
   const panel = panelTemplate.cloneNode(true)
   panel.id = "demo-" + index
   tab.setAttribute("aria-controls", panel.id)
   panel.setAttribute("aria-labelledby", tab.id)
-  tab.onclick = () => go(index)
-  tablist.append(tab)
+  tab.onclick = event => go(index, event.detail)
   track.append(panel)
   return { tab, panel, ...mount(panel, demo, theme(), updateHint) }
 })
 
-// Native lazy loading can fetch the bundled panel a full screen before the
-// gallery. Wait until it’s nearby, then let the browser load adjacent slides.
+// The track clips hidden slides. Start each sandbox once, as it comes into view.
 const gallery = new IntersectionObserver((entries, observer) => {
-  if (!entries.some(entry => entry.isIntersecting)) return
-  observer.disconnect()
-  for (const slide of slides) slide.load()
-}, { rootMargin: "320px 0px" })
-gallery.observe(track)
+  for (const entry of entries) {
+    if (entry.intersectionRatio < .01) continue
+    observer.unobserve(entry.target)
+    slides.find(slide => slide.panel === entry.target).load()
+  }
+}, { rootMargin: "320px 0px", threshold: .01 })
+for (const slide of slides) gallery.observe(slide.panel)
 
 function updateHint() {
   const hint = slides[selected].hint()
-  const plan = DEMOS[selected].plan
-  $("#demo-plan").hidden = !plan
   const note = $("#demo-note")
   if (!hint) {
-    note.textContent = plan ? ". No files are saved." : ". Answers stay in this tab."
+    note.textContent = "No files are saved."
     return
   }
-  const example = document.createElement("em")
+  const example = document.createElement("q")
   example.textContent = hint
-  note.replaceChildren(". Try typing ", example)
+  note.replaceChildren("Try ", example)
 }
 
 function updateTheme() {
   const dark = theme() === "dark"
   root.dataset.theme = theme()
-  $("#theme").replaceChildren(icon(dark ? Moon : Sun, 16))
+  $("#theme").replaceChildren(icon(dark ? Moon : Sun, 18))
   $("#theme").setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode")
   slides.forEach(slide => slide.setTheme(theme()))
 }
@@ -103,10 +98,10 @@ function selectionPill(group, buttons, onResize) {
   }
   function measure() {
     const origin = group.getBoundingClientRect()
-    const left = origin.left - group.scrollLeft
+    const left = origin.left + group.clientLeft - group.scrollLeft
     const boxes = Array.from(buttons, button => button.getBoundingClientRect())
     const right = Math.max(...boxes.map(box => box.right))
-    edges = boxes.map(box => [box.top - origin.top, right - box.right, origin.bottom - box.bottom, box.left - left])
+    edges = boxes.map(box => [box.top - origin.top - group.clientTop, right - box.right, origin.bottom - group.clientTop - box.bottom, box.left - left])
     pill.style.width = right - left + "px"
     draw(current, pill.getAnimations().length > 0)
     onResize?.()
@@ -161,18 +156,17 @@ function followTabs(position) {
   } else tablist.scrollLeft = position * step
 }
 
-// The first panel starts at the text column. Measure the actual gap and width
-// so touch, trackpad and button navigation all snap to that same left edge.
+// Measure the actual slide width so swipes and buttons land on the same edge.
 function offset(index) {
   return slides[index].panel.offsetLeft - slides[0].panel.offsetLeft
 }
-function go(index) {
+function go(index, animate = false) {
   if (!slides[index]) return
   const from = track.scrollLeft
   const to = offset(index)
   navigating = Math.abs(from - to) > 1 && { from, to, tabs: tablist.scrollLeft }
   select(index)
-  track.scrollTo({ left: to, behavior: behavior() })
+  track.scrollTo({ left: to, behavior: animate && !motion.matches ? "smooth" : "instant" })
 }
 function sync() {
   // Follow the actual scroll, including intermediate tabs on a long jump.
@@ -210,8 +204,8 @@ if (slides.length > 1) {
   new ResizeObserver(() => track.scrollTo({ left: offset(selected), behavior: "instant" })).observe(track)
 }
 select(0)
-$("#prev").onclick = () => go(selected - 1)
-$("#next").onclick = () => go(selected + 1)
+$("#prev").onclick = event => go(selected - 1, event.detail)
+$("#next").onclick = event => go(selected + 1, event.detail)
 $("#restart").onclick = () => slides[selected].restart()
 tablist.onkeydown = track.onkeydown = event => {
   const n = slides.length
@@ -221,9 +215,31 @@ tablist.onkeydown = track.onkeydown = event => {
   go(index)
 }
 
+// Build the Markdown from the visible example so both views stay in sync.
+const table = $("#source-table")
+const markdown = $("#source-markdown")
+const toggleSource = $("#show-source")
+const rows = Array.from(table.rows, row => Array.from(row.cells, cell => {
+  const { path } = cell.dataset
+  return path ? "[" + cell.textContent + "](" + path + ")" : cell.textContent
+}))
+rows.splice(1, 0, rows[0].map(() => "---"))
+markdown.firstElementChild.textContent = rows.map(row => "| " + row.join(" | ") + " |").join("\n")
+toggleSource.hidden = false
+toggleSource.onclick = () => {
+  table.hidden = !table.hidden
+  markdown.hidden = !table.hidden
+  toggleSource.textContent = table.hidden ? "View table" : "View source"
+}
+
 const previews = {
   repo: ["schonert/bbq-skill", "Browse the source and setup instructions."],
-  skill: ["mattpocock/skills", "Test a plan one question at a time."],
+  grillMe: ["Matt Pocock’s grill-me", "Work through a plan with your agent."],
+  withDocs: ["Matt Pocock’s grill-with-docs", "Build a glossary and record decisions as you go."],
+  pocock: ["mattpocock/skills", "Browse Matt Pocock’s skills on GitHub."],
+  grilling: ["grilling", "Read the interview instructions BBQ uses."],
+  modeling: ["domain-modeling", "See how your agent defines terms and records decisions."],
+  lauren: ["Lauren Tan (@poteto)", "See her skills for product principles, goals and evidence."],
   setup: ["schonert/bbq-skill", "Install BBQ and connect your agent."],
   sessions: ["Session data", "Choose where BBQ saves interviews."],
   mit: ["MIT License", "Read the terms for Matt Pocock’s skills."],
@@ -239,8 +255,8 @@ function positionPreview() {
   const { link, card } = preview
   const bounds = link.getBoundingClientRect()
   const edge = card.offsetWidth / 2 + 12
-  // Keep the next row of links tappable when the license text or footer wraps.
-  const last = touch.matches ? link.parentElement.querySelector(":scope > a:last-of-type") : link
+  // Keep both rows of credits visible and wrapped links tappable.
+  const last = link.closest(".credit") ?? (touch.matches ? link.parentElement.querySelector(":scope > a:last-of-type") : link)
   const bottom = last.getBoundingClientRect().bottom
   const below = root.clientHeight - bottom
   const above = below < card.offsetHeight + 12 && bounds.top > below
@@ -321,7 +337,7 @@ const answers = new ResizeObserver(entries => {
   }
 })
 for (const item of document.querySelectorAll("#faq details")) {
-  const text = item.querySelector("p")
+  const text = item.querySelector(":scope > :not(summary)")
   const answer = document.createElement("div")
   answer.className = "answer"
   item.append(answer)
@@ -331,6 +347,7 @@ for (const item of document.querySelectorAll("#faq details")) {
   // WebKit hides the contents as soon as open is removed. Let the native
   // control open normally, and defer closing until the transition finishes.
   item.querySelector("summary").onclick = async event => {
+    item.classList.toggle("instant", !event.detail)
     if (!item.open) return
     event.preventDefault()
     if (!item.classList.toggle("collapsing")) return
@@ -384,9 +401,9 @@ const prompts = {
   "": ["Run either command in a terminal. Connect your agent, then ask in your project chat.", "Use bbq-setup to capture our product decisions."]
 }
 for (const [index, button] of agents.entries()) {
-  button.onclick = () => {
+  button.onclick = event => {
     for (const option of agents) option.setAttribute("aria-pressed", option === button)
-    moveAgentPill(index, true)
+    moveAgentPill(index, Boolean(event.detail))
     const { agent } = button.dataset
     clearCopy()
     for (const command of commands) command.classList.toggle("active", command.dataset.client === agent)
