@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.22.1
+
+- On phones, principle and goal cards take up less space so you can see more changes at once. The compass and target still have 44px tap areas.
+
 ## 0.22.0
 
 - Before confirming setup, a plan or a docs interview, turn on **Show principles and goals** to see changes under each decision. New wording appears below the previous wording. Hover over or tap the compass or target to identify a principle or goal.

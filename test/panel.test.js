@@ -2306,8 +2306,14 @@ test("setup on a phone shows a goal beside its finding and names the icon on tap
   }})).structuredContent
   const findings = ["Improve guest checkout.","Keep return policies unchanged."]
   run("review-setup",{session,revision,findings,
-    sources:[{role:"goals",access:"managed",path:"GOALS.md",audience:"all"}],
-    lessons:[{role:"goals",anchor:findings[0],after:"Complete 75% of guest checkouts."}]})
+    sources:[
+      {role:"goals",access:"managed",path:"GOALS.md",audience:"all"},
+      {role:"principles",access:"managed",path:"PRINCIPLES.md",audience:"all"}
+    ],
+    lessons:[
+      {role:"goals",anchor:findings[0],after:"Complete 75% of guest checkouts."},
+      {role:"principles",anchor:findings[0],after:"Let guests pay first."}
+    ]})
   const {frame} = await appHost(page,client,await client.callTool({name:"show_interview",arguments:{session}}))
   const toggle = frame.getByRole("switch",{name:"Show principles and goals"})
   await toggle.tap()
@@ -2316,6 +2322,14 @@ test("setup on a phone shows a goal beside its finding and names the icon on tap
   await goal.waitFor()
   assert.match(await recap.innerText(),/Improve guest checkout.*Complete 75%.*Keep return policies/s)
   assert.ok(await recap.evaluate(el=>el.scrollWidth <= el.clientWidth))
+  const [first,second] = await recap.locator(".guidance-card").evaluateAll(cards=>cards.map(card=>{
+    const {top,height} = card.getBoundingClientRect()
+    return {top,height}
+  }))
+  assert.ok(first.height <= 42 && second.height <= 42)
+  assert.ok(second.top - first.top >= 44)
+  const target = await goal.evaluate(el=>getComputedStyle(el,"::before").height)
+  assert.equal(target,"44px")
   await goal.tap()
   await frame.getByRole("tooltip").filter({hasText:"Goal"}).waitFor()
   await goal.tap()

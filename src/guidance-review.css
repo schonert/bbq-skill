@@ -116,6 +116,38 @@
   .guidance-card { padding-block: 12px }
   .guidance-icon::before { content: ""; position: absolute; inset: -8px }
 }
+@media (max-width: 480px), (pointer: coarse) and (max-width: 600px) {
+  .recap .guidance-group, .recap .markdown > .guidance-group {
+    gap: 4px;
+    margin-block-start: 6px;
+  }
+  .guidance-card {
+    position: relative;
+    min-height: 40px;
+    padding: 6px 8px;
+    gap: 6px;
+    align-content: center;
+    border-radius: 8px;
+    font-size: var(--small);
+    line-height: 1.4;
+  }
+  .guidance-wording del + ins { margin-top: 1px }
+  .guidance-icon { position: static; margin-block: calc((1.4em - 28px) / 2) }
+  .guidance-icon:not(:disabled):active { scale: none }
+  /* The first 44px of each card, including half the gap on either side,
+     belongs to its icon. Adjacent touch targets never overlap. */
+  .guidance-icon::before {
+    inset: -2px auto auto;
+    inset-inline-start: -6px;
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 480px) and (max-height: 640px) {
+  .stack .paper:has(.guidance-toggle) { padding-block: 10px }
+  .reviewing:has(.guidance-toggle) .recap h1 { margin-block-end: 10px }
+  .reviewing:has(.guidance-toggle) .recap .markdown > * + :is(h2,h3,h4) { margin-block-start: 14px }
+}
 @media (prefers-reduced-motion: no-preference) {
   .guidance-toggle:not(:focus-visible) .guidance-track { transition: background-color 160ms ease }
   .guidance-toggle:not(:focus-visible) .guidance-track::after { transition: transform 160ms cubic-bezier(.23, 1, .32, 1) }
