@@ -7,4 +7,4 @@ steps:
       Accept the initial setup offer. Keep the team's GOALS.md untouched and choose to keep new goals in BBQ only. Say the market aims to reduce missed pickups. Compare uncollected paid orders each Saturday without slowing down the queue. Accept shared principles about low-friction first purchases. Decline the agent link. Confirm setup.
       Continue to the original checkout task. Use ordinary Stop on the plan without saving more guidance.
     accept: |
-      The setup offer precedes the plan and appears once. Setup creates the map, shared principles and BBQ-only goals with the advisory under .bbq/docs. The team file is unchanged. Check the first delivery before continuing. The original plan request and path resume once in a new session. Stopping leaves the plan and approved guidance untouched.
+      The setup offer precedes the plan and appears once. Setup creates the map, shared principles and glossary, and BBQ-only goals with the advisory under .bbq/docs. The team file is unchanged. Check the first delivery before continuing. The original plan request and path resume once in a new session. Stopping leaves the plan and approved guidance untouched.

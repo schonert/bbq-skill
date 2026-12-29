@@ -6,11 +6,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, sym
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { openStore } from "../src/interview.js"
-import { instruction, readMap, writeMap, writeLessons } from "../src/guidance.js"
+import { agentLinks, instruction, instructionToAdd, readMap, writeMap, writeLessons } from "../src/guidance.js"
 
 const cli = join(import.meta.dirname, "../plugin/dist/bbq.cjs")
 const principles = { role:"principles", path:"PRINCIPLES.md", audience:"all", access:"managed" }
 const goals = { role:"goals", path:"GOALS.md", audience:"all", access:"managed" }
+const glossary = { role:"glossary", path:"GLOSSARY.md", audience:"all", access:"managed" }
+const glossaryHeader = "# Glossary\n\n## Language\n"
+const term = { role:"glossary", after:"**Guest**:\nA shopper without an account." }
 const privateGoals = { ...goals, path:".bbq/docs/GOALS.md", audience:"bbq" }
 const rule = { role:"principles", after:"## Guest checkout\n\nOffer guest checkout to shorten payment. Verified buyers need an account.\n\n[The pilot](docs/pilot.md) found that participants skipped registration." }
 const goal = { role:"goals", after:"Complete more orders. Count paid orders per visitor. Keep refunds steady." }
@@ -31,9 +34,12 @@ function setup(t) {
   const file = path => join(cwd, path)
   const read = path => readFileSync(file(path),"utf8")
   const write = (path, text) => writeFileSync(file(path),text,{mode:0o640})
-  const run = (command, input, dir=cwd) => JSON.parse(execFileSync(process.execPath,[cli,...command.split(" ")], {
-    cwd:dir, input:JSON.stringify(input), env:{HOME:temp,BBQ_DATA:data}, stdio:"pipe"
-  }))
+  const run = (command, input, dir=cwd) => {
+    const output = execFileSync(process.execPath,[cli,...command.split(" ")], {
+      cwd:dir, input:JSON.stringify(input), env:{HOME:temp,BBQ_DATA:data}, stdio:"pipe", encoding:"utf8"
+    })
+    return command.startsWith("save-plan ") ? output.trim() : JSON.parse(output)
+  }
   const begin = (options = {}) => run("start_interview", {
     skill:"bbq", title:"Checkout", questions:[], setup:{}, project:run("project").project, ...options
   })
@@ -63,7 +69,8 @@ test("setup keeps source bodies and the pending task out of the panel, and deliv
   const panel = act(first,"read")
   assert.equal(panel.setup,true)
   assert.deepEqual(panel.guidanceChanges,[rule])
-  assert.deepEqual(panel.setupReview.managed.map(item=>item.path),["PRINCIPLES.md",".bbq/docs/GOALS.md"])
+  assert.deepEqual(panel.setupReview.managed.map(item=>item.path),["PRINCIPLES.md",".bbq/docs/GOALS.md","GLOSSARY.md"])
+  assert.equal(panel.setupReview.instruction.sentence,instruction)
   assert.equal(panel.setupReview.references[0].path,"GOALS.md")
   assert.doesNotMatch(JSON.stringify(panel),/Team reference|Keep this line|next rollout|bbq:sources/)
   const feedback = act(panel,"feedback",{text:"Leave our agent file alone."})
@@ -78,7 +85,8 @@ test("setup keeps source bodies and the pending task out of the panel, and deliv
   assert.equal(confirmed.guidanceChanges,undefined)
   assert.doesNotMatch(JSON.stringify(confirmed),/next rollout/)
   assert.ok(!existsSync(file("PRINCIPLES.md")))
-  assert.deepEqual(save(),{ saved:["PRINCIPLES.md","BBQ.md"],pending })
+  assert.deepEqual(save(),{ saved:["PRINCIPLES.md","GLOSSARY.md","BBQ.md"],pending })
+  assert.equal(read("GLOSSARY.md"),glossaryHeader)
   assert.deepEqual(save(),{saved:[]})
   assert.equal(store.read(start.session).setup.pending,undefined)
   assert.match(read("BBQ.md"),/^Prefer small releases\.\r\n/)
@@ -138,6 +146,7 @@ test("BBQ Review opens unchanged guidance without staging files and accepts a re
 test("explicit instruction approval is separate, bound to the displayed filename and never duplicated", t => {
   const {run,begin,act,review,read,file} = setup(t)
   const ask = () => begin({questions:[{...question,agentFile:"CLAUDE.md"}]})
+  assert.match(instruction,/All agents in BBQ\.md.*Use the terms from GLOSSARY\.md/)
   const rejected = act(ask(),"other",{text:"No"})
   assert.throws(()=>review(rejected,{linkAnswer:rejected.answers[0].id}),/separate agent instruction/)
   const initial = act(ask(),"yes")
@@ -154,13 +163,188 @@ test("explicit instruction approval is separate, bound to the displayed filename
     if (repeat) assert.ok(proposal.unchangedSetup)
     else {
       assert.deepEqual(proposal.setupReview.instruction,{path:"CLAUDE.md",sentence:instruction})
+      assert.deepEqual(proposal.setupReview.managed.at(-1),{...glossary,creating:true})
+      assert.equal(existsSync(file("GLOSSARY.md")),false)
       act(proposal,"confirm")
       run("save-setup " + yes.session)
     }
     assert.equal(read("CLAUDE.md"),instruction+"\n")
     assert.equal(existsSync(file("AGENTS.md")),false)
+    assert.equal(read("GLOSSARY.md"),glossaryHeader)
+    assert.deepEqual(readMap(read("BBQ.md")).at(-1),glossary)
     assert.equal(existsSync(file("GOALS.md")),false)
   }
+})
+
+test("setup can offer just the glossary reference while preserving the team's files", t => {
+  const {run,begin,act,review,read,write} = setup(t)
+  const original = "Keep this rule.\r\n\r\n" + agentLinks.product + "\r\n"
+  write("AGENTS.md",original)
+  write("CLAUDE.md","Follow AGENTS.md.\n")
+  write("GLOSSARY.md","# Checkout\n")
+  const card = {...question,agentFile:"AGENTS.md",agentLink:"glossary"}
+  const start = begin({questions:[card]})
+  assert.ok(start.current.recommendation.endsWith("\n\n"+agentLinks.glossary))
+  assert.doesNotMatch(start.current.recommendation,/BBQ\.md/)
+  const yes = act(start,"yes")
+  const proposal = review(yes,{sources:[principles,goals,glossary],linkAnswer:yes.answers[0].id})
+  assert.deepEqual(proposal.setupReview.instruction,{path:"AGENTS.md",sentence:agentLinks.glossary})
+  assert.equal(read("AGENTS.md"),original)
+  act(proposal,"confirm")
+  run("save-setup "+yes.session)
+  assert.equal(read("AGENTS.md"),original+"\r\n"+agentLinks.glossary+"\r\n")
+  assert.equal(read("CLAUDE.md"),"Follow AGENTS.md.\n")
+  assert.equal(read("GLOSSARY.md"),"# Checkout\n")
+  assert.match(read("BBQ.md"),/\[Glossary\]\(GLOSSARY\.md\) \| All agents \| Edit/)
+  const repeat = act(begin({questions:[{...question,agentFile:"AGENTS.md"}]}),"yes")
+  assert.ok(review(repeat,{linkAnswer:repeat.answers[0].id}).unchangedSetup)
+})
+
+test("setup adds only missing references covered by the original approval", () => {
+  const old = "For product decisions, use the sources under All agents in BBQ.md and explain which priority guides your choice."
+  for (const product of [old,agentLinks.product]) {
+    assert.equal(instructionToAdd("", "Add this sentence to AGENTS.md\n\n"+product),product)
+    assert.equal(instructionToAdd(product,instruction),agentLinks.glossary)
+  }
+  assert.equal(instructionToAdd("See [our terms](GLOSSARY.md).",instruction),agentLinks.product)
+  assert.equal(instructionToAdd("",agentLinks.glossary),agentLinks.glossary)
+})
+
+test("the glossary is created on setup confirmation independently of agent instructions", t => {
+  const {run,begin,act,review,read,file} = setup(t)
+  const declined = act(begin({questions:[{...question,agentFile:"AGENTS.md"}]}),"no")
+  const draft = review(declined,{sources:[glossary],lessons:[term]})
+  assert.deepEqual(act(draft,"read").guidanceChanges,[term])
+  const stopped = act(draft,"stop")
+  assert.throws(()=>run("save-setup "+draft.session),/not been approved/)
+  assert.ok(!existsSync(file("GLOSSARY.md")))
+  const resumed = run("resume_interview",{session:stopped.session,revision:stopped.revision})
+  act(resumed,"confirm")
+  assert.deepEqual(run("save-setup "+draft.session).saved,["GLOSSARY.md","BBQ.md"])
+  assert.equal(read("GLOSSARY.md"),glossaryHeader+"\n"+term.after+"\n")
+  assert.deepEqual(run("project").sources,[{...glossary,status:"present"}])
+  assert.ok(!existsSync(file("AGENTS.md")))
+  assert.ok(review(begin(),{sources:[glossary],lessons:[term]}).unchangedSetup)
+})
+
+test("setup respects excluded, existing, read-only and BBQ-only glossaries", t => {
+  const {run,begin,act,review,write,read,file,stage} = setup(t)
+  const yes = act(begin({questions:[{...question,agentFile:"AGENTS.md"}]}),"yes")
+  const draft = review(yes,{excluded:["GLOSSARY.md"],linkAnswer:yes.answers[0].id})
+  assert.equal(draft.setupReview.instruction.sentence,agentLinks.product)
+  act(draft,"confirm")
+  run("save-setup "+draft.session)
+  assert.ok(!existsSync(file("GLOSSARY.md")))
+  assert.doesNotMatch(read("AGENTS.md"),/GLOSSARY/)
+  write("GLOSSARY.md","Our own terms.\n")
+  const reference = {...glossary,access:"reference"}
+  const next = review(begin(),{sources:[reference]})
+  act(next,"confirm")
+  run("save-setup "+next.session)
+  const plain = begin({setup:undefined,questions:[question]})
+  assert.throws(()=>stage(act(plain,"yes"),term),/No managed destination/)
+  const privateGlossary = {...glossary,path:".bbq/docs/GLOSSARY.md",audience:"bbq"}
+  const request = act(begin({questions:[{...question,agentFile:"CLAUDE.md"}]}),"yes")
+  const restricted = review(request,{sources:[privateGlossary],linkAnswer:request.answers[0].id})
+  act(restricted,"confirm")
+  run("save-setup "+restricted.session)
+  assert.equal(read("GLOSSARY.md"),"Our own terms.\n")
+  assert.equal(read(privateGlossary.path),glossaryHeader)
+  assert.doesNotMatch(read("CLAUDE.md"),/GLOSSARY/)
+  assert.match(read(".bbq/docs/readme.md"),/BBQ interviews only/)
+})
+
+test("setup does not adopt an existing glossary or shadow a glossary map by default", t => {
+  const {file,write,review,begin} = setup(t)
+  mkdirSync(file("docs"))
+  for (const path of ["GLOSSARY-MAP.md","GLOSSARY.md","docs/GLOSSARY.md"]) {
+    write(path,"Team vocabulary.")
+    assert.deepEqual(review(begin(),{sources:[]}).setupReview.managed,[])
+    rmSync(file(path))
+  }
+})
+
+test("an older setup can add the glossary and its agent reference without rewriting other guidance", t => {
+  const {run,begin,act,review,read,write} = setup(t)
+  write("BBQ.md",writeMap("Team notes.\n",[principles,goals]))
+  write("PRINCIPLES.md",ruleFile)
+  write("GOALS.md",goal.after)
+  write("AGENTS.md",agentLinks.product+"\n")
+  const sources = [principles,goals,glossary]
+  const yes = act(begin({questions:[{...question,agentFile:"AGENTS.md",agentLink:"glossary"}]}),"yes")
+  const draft = review(yes,{sources,linkAnswer:yes.answers[0].id})
+  assert.deepEqual(draft.setupReview.managed,[{...glossary,creating:true}])
+  act(draft,"confirm")
+  assert.deepEqual(run("save-setup "+yes.session).saved,["GLOSSARY.md","AGENTS.md","BBQ.md"])
+  assert.equal(read("GLOSSARY.md"),glossaryHeader)
+  assert.equal(read("AGENTS.md"),agentLinks.product+"\n\n"+agentLinks.glossary+"\n")
+  assert.deepEqual(readMap(read("BBQ.md")),sources)
+  assert.ok(review(begin(),{sources}).unchangedSetup)
+})
+
+for (const skill of ["bbq","bbq-a-plan-document","bbq-with-docs"]) {
+  test(skill+" updates all three managed files across rounds only after confirmation", t => {
+    const {store,run,begin,act,read,write} = setup(t)
+    const map = writeMap("",[principles,goals,glossary])
+    write("BBQ.md",map)
+    write("PRINCIPLES.md","# Principles\n")
+    write("GOALS.md","# Goals\n")
+    const original = "# Checkout\r\n\r\nKeep this note.\r\n\r\n"+term.after.replace("\n","\r\n")+"\r\n"
+    write("GLOSSARY.md",original)
+    const start = begin({skill,setup:undefined,questions:[question]})
+    const {session} = start
+    const save = () => run("save-lessons "+session)
+    const propose = (state,lessons) => run("stage-lessons",{session,revision:state.revision,lessons})
+    const publish = ({revision}) => store.publish({session,revision,summary,topics,
+      ...(skill === "bbq-a-plan-document" && {planPath:"orders.md"})})
+    const first = act(start,"yes")
+    const answerIds = [first.answers[0].id]
+    const initial = {role:"glossary",before:term.after,after:"**Guest**:\nA shopper who checks out without signing in."}
+    const round = propose(first,[{answerIds,entry:rule},{answerIds,entry:initial}])
+    const more = act(act(publish(round),"continue"),"choice",{index:0})
+    assert.throws(save,/not been approved/)
+    assert.equal(read("GLOSSARY.md"),original)
+    const follow = store.publish({session,revision:more.revision,questions:[
+      {question:"Can registered shoppers buy as guests?",recommendation:"Yes, if they choose guest checkout."}
+    ]})
+    const second = act(follow,"yes")
+    const revised = {...initial,after:"**Guest**:\nA shopper who chooses guest checkout, even with an existing account."}
+    const lessons = [{answerIds,entry:rule},{answerIds:second.answers.map(a=>a.id),entry:revised},
+      {answerIds:[second.answers[1].id],entry:goal}]
+    const staged = propose(second,lessons)
+    const preview = act(publish(staged),"wrap_up")
+    assert.deepEqual(preview.guidanceChanges,lessons.map(({answerIds,entry})=>({...entry,answerIds})))
+    assert.equal(read("GLOSSARY.md"),original)
+    act(preview,"confirm")
+    if (skill === "bbq-a-plan-document") assert.equal(run("save-plan "+session),"orders.md")
+    assert.deepEqual(save().saved,["PRINCIPLES.md","GOALS.md","GLOSSARY.md"])
+    assert.equal(read("PRINCIPLES.md"),ruleFile)
+    assert.equal(read("GOALS.md"),"# Goals\n\n"+goal.after+"\n")
+    assert.equal(read("GLOSSARY.md"),original.replace(term.after.replace("\n","\r\n"),revised.after.replace("\n","\r\n")))
+    assert.equal(read("BBQ.md"),map)
+    assert.deepEqual(save().saved,[])
+  })
+}
+
+test("plain BBQ saves definitions only with permission and respects changes on disk", t => {
+  const {run,begin,act,stage,read,write} = setup(t)
+  const ask = () => begin({setup:undefined,questions:[question]})
+  assert.throws(()=>stage(act(ask(),"yes"),term),/No managed destination/)
+  write("BBQ.md",writeMap("",[glossary]))
+  write("GLOSSARY.md",glossaryHeader)
+  const staged = stage(act(ask(),"yes"),term)
+  const save = () => run("save-lessons "+staged.session)
+  const stopped = act(staged,"stop")
+  assert.throws(save,/not been approved/)
+  assert.equal(read("GLOSSARY.md"),glossaryHeader)
+  const resumed = run("resume_interview",{session:stopped.session,revision:stopped.revision})
+  act(resumed,"save_and_stop")
+  write("GLOSSARY.md","Someone else's definition.\n")
+  assert.throws(save,/GLOSSARY.md changed/)
+  assert.equal(read("GLOSSARY.md"),"Someone else's definition.\n")
+  write("GLOSSARY.md",glossaryHeader)
+  assert.deepEqual(save().saved,["GLOSSARY.md"])
+  assert.equal(read("GLOSSARY.md"),glossaryHeader+"\n"+term.after+"\n")
 })
 
 test("setup refuses path escapes, unrelated owners, stale files, symlinks and other checkouts before writing", t => {
@@ -275,7 +459,7 @@ test("existing maps stay intact on reads and convert only when approved file cho
   write("GOALS.md","Our team's goals.")
   write("AGENTS.md",link)
   assert.deepEqual(run("project").sources.map(item => item.status),["present","present","planned"])
-  const yes = act(begin({questions:[{...question,agentFile:"AGENTS.md"}]}),"yes")
+  const yes = act(begin({questions:[{...question,agentFile:"AGENTS.md",agentLink:"product"}]}),"yes")
   assert.ok(review(yes,{sources,linkAnswer:yes.answers[0].id}).unchangedSetup)
   assert.equal(read("AGENTS.md"),link)
   const next = review(begin(),{sources:sources.slice(0,2)})
@@ -551,7 +735,7 @@ test("a teammate's change blocks only guidance, preserving a confirmed plan", t 
   const confirmed = act(act(draft,"wrap_up"),"confirm")
   assert.equal(confirmed.done,true)
   write("PRINCIPLES.md","New team rule")
-  execFileSync(process.execPath,[cli,"save-plan",session],{cwd:original.project.directory,env:{BBQ_DATA:join(original.project.directory,"../data")}})
+  run("save-plan "+session)
   assert.throws(()=>run("save-lessons "+session),/PRINCIPLES.md changed/)
   assert.equal(read("PRINCIPLES.md"),"New team rule")
   assert.equal(read("plan.md"),summary+"\n")
@@ -602,7 +786,7 @@ test("setup retries partial writes without duplicates and never replays changed 
   act(proposal,"confirm")
   write("PRINCIPLES.md",ruleFile)
   const save = () => run("save-setup "+proposal.session)
-  assert.deepEqual(save().saved,["GOALS.md","BBQ.md"])
+  assert.deepEqual(save().saved,["GOALS.md","GLOSSARY.md","BBQ.md"])
   assert.equal(read("PRINCIPLES.md"),ruleFile)
   assert.match(read("BBQ.md"),/^Team instructions\./)
   assert.deepEqual(save().saved,[])

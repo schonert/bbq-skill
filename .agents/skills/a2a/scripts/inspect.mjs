@@ -82,7 +82,7 @@ function inspect(run, option) {
   if ((option && !advance) || (!advance && !existsSync(baseline))) throw new Error("Start with inspect.mjs RUN --checkpoint")
   const { files, directories } = projectFiles(run)
   if (existsSync(baseline)) changes(JSON.parse(readFileSync(baseline, "utf8")), files)
-  const guidance = Object.keys(files).filter(path => /(^|\/)(PRINCIPLES|GOALS)\.md$/.test(path))
+  const guidance = Object.keys(files).filter(path => /(^|\/)(PRINCIPLES|GOALS|GLOSSARY)\.md$/.test(path))
     .map(path => ({ path, text: files[path] }))
   console.log(JSON.stringify({ files: Object.keys(files), directories, guidance }))
   const panel = join(run, "panel.session")

@@ -57,7 +57,7 @@ try {
       view = example.state
       await page.goto("https://panel.test/" + example.name + "#preview")
       await page.locator("#screen :is(h1, .conversation, .decision)").first().waitFor()
-      if (example.name === "guidance") await page.getByRole("switch", { name: "Show principles and goals" }).click()
+      if (example.name === "guidance") await page.getByRole("switch", { name: "Show guidance changes" }).click()
       if (example.name === "history") await page.locator("#history").click()
       if (example.name === "plan") await page.locator(".plan-edits summary").click()
       frames.push(await page.locator("main").evaluate((panel, name) => {

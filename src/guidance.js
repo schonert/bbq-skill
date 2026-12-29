@@ -4,15 +4,29 @@ import { editMarkdown } from "./markdown-edits.js"
 import { planPath } from "./plans.js"
 
 export const agentFile = z.enum(["AGENTS.md", "CLAUDE.md"])
-export const instruction = "For product decisions, use the sources marked All agents in BBQ.md and explain which priority guides your choice."
+export const agentLinks = {
+  product: "For product decisions, use the sources marked All agents in BBQ.md and explain which priority guides your choice.",
+  glossary: "Use the terms from GLOSSARY.md in code and documentation."
+}
+export const instruction = Object.values(agentLinks).join(" ")
 const previousInstruction = "For product decisions, use the sources under All agents in BBQ.md and explain which priority guides your choice."
 
-export function hasInstruction(text = "") {
-  return text.includes(instruction) || text.includes(previousInstruction)
+// A resumed interview may have offered only the product instruction.
+// Add only the wording the user saw, skipping references already in the file.
+export function instructionToAdd(text = "", approved, shareGlossary = true) {
+  const product = [agentLinks.product, previousInstruction]
+  const additions = []
+  if (!product.some(line => text.includes(line))) {
+    const line = product.find(line => approved.includes(line))
+    if (line) additions.push(line)
+  }
+  if (shareGlossary && approved.includes(agentLinks.glossary) && !/\bGLOSSARY\.md\b/.test(text)) additions.push(agentLinks.glossary)
+  return additions.join(" ")
 }
 
-const role = z.enum(["principles", "goals"])
-const titles = { principles: "Principles", goals: "Goals" }
+const titles = { principles: "Principles", goals: "Goals", glossary: "Glossary" }
+const role = z.enum(Object.keys(titles))
+export const emptyGlossary = "# Glossary\n\n## Language\n"
 const path = planPath.refine(s => !s.includes("`") && !s.includes("<!--") && !s.startsWith(".git/"), "Use a project document.")
 export const source = z.object({
   role, path, audience: z.enum(["all", "bbq"]), access: z.enum(["managed", "reference"])
@@ -196,7 +210,7 @@ export function writeLessons(original, role, entries, applied = new Set()) {
     if (additions.has(addition)) throw new Error("Supply each new passage only once.")
     additions.add(addition)
     if (("\n" + text.replaceAll("\r\n", "\n") + "\n").includes("\n" + addition + "\n")) continue
-    text = append(text || "# " + titles[role] + "\n", addition)
+    text = append(text || (role === "glossary" ? emptyGlossary : "# " + titles[role] + "\n"), addition)
     changes.push(entry)
   }
   if (text === original) return original

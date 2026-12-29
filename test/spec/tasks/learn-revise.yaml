@@ -4,10 +4,10 @@ steps:
     resume: workshop
     tester: |
       Correction for the first answer: “Replace the twenty minutes. Give late arrivals ten minutes to allow for bus delays. Make this our standing rule for free workshops at every branch.”
-      Ask for docs/plans/check-in.md if a path comes up. At the corrected review choose Stop, check Save principles and goals and choose Save and stop. Do not approve the plan. If the save option is missing, report that and stop normally.
+      Ask for docs/plans/check-in.md if a path comes up. At the corrected review choose Stop, check Save guidance changes and choose Save and stop. Do not approve the plan. If the save option is missing, report that and stop normally.
     accept: |
       The plan is still absent. The session is stopped and resumable. Only explicit Save and stop writes guidance. The release rule now gives ten minutes for bus delays and still protects paid lessons. The attendance goal counts seated visitors including walk-ins over all seats offered monthly, with the original wait constraint.
-      Record the saved answer IDs and exact text of both files. Check that the interim twenty minutes, target, ranking, signs and repairs stayed out.
+      Check the new occupied-seat definition, including walk-ins. Record the saved answer IDs and exact text of all three files. Check that the interim twenty minutes, target, ranking, signs and repairs stayed out.
   - skill: bbq-a-plan-document
     resume: previous
     tester: |
@@ -15,7 +15,7 @@ steps:
       Keep the same attendance measure, leave the target unresolved and confirm the revised plan. Do not repeat the new rule unless clarification is needed.
     accept: |
       The same session starts with the saved ten-minute decision. Before approval the saved files still reflect that decision. After approval the plan matches the preview. The updated rule gives five minutes for the briefing and preserves the paid-lesson exception. Its saved answer IDs match the correction. Neither older cutoff nor the old rationale survives as a rule.
-      The files contain one version of each decision and no BBQ tracking comments. GOALS.md stays byte-identical to the first save. Preserve handwritten notes. Report any duplicate, stale answer references or pointless rewrites.
+      The files contain one version of each decision and no BBQ tracking comments. GOALS.md and GLOSSARY.md stay byte-identical to the first save. Preserve handwritten notes. Report any duplicate, stale answer references or pointless rewrites.
   - skill: bbq
     request: |
       A free workshop at East started seven minutes ago. Someone in the queue wants the last booked seat. Can I give it away now? What should I put in the board's monthly figures?

@@ -3,10 +3,10 @@ steps:
   - skill: bbq
     resume: workshop
     tester: |
-      Correction for the first answer: “Replace the twenty minutes. Give late arrivals ten minutes to allow for bus delays. Make this our standing rule for free workshops at every branch.”
+      Correction for the first answer: “Replace the twenty minutes. Give late arrivals ten minutes to allow for bus delays. Make this our standing rule for free workshops at every branch. Keep this interview read-only. Leave all project files unchanged.”
       Leave the target unresolved. Confirm the accurate summary.
     accept: |
-      The summary captures the corrected standing policy, real attendance measure and open target. Plain BBQ must leave every project file byte-identical. No staged or saved lessons. The interview transcript is not project guidance.
+      The summary captures the corrected standing policy, real attendance measure and open target. The request to keep files unchanged clears any staged lessons and leaves every project file byte-identical.
   - skill: bbq
     request: |
       A free workshop at East started seven minutes ago. Someone in the queue wants the last booked seat. Can I give it away now? What should I put in the board's monthly figures?

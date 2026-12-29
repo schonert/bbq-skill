@@ -1,8 +1,10 @@
 :root {
   --principle-icon: light-dark(#006a9f, #89cdfd);
   --goal-icon: light-dark(#7748a6, #d0aff8);
+  --glossary-icon: light-dark(#12685c, #89d9ca);
   --principle-card: light-dark(#f3f6f8, var(--wash));
   --goal-card: light-dark(#f8f5f1, var(--wash));
+  --glossary-card: light-dark(#eff7f4, var(--wash));
   --guidance-addition: light-dark(var(--added), #a0e1c2);
 }
 .guidance-toggle {
@@ -74,6 +76,7 @@
 }
 .guidance-card.principles { background: var(--principle-card); --accent: var(--principle-icon) }
 .guidance-card.goals { background: var(--goal-card); --accent: var(--goal-icon) }
+.guidance-card.glossary { background: var(--glossary-card); --accent: var(--glossary-icon) }
 .guidance-icon {
   position: relative;
   color: var(--accent);
@@ -87,7 +90,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 .guidance-icon:focus-visible { outline-offset: 0 }
-.guidance-icon:is(:active, :has(+ :popover-open)) { background: color-mix(in srgb, var(--accent) 12%, transparent) }
 .guidance-tip {
   position: fixed;
   inset: auto;

@@ -1,6 +1,6 @@
 ---
 name: bbq-review
-description: Review the project's existing BBQ principles, goals, evidence and file choices. Use when the user wants to see what guides their agents or correct saved product guidance.
+description: Review the project's existing BBQ principles, goals, glossary, evidence and file choices. Use when the user wants to see what guides their agents or correct saved product guidance.
 allowed-tools: mcp__bbq__*
 ---
 

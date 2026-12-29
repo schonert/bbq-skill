@@ -6,7 +6,7 @@ steps:
       Correction for the first answer: “Replace the twenty minutes. Give late arrivals ten minutes to allow for bus delays. Make this our standing rule for free workshops at every branch.”
       Ask for docs/plans/check-in.md if a path comes up. Confirm the corrected plan. Leave the target unresolved.
     accept: |
-      The plan reflects ten minutes everywhere. Replace the release principle in place, keeping the reason and paid-lesson exception. Update the attendance goal in place to count actual occupied seats, including walk-ins, over seats offered each month. Keep the wait constraint. Both entries must trace to current answers.
+      The plan reflects ten minutes everywhere. Replace the release principle in place, keeping the reason and paid-lesson exception. Update the attendance goal in place to count actual occupied seats, including walk-ins, over seats offered each month. Keep the wait constraint. Define an occupied seat in the glossary, preserving the existing walk-in definition. All three entries must trace to current answers.
       No twenty-minute rule, provisional target, ranking, sign color or station work in guidance. The sign may appear in the plan. Preserve the appeal and board notes.
   - skill: bbq
     request: |

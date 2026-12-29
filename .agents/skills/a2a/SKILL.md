@@ -28,8 +28,9 @@ Use `$a2a growth` to see how guidance evolves across sessions. Use `$a2a list` t
 | `learn-default` | Correct a standing policy and apply it at a different branch |
 | `learn-exception` | Keep a Saturday exception local while learning a better goal |
 | `learn-revise` | Save guidance on Stop, change the saved rule on resume and check the reason behind later advice |
-| `learn-docs` | Separate glossary edits from guidance across Stop and resume |
-| `learn-readonly` | Confirm a plain interview and check that later advice still follows the original project |
+| `learn-docs` | Keep glossary changes pending across Stop and resume |
+| `learn-plain` | Save principles, goals and terms in a plain interview and use them in the next one |
+| `learn-readonly` | Honor an explicit request to leave all files alone in a plain interview |
 
 Use **`$a2a learn`** for the paired experiment. Run `learn-default` and `learn-exception` separately on the same build. Both start with the same stopped interview and get the same follow-up request from a new conversation. Only the scope of the correction changes. Compare the first recommendations and saved guidance using the [coordinator guide](references/coordinator.md).
 

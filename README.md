@@ -11,9 +11,10 @@ BBQ turns decisions like that into product guidance in your project. After [inst
 
 - **Principles** say what wins when priorities compete, why and where exceptions apply.
 - **Goals** describe an outcome, how to check it and what to protect. More signups could still mean fewer purchases.
+- **The glossary** defines your team’s terms. For example, a guest can be someone who checks out without signing in, even if they have an account.
 - **Evidence** stays beside the principle or goal it informs. If the team is relying on an assumption, BBQ can suggest the smallest check that would change the advice.
 
-Choose which files BBQ may maintain. Use `$bbq-review` or `/bbq-review` anytime to see the current guidance and request changes. Plan and docs interviews can update them as decisions settle. An optional sentence in your agent instructions points other agents to the shared guidance. [See how product setup works](docs/setup.md#product-setup-in-chat).
+Choose which files BBQ may maintain. Setup creates `GLOSSARY.md` alongside `BBQ.md` and can point other agents to both files. Every interview checks for changes to principles, goals and terms after each round. You can review the changes before saving. Use `$bbq-review` or `/bbq-review` anytime to revisit the guidance. [See how product setup works](docs/setup.md#product-setup-in-chat).
 
 [Try a scripted interview in your browser](https://schonert.github.io/bbq-skill/#demos) without installing BBQ.
 
@@ -74,9 +75,9 @@ Choose a skill using your agent’s usual syntax and tell it what you’re think
 
 | Skill | What you get |
 | --- | --- |
-| [`bbq`](skills/bbq/SKILL.md) | Talk through an idea and get a summary of decisions and trade-offs. Your agent leaves your files untouched. |
+| [`bbq`](skills/bbq/SKILL.md) | Talk through an idea and get a summary of decisions and trade-offs. In a configured project, your agent can also update the guidance you chose. |
 | [`bbq-setup`](skills/bbq-setup/SKILL.md) | Set up product guidance and choose which files BBQ may maintain. The original `bbq setup` chat command still works. |
-| [`bbq-review`](skills/bbq-review/SKILL.md) | See current principles, goals and file choices. Request changes and review them before saving. |
+| [`bbq-review`](skills/bbq-review/SKILL.md) | See current principles, goals, definitions and file choices. Request changes and review them before saving. |
 | [`bbq-a-plan-document`](skills/bbq-a-plan-document/SKILL.md) | Create a Markdown plan or review changes to an existing one. |
 | [`bbq-with-docs`](skills/bbq-with-docs/SKILL.md) | Get the same interview and summary. Your agent also updates a glossary and asks before writing each decision record. |
 
@@ -102,7 +103,7 @@ Every plan includes a **Decisions** section before the steps. Each choice gets i
 
 If a decision is missing or conflicts with the project, the plan tells the implementing agent to check the facts and ask you before proceeding with that part.
 
-**Wrap up** opens the full Markdown preview and proposed filename. Check the sequence, affected files, code examples, test commands, rollout and open questions. Use **Request a change** to revise it. **Confirm plan** tells your agent to save the file. The agent leaves implementation, glossary and decision records alone.
+**Wrap up** opens the full Markdown preview and proposed filename. Check the sequence, affected files, code examples, test commands, rollout and open questions. Use **Request a change** to revise it. **Confirm plan** tells your agent to save the file, then any agreed guidance changes. The agent leaves implementation and decision records alone.
 
 Give a destination or let the agent follow your project’s plan convention. The default is `docs/plans/<topic>.md` in a project. Outside a project, try `$bbq-a-plan-document Help us organize a neighborhood tool library` for a plan with responsibilities, milestones and checks in `<topic>-plan.md`. The agent chooses an unused name to preserve existing files.
 
@@ -119,9 +120,9 @@ Use **Wrap up** to see how many lines the update adds and removes. Expand **Chan
 
 ### Guide recommendations with `BBQ.md`
 
-Product setup adds a [Markdown table](docs/setup.md#product-setup-in-chat) to the nearest local `BBQ.md`, creating the file at the project root if needed. The table links to each source and shows who uses it and whether BBQ can edit it. By default BBQ proposes `PRINCIPLES.md` and `GOALS.md` for the whole team. You can leave a file under the team’s control, choose a shared copy under `docs/`, keep a separate file for BBQ interviews under `.bbq/docs/`, or leave it out. Run setup again to revisit these choices.
+Product setup adds a [Markdown table](docs/setup.md#product-setup-in-chat) to the nearest local `BBQ.md`, creating the file at the project root if needed. The table links to each source and shows who uses it and whether BBQ can edit it. By default BBQ proposes `PRINCIPLES.md`, `GOALS.md` and `GLOSSARY.md` for the whole team. You can leave a file under the team’s control, choose a shared copy under `docs/`, keep a separate file for BBQ interviews under `.bbq/docs/`, or leave it out. Run setup again to revisit these choices.
 
-You can edit principles and goals as ordinary Markdown. BBQ follows the wording and layout of your files and checks that each passage it revises has a single match.
+You can edit all three files as ordinary Markdown. BBQ follows the wording and layout of your files and checks that each passage it revises has a single match.
 
 You can also write free-form instructions in `BBQ.md`. Here’s one for the supper club.
 
@@ -204,13 +205,13 @@ The final review lists open questions and summarizes what you decided. Here’s 
 
 > The first supper will be a potluck. Each household can bring a dish or help with setup or cleanup. We still need to choose a date.
 
-If a setup, plan or docs interview proposes changes to guidance, turn on **Show principles and goals** before confirming. Each addition, removal or revision appears under the related decision. Hover over or tap the compass or target to see its label.
+When setup or an interview proposes changes, turn on **Show guidance changes** before confirming. Each addition, removal or revision appears under the related decision. The compass marks a principle, the target a goal and the book a glossary entry.
 
 Use **Request a change** to correct the summary or **Confirm decisions** to finish. Use **Confirm plan** for a new plan and **Confirm update** for an existing file. You can still read your answers in **History** after confirming.
 
 **Stop** saves your place without confirming the review. Any documentation already written stays in place. Copy the resume command from the panel and paste it into chat. It includes your session ID. Keep it if you plan to continue in a new conversation.
 
-If a plan or docs interview has settled guidance ready to save, press **Stop** twice in the same spot to leave project files untouched. To save that guidance, press **Stop**, check **Save principles and goals**, then press **Save and stop**. Neither choice approves an unfinished plan or decision record.
+If an interview has guidance ready to save, press **Stop** twice in the same spot to keep the changes pending. To save agreed principles, goals and definitions, press **Stop**, check **Save guidance changes**, then press **Save and stop**. Neither choice approves an unfinished plan or decision record.
 
 Use `bbq resume SESSION_ID` for setup and guidance reviews. For other interviews, use the original skill and the same [session data](#session-data). Invoke `bbq resume SESSION_ID`, `bbq-a-plan-document resume SESSION_ID` or `bbq-with-docs resume SESSION_ID` using your agent’s skill syntax and the saved ID.
 

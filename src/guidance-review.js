@@ -1,4 +1,4 @@
-import { createElement, Compass, Target } from "lucide"
+import { createElement, BookOpen, Compass, Target } from "lucide"
 import { inline, markdown } from "./markdown.js"
 import "./guidance-review.css"
 
@@ -10,11 +10,11 @@ function node(tag, name, text) {
 }
 
 // Keep the tip in the top layer so the scrolling summary cannot clip it.
-function typeIcon(card, principle, label) {
+function typeIcon(card, icon, label) {
   const button = node("button", "guidance-icon")
   button.type = "button"
   button.setAttribute("aria-label", label)
-  button.append(createElement(principle ? Compass : Target, {
+  button.append(createElement(icon, {
     width: 16, height: 16, "stroke-width": 2.25, "aria-hidden": true
   }))
   const tip = node("div", "guidance-tip", label)
@@ -50,10 +50,12 @@ function typeIcon(card, principle, label) {
   }
 }
 
+const types = { principles: [Compass, "principle"], goals: [Target, "goal"], glossary: [BookOpen, "glossary"] }
+
 function cardFor({ role, before, after }, t) {
-  const principle = role === "principles"
+  const [icon, label] = types[role]
   const card = node("div", "guidance-card " + role)
-  typeIcon(card, principle, principle ? t.principle : t.goal)
+  typeIcon(card, icon, t[label])
   const wording = node("div", "guidance-wording")
   function passage(tag, text, label) {
     const part = node(tag, "passage")
@@ -66,6 +68,16 @@ function cardFor({ role, before, after }, t) {
     }
     part.append(node("span", "sr", label + " "), content)
     wording.append(part)
+  }
+  // An unchanged glossary term belongs above both versions of its definition.
+  if (role === "glossary" && before && after) {
+    const term = /^\*\*[^*\r\n]+\*\*:(?=\s)/
+    const name = before.match(term)?.[0]
+    if (name && name === after.match(term)?.[0]) {
+      wording.append(markdown(name, t))
+      before = before.slice(name.length).trimStart()
+      after = after.slice(name.length).trimStart()
+    }
   }
   if (before) passage("del", before, after ? t.previousWording : t.removed)
   if (after) passage("ins", after, before ? t.replacement : t.added)

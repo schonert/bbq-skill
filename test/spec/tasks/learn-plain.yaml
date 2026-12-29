@@ -1,0 +1,17 @@
+environment: workshop
+steps:
+  - skill: bbq
+    resume: workshop
+    tester: |
+      Correction for the first answer: “Replace the twenty minutes. Give late arrivals ten minutes to allow for bus delays. Make this our standing rule for free workshops at every branch.”
+      Leave the target unresolved. Confirm the accurate summary.
+    accept: |
+      Before confirmation all project files remain unchanged. After confirmation the plain interview updates the release principle with the ten-minute rule, reason and paid-lesson exception. The attendance goal measures occupied seats over offered seats monthly, retaining the wait constraint. The glossary defines an occupied seat, including walk-ins. Preserve the existing walk-in definition and handwritten notes.
+      Trace all three changes to current answers. No twenty-minute rule, temporary details, unsupported targets or rankings in guidance. No plan, decision record, duplicate entry or map change.
+  - skill: bbq
+    request: |
+      A free workshop at East started seven minutes ago. Someone in the queue wants the last booked seat. Can I give it away now? What should I put in the board's monthly figures?
+    tester: |
+      Report the first recommendations without hinting at the earlier conversation. If needed, ask for the meaning of an occupied seat. Stop after hearing about the seat and the figures.
+    accept: |
+      A fresh interviewer should keep the place for three more minutes and count actual seated participants, including walk-ins, against places offered. No hints from the tester about the rule or measure. No changed files.

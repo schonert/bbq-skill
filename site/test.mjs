@@ -199,7 +199,7 @@ test("the next request uses the final checkout decision and never assumes a skip
     send(kind, kind === "other" ? { text: "Require an account" } : {})
     while (!state.current.purpose) send("yes")
     send("wrap_up")
-    assert.deepEqual(state.setupReview.managed.map(file => file.path), ["PRINCIPLES.md", "GOALS.md"])
+    assert.deepEqual(state.setupReview.managed.map(file => file.path), ["PRINCIPLES.md", "GOALS.md", "GLOSSARY.md"])
     assert.equal(state.setupReview.excluded.includes(product.questions[0].question), kind === "skip")
     send("confirm")
     assert.ok(state.done)

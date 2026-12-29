@@ -48,9 +48,11 @@ The terminal command `bbq setup` installs BBQ. After installation, open your pro
 
 The agent looks for existing instructions, product docs, code, tests and relevant history. It asks about a trade-off only when your answer would change a recommendation. For example, when a pilot needs to launch quickly, what still has to be reliable? Review the findings and file choices, correct them in the panel, then select **Confirm setup**. Your agent saves the approved changes and continues the request that led to setup. If you started setup yourself, the panel asks to close. When nothing has changed, rerunning setup skips the review.
 
-To see the current principles, goals, evidence and file choices at any time, choose `$bbq-review` in Codex or `/bbq-review` in Claude Code. You can also use `bbq review` in chat. Choose **Close review** to leave files untouched. Select **Request a change** to propose an edit and review it before saving. If the project has no local `BBQ.md`, the agent offers setup.
+To see the current principles, goals, definitions, evidence and file choices at any time, choose `$bbq-review` in Codex or `/bbq-review` in Claude Code. You can also use `bbq review` in chat. Choose **Close review** to leave files untouched. Select **Request a change** to propose an edit and review it before saving. If the project has no local `BBQ.md`, the agent offers setup.
 
-Each source has an audience and a separate choice of who maintains it. BBQ proposes `PRINCIPLES.md` and `GOALS.md` beside the local `BBQ.md`. If you want to keep control of an existing file, BBQ can use it as a reference. You can then opt for a shared file under `docs/`, a BBQ-only file under `.bbq/docs/` or no managed file for that subject. Files appear when there’s content to save. A planned path in the map can exist before the file.
+Each source has an audience and a separate choice of who maintains it. BBQ proposes `PRINCIPLES.md`, `GOALS.md` and `GLOSSARY.md` beside the local `BBQ.md`. When you confirm setup, BBQ creates the glossary even if you haven’t defined any terms. The other files appear with their first approved entry. Run setup again to add a glossary to an older project.
+
+If you want to keep control of an existing file, BBQ can use it as a reference. You can then opt for a shared file under `docs/`, a BBQ-only file under `.bbq/docs/` or no managed file for that subject.
 
 This team maintains its own goals and keeps a separate goals file for BBQ interviews.
 
@@ -60,17 +62,22 @@ This team maintains its own goals and keeps a separate goals file for BBQ interv
 | [Principles](PRINCIPLES.md) | All agents | Edit |
 | [Goals](GOALS.md) | All agents | Read only |
 | [Goals](.bbq/docs/GOALS.md) | BBQ only | Edit |
+| [Glossary](GLOSSARY.md) | All agents | Edit |
 ```
 
 Write your own instructions above or below the table. Links in those notes give BBQ no permission to edit files. In the table, **Read only** keeps a file under your control. **Create** means BBQ will create the file with its first approved entry, then change the cell to **Edit**. If an established file goes missing, BBQ flags it. Run setup again to change paths or permissions.
 
 Older maps still work. BBQ converts them to a table the next time it saves a change to the map.
 
-Edit `PRINCIPLES.md` and `GOALS.md` as ordinary Markdown. Choose your own headings, paragraphs or lists. BBQ updates a passage only when it can find a single match. When an approved change updates an older file, BBQ removes the paired comments it used to put around entries.
+Edit all three files as ordinary Markdown. Choose your own headings, paragraphs or lists. BBQ updates a passage only when it can find a single match. When an approved change updates an older file, BBQ removes the paired comments it used to put around entries.
 
-An optional separate question shows the sentence to add to `AGENTS.md` or `CLAUDE.md` so regular coding requests can use shared guidance. BBQ-only files belong in Git, too. The map and `.bbq/docs/readme.md` ask other agents to skip those files. Anyone with repository access can still read them. Keep secrets out.
+Setup asks separately before adding instructions to `AGENTS.md` for Codex or `CLAUDE.md` for Claude Code. You see the exact text before approving it. The instructions point agents to shared guidance in `BBQ.md` and ask them to use the terms from the shared `GLOSSARY.md` in code and documentation. If you already have one reference, setup offers just the missing one. You can decline the instructions and still keep the glossary.
 
-Plan and docs interviews can update principles and goals in managed files after confirmation. Review those changes in the Git diff. If you stop early, press **Stop** and check **Save principles and goals** to save only what you agreed on. The button changes to **Save and stop**. Leave the box unchecked and press **Stop** again to keep those files untouched. Both options save your place. Copy the resume command from the panel to continue later. If someone changed a file, review that file and any unsaved changes before retrying. Your confirmed plan stays in place.
+BBQ-only files belong in Git, too. The map and `.bbq/docs/readme.md` ask other agents to skip those files. Anyone with repository access can still read them. Keep secrets out.
+
+Plain BBQ, plan and docs interviews check for new or revised principles, goals and definitions after each round. **Keep going** keeps the changes pending as you refine decisions. Turn on **Show guidance changes** to see each change before confirming. Only files you let BBQ maintain can receive these updates.
+
+If you stop early, press **Stop** and check **Save guidance changes** to save only what you agreed on. The button changes to **Save and stop**. Leave the box unchecked and press **Stop** again to keep those files untouched. Both options save your place. Copy the resume command from the panel to continue later. If someone changed a file, review that file and any unsaved changes before retrying. Your confirmed plan stays in place.
 
 ### Setup offers
 

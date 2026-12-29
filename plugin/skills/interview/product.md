@@ -7,19 +7,21 @@ Follow this workflow alongside the panel instructions. Use the host’s workspac
 After the release check, read personal and nearest local instructions as usual. On start and resume, run the local `project` command for product setup, plan and docs requests in a project or any interview with a local map. It returns the canonical `root`, a `project` object with the map directory, working directory and version, `hasLocalMap` and the declared `sources`. On resume, work from the saved `project.cwd`. Outside a checkout only the current directory applies. For an ordinary interview with no project, go straight to the topic.
 
 - Follow the nearest map. Read relevant declared sources for **All agents** and **BBQ only** relative to the map. The Markdown table in `BBQ.md` lists each source, audience and BBQ access. **Read only** is a reference. **Create** reserves a destination until its first entry. **Edit** marks a file BBQ maintains. Use the sources returned by `project` for current and older maps. Never infer access from links in handwritten notes. Flag a missing established source and ask about it only if it blocks a decision. Never scout for substitutes during ordinary use.
-- Plain `bbq` goes straight to the topic. Never offer setup or stage changes there. `bbq-setup` and the bare chat command `bbq setup` start product setup. `bbq-review` and the bare chat command `bbq review` open the current guidance. Both use the local `project` command and skip the setup offer. Keep terminal installation and package updates separate.
+- Plain `bbq` goes straight to the topic. Never offer setup there. `bbq-setup` and the bare chat command `bbq setup` start product setup. `bbq-review` and the bare chat command `bbq review` open the current guidance. Both use the local `project` command and skip the setup offer. Keep terminal installation and package updates separate.
 - On a **new** `bbq-a-plan-document` or `bbq-with-docs` request in a project with no local map, call `setup_offer` with the original `skill` and canonical `root`. Skip this on resume, explicit setup, an existing local file or a continuation after setup. If there are choices, use the host’s question tool or chat before opening the panel. Ask “Set up BBQ for this project before continuing?” Offer exactly the returned choices in the user’s language.
 - “Not right now” continues immediately. For either lasting repository dismissal call `setup_offer` again with `dismiss: "repository"`. For “No, never ask again” use `dismiss: "everywhere"`. Then continue the original request. Never change preferences for a temporary choice or infer a dismissal from silence.
 - For “Yes”, start setup with a local pending request as described below. Keep its exact intent and optional plan path. Leave out secrets, file bodies and unrelated chat. The request belongs only in the session.
-- For a plan or docs session with managed files, pass the returned `project` object unchanged to `start_interview`, including with `--plan`. Without local CLI access, follow readable instructions and declared sources with the host's file tools. Continue the ordinary interview without automatic writes or a proactive offer. If explicit setup cannot run, explain the local CLI requirement. Never bypass a refused operation.
+- For **every** interview with managed files, including plain `bbq`, pass the returned `project` object unchanged to `start_interview`, including with `--plan`. Without local CLI access, follow readable instructions and declared sources with the host's file tools. Continue the ordinary interview without automatic writes or a proactive offer. If explicit setup cannot run, explain the local CLI requirement. Never bypass a refused operation.
 
 ## Apply the team's judgment
 
-Use the following three checks when relevant to product work. Do not recite a checklist or add questions just to fill a template.
+Use these checks when relevant to product work. Do not recite a checklist or add questions just to fill a template.
 
 **Principles.** Ask what wins when two good outcomes conflict. Identify the reason, where it holds, and what would justify an exception. Separate a default from a hard constraint. “Keep guest checkout visible so a first purchase takes fewer steps” gives a future agent a choice to make. “Hide signup this Friday” stays in this task. Only treat a rule as required when the team says it cannot be traded away. Explain the deciding priority in `why`. If a new answer conflicts, follow it for today's task and clarify exception versus replacement before changing future advice.
 
 **Goals.** Identify who should benefit, the outcome that matters, how to check it, and what cannot get worse. When recommending a measure, include the related constraint in the same recommendation or its reason. Distinguish the product outcome from a subsystem measure. Account creation can increase while completed purchases fall. Ask which outcome wins only if it would change a recommendation. Use agreed targets or observable pilot outcomes. Never invent a baseline, priority or deadline. When a finding might be a goal, let the user decide. Prefer a repeatable check where one exists.
+
+**Glossary.** Use the team's terms. When two meanings would lead to different decisions, check the existing definition and clarify the difference with a concrete case. For example, is a hold ready when the book reaches the pickup shelf or when the reader gets a message? Record only the agreed meaning. Keep notification policy, success measures and implementation details out of the definition.
 
 **Evidence.** Identify the assumption most likely to change the decision. Start with directly relevant project evidence such as tests, an observed workflow, a decision record or a measured result. Prefer primary sources and include the finding and its source together. Separate observation, interpretation and unknowns. When evidence is weak, suggest the smallest comparison, prototype or check that could disprove the assumption and state the result that would change the advice. Respect a decision to proceed on an assumption. Never record a proposed test as a result. Don't run experiments or access external services on the strength of the interview alone.
 
@@ -30,7 +32,7 @@ Recheck these points when the user corrects an answer, the panel resumes or new 
 ## Review current guidance
 
 1. Read the nearest local `BBQ.md` and its declared sources. If `hasLocalMap` is false, explain that the project has no saved BBQ guidance yet and offer `bbq-setup`. Wait for the user to opt in. Never create files during a review.
-2. Summarize the current principles, exceptions, goals, checks and supporting evidence in plain language. Mention missing sources and any gaps. Use only what the project records. If there are no declared sources, say so and include any handwritten project guidance.
+2. Summarize the current principles, exceptions, goals, checks, key definitions and supporting evidence in plain language. Mention missing sources and any gaps. Use only what the project records. If there are no declared sources, say so and include any handwritten project guidance.
 3. Call `start_interview` with `skill: "bbq"`, the returned `project`, `setup: {}` and `questions: []`. Before showing the panel run the local `review-setup` with the actual session, revision and findings. For example, `{"session":"SESSION_ID","revision":1,"current":true,"findings":["Guest checkout takes priority over new accounts."]}`. The command supplies the current file choices. Show the panel even if nothing changed.
 4. **Close review** sets `done: true` without changing project files. Finish with step 6 below. If the user requests changes, use the same session and follow the setup rules below for those changes only. Send the complete proposal without `current` and wait for confirmation before saving. For each source include only `role`, `path`, `audience` and `access`. On Stop, give the usual `bbq resume SESSION_ID` command.
 
@@ -38,13 +40,18 @@ Recheck these points when the user corrects an answer, the panel resumes or new 
 
 1. Inspect project evidence by content. Look at relevant docs, code, tests and recent changes only as far as needed. Notice existing product docs even if their names differ. Reuse an existing map and respect handwritten instructions. Ask only about consequential uncertainties. Skip maturity classification. Ask about speed versus stability only where an actual trade-off depends on it. Capture exceptions.
 2. Start the regular panel with `skill: "bbq"`, the current `project` and `setup: {}`. For an accepted offer use `setup: {"pending":{"skill":"bbq-a-plan-document","request":"Simplify checkout","planPath":"docs/plans/checkout.md"}}` with the actual skill and request. Omit an absent path. If discovery shows no changes or choices on a rerun, say so briefly in chat and skip the panel. When only a review is needed, start with `questions: []` and run `review-setup` before showing the panel. Open it only if confirmation is needed.
-3. Propose **PRINCIPLES.md** and **GOALS.md** next to BBQ.md. Explain any existing purpose before asking if BBQ may maintain each file. Use `yesNo: true` sparingly for direct permissions such as “May BBQ maintain PRINCIPLES.md?” with “Yes. Create PRINCIPLES.md for all agents.” A refusal rules out writing that file. A shared file can still be a reference if the user agrees.
+3. Propose **PRINCIPLES.md**, **GOALS.md** and **GLOSSARY.md** next to BBQ.md. Explain any existing purpose before asking if BBQ may maintain each existing file. Use `yesNo: true` sparingly for direct permissions such as “May BBQ maintain PRINCIPLES.md?” with “Yes. Create PRINCIPLES.md for all agents.” A refusal rules out writing that file. A shared file can still be a reference if the user agrees.
+   - Include a shared managed `glossary` source by default, including when adding it to an older setup. On confirmation BBQ creates the file even if there are no definitions yet. Include any terms settled during setup in `lessons`. Never invent entries to fill the file.
+   - Preserve existing glossaries and their ownership. If `GLOSSARY-MAP.md` exists, follow the project's context boundaries. Avoid a competing root glossary. If the team opts out or uses a different location, include the unused root `GLOSSARY.md` in `excluded`. A declined agent instruction does not cancel the glossary.
    - Only after the user declines edits to a preferred file, ask what BBQ should track and who should use it. Use `discuss_question` without `answerId` after a settled No. Keep project names and file paths out of the choices.
    - For goals, ask “I’ll leave GOALS.md unchanged. Saved goals go in Git. If you keep them in BBQ, I’ll ask other agents to skip them. What should BBQ do with this project’s goals?” Offer **Make goals accessible for other agents**, **Keep goals in BBQ** and **Do not keep track of goals** in the user’s language. Use the same wording for principles, changing the subject and filename.
-   - Show the chosen path in the review. Use `docs/GOALS.md` for all agents, `.bbq/docs/GOALS.md` for BBQ alone or no managed goals file if the user opts out. Apply the same rule to `PRINCIPLES.md`. Both locations belong in Git. BBQ asks other agents to skip BBQ-only files but cannot restrict access.
+   - Show the chosen path in the review. Use `docs/GOALS.md` for all agents, `.bbq/docs/GOALS.md` for BBQ alone or no managed goals file if the user opts out. Apply the same rule to `PRINCIPLES.md` and `GLOSSARY.md`. Both locations belong in Git. BBQ asks other agents to skip BBQ-only files but cannot restrict access.
    - Resolve each file independently. Record excluded files separately. Never silently adopt a file by name.
-4. Offer an optional link as its own question. Include the field `agentFile` with `AGENTS.md` or `CLAUDE.md` for the appropriate project instructions. If missing, state that it would be created. Include a short affirmative recommendation. BBQ automatically shows the exact filename and sentence with separate **No** and **Yes** buttons. Only a direct **Yes** on this card supplies `linkAnswer`. If the link already exists, skip the offer. An alternative answer can be clarified with a new card. Declining the link still allows setup.
-5. For setup only, replace `review_interview` with the local `review-setup` command. It goes directly to review. Send a complete proposal for the current revision, including unchanged sources. Use short plain-language findings, including the substance of the lessons to save. Omit unchanged findings on reruns. Never show file bodies, Markdown syntax or a diff. The panel groups the file choices and shows the optional sentence separately. Use the usual **Other…**, History and **Request a change** controls. Replace stale proposals after corrections. Use `retain` only for valid reconsidered answers. A no-change result skips confirmation.
+4. Offer the optional agent instructions as a separate question. Set `agentFile` to `AGENTS.md` for Codex or `CLAUDE.md` for Claude Code. If the file is missing, say it would be created. Include a short affirmative recommendation. BBQ shows the exact filename and text with separate **No** and **Yes** buttons.
+   - By default the text points agents to the shared sources in `BBQ.md` and asks them to use the terms from `GLOSSARY.md` in code and documentation.
+   - Check the chosen file first. Offer a direct glossary reference only for a shared `GLOSSARY.md` beside `BBQ.md`. If only that reference is missing, use `agentLink: "glossary"`. If only the product guidance is needed, use `agentLink: "product"`. Skip the question when nothing needs adding.
+   - Only a direct **Yes** on this card supplies `linkAnswer`. Clarify an alternative answer with a new card. Declining still allows setup.
+5. For setup only, replace `review_interview` with the local `review-setup` command. It goes directly to review. Send a complete proposal for the current revision, including unchanged sources. Use short plain-language findings, including the substance of the lessons to save. Omit unchanged findings on reruns. Never show file bodies, Markdown syntax or a diff. The panel groups the file choices and shows the optional agent instructions separately. Use the usual **Other…**, History and **Request a change** controls. Replace stale proposals after corrections. Use `retain` only for valid reconsidered answers. A no-change result skips confirmation.
 
 Example input for `review-setup` after the team kept control of its goals file. Use the actual IDs, include `linkAnswer` only for the approved instruction, and omit empty optional fields.
 
@@ -56,7 +63,8 @@ Example input for `review-setup` after the team kept control of its goals file. 
   "sources": [
     {"role":"principles","path":"PRINCIPLES.md","audience":"all","access":"managed"},
     {"role":"goals","path":"GOALS.md","audience":"all","access":"reference"},
-    {"role":"goals","path":".bbq/docs/GOALS.md","audience":"bbq","access":"managed"}
+    {"role":"goals","path":".bbq/docs/GOALS.md","audience":"bbq","access":"managed"},
+    {"role":"glossary","path":"GLOSSARY.md","audience":"all","access":"managed"}
   ],
   "excluded": ["old/roadmap.md"],
   "linkAnswer": "ACCEPTED_ANSWER_ID",
@@ -70,15 +78,17 @@ Example input for `review-setup` after the team kept control of its goals file. 
 
 6. Wait for confirmation. On Stop, save no files. Give the `bbq resume SESSION_ID` command and pause any pending request. Resume only on request, in the original project. When `done` is true run `save-setup SESSION_ID`, including for an unchanged result. Never reopen setup to report completion. Verify and report changed paths briefly in chat. If there is no `pending` request, finish here. Otherwise reload instructions and sources, then immediately start the original workflow once in the same project. Read the current plan afresh if applicable. Skip a second update check and setup offer. Open the new session normally. Setup never confirms the original work. On failure preserve outside edits, report saved and unsaved paths and reconcile before continuing.
 
-## Retain lessons during plans and docs
+## Retain lessons after every interview round
 
-Only for project plan and docs interviews with an existing managed destination. Keep the primary work unchanged. The glossary holds domain language. Decision records still require individual approval.
+In `bbq`, `bbq-a-plan-document` and `bbq-with-docs`, check each round for durable changes to **principles**, **goals** and **glossary** definitions. Stage only changes to managed destinations. Respect requests to leave files alone. Keep each skill's primary work unchanged. Only the docs skill handles decision records, with individual approval.
 
-As answers settle, use local `stage-lessons` to replace the entire pending batch. Include the current session and revision, the exact settled answer IDs supporting each entry and meaningful content only. Stage while the next card is available and before publishing the final review. Follow the returned revision on all later calls. On a conflict, read the intervening answers and reconsider the batch. Never stage during discussion. An edit or review feedback clears the pending batch. Send `lessons: []` to clear obsolete lessons. Skips, one-off choices, speculation, raw transcripts and secrets stay out. Don't copy a BBQ-only finding into a shared destination.
+As answers settle, use local `stage-lessons` to replace the entire pending batch. Include the current session and revision, the exact settled answer IDs supporting each entry and meaningful content only. Stage while the next card is available and before each `review_interview`. After **Keep going**, carry forward still-valid changes from earlier rounds and revise any superseded definition or decision in place. Use the latest returned revision. If nothing changed, leave the batch alone.
+
+On a conflict, read the intervening answers and reconsider the batch. Never stage during discussion. An edit or review feedback clears the pending batch. Send `lessons: []` to clear obsolete lessons. Skips, one-off choices, speculation, raw transcripts and secrets stay out. Don't copy a BBQ-only finding into a shared destination.
 
 After a correction, recheck each answer in `reconsider`. If no more questions are needed, pass the IDs that still apply in a top-level `retain` array with `stage-lessons`. You can use those IDs in `answerIds` in the same call. Then send the review at the returned revision without repeating those IDs in `retain`. Never ask an extra question to restore answers.
 
-Example input for `stage-lessons` when revising an existing goal.
+Example input for `stage-lessons` when revising a goal and defining a term.
 
 ```json
 {
@@ -92,20 +102,28 @@ Example input for `stage-lessons` when revising an existing goal.
       "before": "Help more shoppers finish checkout. Count completed orders.",
       "after": "Help more shoppers finish checkout. Compare completed orders per visitor each month and keep the refund rate steady."
     }
+  }, {
+    "answerIds": ["SETTLED_TERM_ANSWER_ID"],
+    "entry": {
+      "role": "glossary",
+      "anchor": "Guest checkout",
+      "after": "**Guest**:\nA shopper who checks out without signing in."
+    }
   }]
 }
 ```
 
 Use these editing rules for both `review-setup` and `stage-lessons`.
 
-- Place each change under the decision that explains it. Set `anchor` on the lesson itself to the exact visible text of one setup finding, docs summary heading or plan decision bullet. Leave out Markdown formatting and list markers. Reuse an anchor for several changes to one decision. Before review, check the anchors against the final wording and refresh the pending batch if needed. The panel shows these cards when the user turns on **Show principles and goals**. Keep the anchors out of the documents.
+- Place each change under the decision that explains it. Set `anchor` on the lesson itself to the exact visible text of one setup finding, summary heading or paragraph, or plan decision bullet. Leave out Markdown formatting and list markers. Reuse an anchor for several changes to one decision. Before review, check the anchors against the final wording and refresh the pending batch if needed. The panel shows these cards when the user turns on **Show guidance changes**. Keep the anchors out of the documents.
 - Read the current file first. Write ordinary Markdown in its language and style. People can edit any passage. Keep the surrounding text, handwritten notes, scope, exceptions and still-valid evidence intact. Never add tracking comments, IDs or a required template.
-- For an existing principle or goal, copy the exact passage into `before` and put its revised wording in `after`. Include enough context to match once. Match the file on disk, even when revising a staged draft. Keep edits separate and small. Omit old BBQ comments from both fields. If a match fails, reread the file and reconcile the change. Never append a competing version. When staging a revision, include the current answer IDs for any decisions or exceptions carried forward in the passage.
-- For a genuinely new decision, supply `role` and `after` and omit `before`. BBQ appends it and supplies the title for a new file. Skip anything the file already says. On resume, check each saved passage against the file and update it in place if the user corrects it.
-- When a decision explicitly retires a principle or goal, copy precisely the obsolete passage into `before` and set `after` to an empty string. Preserve unrelated text and the document title. Use a single replacement when the rule still applies with new wording.
+- For an existing principle, goal or definition, copy the exact passage into `before` and put its revised wording in `after`. Include enough context to match once. Match the file on disk, even when revising a staged draft. Keep edits separate and small. Omit old BBQ comments from both fields. If a match fails, reread the file and reconcile the change. Never append a competing version. When staging a revision, include the current answer IDs for any decisions or exceptions carried forward in the passage.
+- For a genuinely new entry, supply `role` and `after` and omit `before`. BBQ appends it and supplies the title for a new file. Skip anything the file already says. On resume, check each saved passage against the file and update it in place if the user corrects it.
+- When a decision explicitly retires a principle, goal or term, copy precisely the obsolete passage into `before` and set `after` to an empty string. Preserve unrelated text and the document title. Use a single replacement when the rule still applies with new wording.
+- For a glossary entry, follow the [glossary format](../../dist/mattpocock/GLOSSARY-FORMAT.md) and the project's style. Use one or two sentences to define a project term. Include alternative names only when agreed. Never write directly to a managed glossary, even during a docs interview.
 - State the choice and its reason for a principle. Distinguish a default from a requirement. For a goal, explain the outcome, how to check it and what to protect.
 
-## Save guidance after a plan or docs interview
+## Save guidance after confirmation
 
 - After `done: true`, deliver the primary work first, including `save-plan` for a plan. If lessons are staged, run `save-lessons SESSION_ID`. Report changed paths without a second approval. Leave Git staging to the user.
 - On `stopped: true`, **only** if `saveLessonsOnStop` is true, run `save-lessons SESSION_ID` once before reporting the resume command. This action never approves the plan, records or any other work. Ordinary Stop saves no lessons. On explicit resume, reconcile `savedLessons` with current answers and files before staging more.

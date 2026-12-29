@@ -55,6 +55,7 @@ test("the two scopes share questions and a follow-up but never share sessions or
   assert.notEqual(a.steps[0].tester, b.steps[0].tester)
   assert.equal(a.steps[1].interview.replaceAll(a.root, ""), b.steps[1].interview.replaceAll(b.root, ""))
   assert.equal(pausedTask(t, "learn-readonly").state.skill, "bbq")
+  assert.equal(pausedTask(t, "learn-plain").state.skill, "bbq")
 })
 
 test("the later change of policy reaches only the tester on the resumed step", t => {
@@ -208,7 +209,7 @@ test("a resumed workshop keeps a correction across Stop and never treats discard
   assert.notEqual(next.answers[0].id, state.answers[0].id)
   assert.deepEqual(next.reconsider.map(answer => answer.kind), ["yes", "yes", "yes", "skip"])
   assert.equal(next.lessons, undefined)
-  for (const name of ["GOALS.md", "PRINCIPLES.md"]) {
+  for (const name of ["GOALS.md", "PRINCIPLES.md", "GLOSSARY.md"]) {
     assert.equal(read(name), readFileSync(join("test/spec/environments/workshop", name), "utf8"))
   }
   await serve(session)
@@ -247,7 +248,7 @@ test("Save and stop records permission before delivery and the saved answer IDs 
   const entry = { role: "goals", before: "within seven days", after: "within seven days of actual readiness" }
   call("stage-lessons", { session, revision: answer.revision, lessons: [{ answerIds, entry }] })
   await page.getByRole("button", { name: "Stop", exact: true, expanded: false }).click()
-  await page.getByRole("checkbox", { name: "Save principles and goals" }).check()
+  await page.getByRole("checkbox", { name: "Save guidance changes" }).check()
   await page.getByRole("button", { name: "Save and stop" }).click()
   await page.getByRole("heading", { name: "Interview stopped" }).waitFor()
   call("save-lessons", undefined, session)
@@ -281,7 +282,7 @@ test("concurrent setup and plan panels save only to their own projects and store
   assert.deepEqual(readdirSync(setup.project.cwd), [])
   const initial = JSON.parse(plan.inspect("--checkpoint"))
   const goals = ".bbq/docs/GOALS.md"
-  assert.deepEqual(initial.guidance.map(item => item.path).sort(), [goals, "PRINCIPLES.md"])
+  assert.deepEqual(initial.guidance.map(item => item.path).sort(), [goals, "GLOSSARY.md", "PRINCIPLES.md"])
   const original = initial.guidance.find(item => item.path === goals).text
   const start = setup.call("start_interview", { title: "Setup", project: setup.project, setup: {}, questions: [] })
   setup.call("review-setup", {
@@ -328,7 +329,8 @@ test("concurrent setup and plan panels save only to their own projects and store
   plan.run("save-plan", undefined, session)
   plan.call("save-lessons", undefined, session)
   assert.equal(setup.read("PRINCIPLES.md"), "# Principles\n\nAllow guest orders to shorten checkout.\n")
-  assert.deepEqual(readdirSync(setup.project.cwd).sort(), ["BBQ.md", "PRINCIPLES.md"])
+  assert.deepEqual(readdirSync(setup.project.cwd).sort(), ["BBQ.md", "GLOSSARY.md", "PRINCIPLES.md"])
+  assert.equal(setup.read("GLOSSARY.md"), "# Glossary\n\n## Language\n")
   assert.equal(plan.read(planPath), summary + "\n")
   assert.equal(plan.read(goals), original.replace("seven days", "ten days"))
   assert.match(plan.read("PRINCIPLES.md"), /library card/)

@@ -2224,13 +2224,15 @@ function projectCli(dir) {
   }))
 }
 
-test("review shows staged principles and goals under their decisions only on request", async t => {
+test("review shows principles, goals and glossary entries under their decisions only on request", async t => {
   const {page,dir} = await setup(t,"en-US","dark")
   const run = projectCli(dir)
   writeFileSync(join(dir,"BBQ.md"),"| Source | Audience | BBQ access |\n| --- | --- | --- |\n" +
-    "| [Principles](PRINCIPLES.md) | All agents | Edit |\n| [Goals](GOALS.md) | All agents | Edit |\n")
+    "| [Principles](PRINCIPLES.md) | All agents | Edit |\n| [Goals](GOALS.md) | All agents | Edit |\n| [Glossary](GLOSSARY.md) | All agents | Edit |\n")
   writeFileSync(join(dir,"PRINCIPLES.md"),"# Principles\n\nRequire an account.\n")
   writeFileSync(join(dir,"GOALS.md"),"# Goals\n\nReach 70% completion.\n")
+  const guest = "**Guest**:\nA shopper without an account."
+  writeFileSync(join(dir,"GLOSSARY.md"),"# Glossary\n\n## Language\n\n"+guest+"\n")
   const decision = "Let guests pay first."
   const {url,store,session} = await browserTab(t,dir,{
     skill:"bbq-a-plan-document",title:"Checkout",project:run("project").project,
@@ -2241,6 +2243,7 @@ test("review shows staged principles and goals under their decisions only on req
     {role:"goals",anchor:"Measures",before:"Reach 70% completion.",after:"Reach 75% completion."},
     {role:"principles",anchor:decision,before:"Require an account.",after:""},
     {role:"principles",anchor:decision,after:"Prioritize completed orders."},
+    {role:"glossary",anchor:decision,before:guest,after:"**Guest**:\nA shopper who checks out without signing in."},
     {role:"goals",after:"Keep refunds flat."}
   ]
   const {revision} = run("stage-lessons",{session,revision:answer.revision,
@@ -2250,15 +2253,19 @@ test("review shows staged principles and goals under their decisions only on req
   store.publish({session,revision,summary,planPath,topics:changeTopics})
   await page.goto(url)
   await page.getByRole("button",{name:"Wrap up"}).click()
-  const toggle = page.getByRole("switch",{name:"Show principles and goals"})
+  const toggle = page.getByRole("switch",{name:"Show guidance changes"})
   const review = page.getByRole("region",{name:"Review your plan",exact:true})
   const cards = review.locator(".guidance-card")
   assert.equal(await toggle.getAttribute("aria-checked"),"false")
-  assert.equal(await toggle.locator(".guidance-count").textContent(),"4 changes")
+  assert.equal(await toggle.locator(".guidance-count").textContent(),"5 changes")
   assert.ok(await cards.first().isHidden())
   await toggle.press("Space")
   await cards.first().waitFor()
-  assert.equal(await cards.count(),4)
+  assert.equal(await cards.count(),5)
+  const definition = cards.filter({hasText:"A shopper who checks out without signing in."})
+  assert.deepEqual(await definition.locator("strong").allTextContents(),["Guest"])
+  assert.equal(await definition.locator("del .markdown").textContent(),"A shopper without an account.")
+  assert.equal(await definition.locator("ins .markdown").textContent(),"A shopper who checks out without signing in.")
   const content = await review.innerText()
   assert.match(content,/Let guests pay first.*Require an account.*Prioritize completed orders.*Send receipts/s)
   assert.match(content,/Count orders.*Reach 70%.*Reach 75%.*Test payments/s)
@@ -2271,11 +2278,26 @@ test("review shows staged principles and goals under their decisions only on req
   assert.equal(await removal.locator("ins").count(),0)
   assert.equal(await removal.locator("del").evaluate(el=>getComputedStyle(el).textDecorationLine),"line-through")
   await screenshot(page,"guidance-cards")
-  await removal.getByRole("button",{name:"Principle"}).hover()
-  await page.getByRole("tooltip").filter({hasText:"Principle"}).waitFor()
-  await page.keyboard.press("Escape")
-  await page.getByRole("tooltip").waitFor({state:"hidden"})
+  for (const [card,name] of [[removal,"Principle"],[revised,"Goal"],[definition,"Glossary"]]) {
+    const icon = card.getByRole("button",{name,exact:true})
+    // Scrolling the review dismisses open tooltips.
+    await icon.scrollIntoViewIfNeeded()
+    await waitForLayout(page)
+    await icon.hover()
+    const tip = page.getByRole("tooltip",{name})
+    await tip.waitFor()
+    assert.equal(await icon.evaluate(el=>getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)")
+    const box = await icon.boundingBox()
+    const label = await tip.boundingBox()
+    assert.ok(label.x <= box.x + box.width/2 && label.x + label.width >= box.x + box.width/2)
+    assert.ok(label.y + label.height <= box.y || label.y >= box.y + box.height)
+    assert.ok(await toggle.locator(".guidance-count").isVisible())
+    await page.keyboard.press("Escape")
+    await page.getByRole("tooltip").waitFor({state:"hidden"})
+  }
   await page.mouse.move(0,0)
+  await cards.last().scrollIntoViewIfNeeded()
+  await waitForLayout(page)
   await toggle.focus()
   await page.keyboard.press("Shift+Tab")
   await page.getByRole("tooltip").filter({hasText:"Goal"}).waitFor()
@@ -2312,10 +2334,11 @@ test("setup on a phone shows a goal beside its finding and names the icon on tap
     ],
     lessons:[
       {role:"goals",anchor:findings[0],after:"Complete 75% of guest checkouts."},
-      {role:"principles",anchor:findings[0],after:"Let guests pay first."}
+      {role:"principles",anchor:findings[0],after:"Let guests pay first."},
+      {role:"glossary",anchor:findings[0],after:"**Guest checkout**: A shopper places a one-time order without signing in."}
     ]})
   const {frame} = await appHost(page,client,await client.callTool({name:"show_interview",arguments:{session}}))
-  const toggle = frame.getByRole("switch",{name:"Show principles and goals"})
+  const toggle = frame.getByRole("switch",{name:"Show guidance changes"})
   await toggle.tap()
   const recap = frame.getByRole("region",{name:"Review product setup"})
   const goal = recap.getByRole("button",{name:"Goal",exact:true})
@@ -2332,8 +2355,13 @@ test("setup on a phone shows a goal beside its finding and names the icon on tap
   assert.equal(target,"44px")
   await goal.tap()
   await frame.getByRole("tooltip").filter({hasText:"Goal"}).waitFor()
+  assert.equal(await goal.evaluate(el=>getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)")
   await goal.tap()
   await frame.getByRole("tooltip").waitFor({state:"hidden"})
+  const glossary = recap.getByRole("button",{name:"Glossary"})
+  await glossary.tap()
+  await frame.getByRole("tooltip",{name:"Glossary"}).waitFor()
+  assert.equal(await glossary.evaluate(el=>getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)")
   await toggle.tap()
   await frame.getByRole("tooltip").waitFor({state:"hidden"})
   await goal.waitFor({state:"hidden"})
@@ -2768,6 +2796,7 @@ test("product setup reviews findings and access in plain language with one confi
   await region.getByRole("heading",{name:"Files BBQ will maintain"}).waitFor()
   assert.match(await region.innerText(),/Create PRINCIPLES.md for all agents when you agree on a principle\./)
   assert.match(await region.innerText(),/Create .bbq\/docs\/GOALS.md for BBQ interviews only when you set a goal\./)
+  assert.match(await region.innerText(),/Create GLOSSARY.md for all agents/)
   assert.match(await region.innerText(),/Instruction to add to AGENTS.md/)
   assert.doesNotMatch(await region.innerText(),/[\u00b7\u2022\u2014]/)
   assert.ok(await region.evaluate(el => [...el.querySelectorAll("h2")].every(h =>
@@ -2785,7 +2814,8 @@ test("BBQ Review opens directly on the current guidance and closes without a set
   const {page,dir} = await setup(t)
   const client = await connectClient(t,dir,"codex")
   const run = projectCli(dir)
-  writeFileSync(join(dir,"BBQ.md"),"| Source | Audience | BBQ access |\n| --- | --- | --- |\n| [Goals](GOALS.md) | All agents | Read only |\n")
+  writeFileSync(join(dir,"BBQ.md"),"| Source | Audience | BBQ access |\n| --- | --- | --- |\n| [Goals](GOALS.md) | All agents | Read only |\n| [Glossary](GLOSSARY.md) | All agents | Read only |\n")
+  writeFileSync(join(dir,"GLOSSARY.md"),"# Glossary\n")
   const {project} = run("project")
   const {session,revision} = (await client.callTool({name:"start_interview",arguments:{
     project,setup:{},skill:"bbq",title:"Product guidance",questions:[]
@@ -2795,6 +2825,7 @@ test("BBQ Review opens directly on the current guidance and closes without a set
   const region = frame.getByRole("region",{name:"Review product guidance"})
   await region.getByText("Keep guest checkout visible.").waitFor()
   assert.ok(await region.getByText("GOALS.md is missing.").isVisible())
+  assert.ok(await region.getByText("Read definitions from GLOSSARY.md for all agents.").isVisible())
   assert.ok(await frame.getByPlaceholder("Request a change…").isVisible())
   assert.equal(await frame.getByRole("button",{name:"Confirm setup"}).count(),0)
   await frame.getByRole("button",{name:"Close review"}).click()
@@ -2842,7 +2873,7 @@ test("the Danish Stop popover can be dismissed or save principles and goals with
   const {frame} = await appHost(page,client,await client.callTool({name:"show_interview",arguments:{session}}))
   const stop = frame.locator("#stop")
   const options = frame.getByRole("dialog",{name:"Vælg, hvordan du vil stoppe"})
-  const save = options.getByRole("checkbox",{name:"Gem principper og mål"})
+  const save = options.getByRole("checkbox",{name:"Gem ændringer i vejledningen"})
   const confirm = options.getByRole("button")
   await stop.press("Enter")
   await confirm.waitFor()
@@ -2896,7 +2927,7 @@ test("Stop grows to fit Save and stop on desktop and accepts two rapid presses i
   const confirm = options.getByRole("button")
   const button = await confirm.boundingBox()
   for (const key of ["x","y","width","height"]) assert.ok(Math.abs(button[key]-before[key])<=1,key)
-  const save = options.getByRole("checkbox",{name:"Save principles and goals"})
+  const save = options.getByRole("checkbox",{name:"Save guidance changes"})
   assert.ok((await save.boundingBox()).y < button.y)
   await save.click()
   assert.equal(await confirm.innerText(),"Save and stop")
@@ -2928,11 +2959,11 @@ test("new Stop options preserve the draft and allow a second tap without saving"
   await stop.waitFor()
   assert.equal(await field.inputValue(),"Unsaved suggestion")
   const options = page.getByRole("dialog",{name:"Choose how to stop"})
-  const save = options.getByRole("checkbox",{name:"Save principles and goals"})
+  const save = options.getByRole("checkbox",{name:"Save guidance changes"})
   const confirm = options.getByRole("button")
   await stop.tap()
   await options.waitFor()
-  assert.deepEqual((await options.innerText()).split(/\s*\n\s*/).sort(),["Save principles and goals","Stop"])
+  assert.deepEqual((await options.innerText()).split(/\s*\n\s*/).sort(),["Save guidance changes","Stop"])
   const row = await options.locator("label").boundingBox()
   const button = await confirm.boundingBox()
   assert.equal(button.x,row.x)

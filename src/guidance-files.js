@@ -3,10 +3,12 @@ import { lstatSync, realpathSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { z } from "zod"
 import { readMarkdown, writeMarkdown } from "./markdown-files.js"
-import { advisory, append, checkSources, hasInstruction, ignore, instruction, lesson, readMap, source, stripLessonMarkers, writeLessons, writeMap } from "./guidance.js"
+import { advisory, append, checkSources, emptyGlossary, ignore, instructionToAdd, lesson, readMap, source, stripLessonMarkers, writeLessons, writeMap } from "./guidance.js"
 import { planPath } from "./plans.js"
 
 const map = "BBQ.md"
+const glossary = { role: "glossary", path: "GLOSSARY.md", audience: "all", access: "managed" }
+const glossaryPaths = ["GLOSSARY-MAP.md", glossary.path, "docs/GLOSSARY.md"]
 const digest = value => value === undefined ? null : createHash("sha256").update(value).digest("hex")
 const present = path => lstatSync(path, { throwIfNoEntry: false })
 
@@ -132,6 +134,19 @@ function sameSource(a, b) {
   return ["path", "role", "access", "audience"].every(key => a[key] === b[key])
 }
 
+// Handwritten instructions in BBQ.md can predate the first setup. Existing
+// sources and glossaries need an explicit choice of owner and path.
+function setupSources(sources, context, ignored) {
+  const { directory } = context.project
+  const specified = sources.some(item => item.role === "glossary" || item.path.toLowerCase() === "glossary.md")
+  if (!specified && !ignored.has("glossary.md")) {
+    const shared = context.sources.some(item => sameSource(item, glossary))
+    const fresh = !context.sources.length && !glossaryPaths.some(path => present(join(directory, path)))
+    if (shared || fresh) sources = [...sources, { ...glossary }]
+  }
+  return checkSources(sources)
+}
+
 // The engine settles these same answers when it publishes the draft. A
 // rejected edit must leave the interview and its pending corrections intact.
 function draftAnswers(state, retain) {
@@ -150,11 +165,11 @@ function prepareSetup(state, input, context) {
   }
   const { open } = context
   const { findings, excluded, linkAnswer, lessons } = input
-  const sources = checkSources(input.sources)
   const previous = context.sources
   const review = { managed: [], references: [], excluded: [...excluded] }
   const ignored = new Set(excluded.map(path => path.toLowerCase()))
   if (ignored.has(map.toLowerCase()) || ignored.has(advisory)) throw new Error("The source map and advisory are reserved for setup.")
+  const sources = setupSources(input.sources, context, ignored)
   for (const item of sources) {
     if (ignored.has(item.path.toLowerCase())) throw new Error("Excluded source " + item.path)
     const file = open(item.path)
@@ -162,7 +177,8 @@ function prepareSetup(state, input, context) {
       if (item.access === "reference" || previous.some(old => old.path === item.path && !old.pending)) {
         throw new Error("Missing source " + item.path + ". Check it before continuing setup.")
       }
-      item.pending = true
+      if (item.role === "glossary") file.text = emptyGlossary
+      else item.pending = true
     }
   }
   const applied = applyLessons(open, sources, lessons)
@@ -171,7 +187,8 @@ function prepareSetup(state, input, context) {
   for (const item of sources) {
     const file = open(item.path)
     if (previous.some(old => sameSource(old, item) && old.pending === item.pending) && digest(file.text) === file.before) continue
-    review[item.access === "managed" ? "managed" : "references"].push(item)
+    if (item.access === "reference") review.references.push(item)
+    else review.managed.push(item.role === "glossary" && file.before === null ? { ...item, creating: true } : item)
   }
   for (const old of previous) {
     if (!sources.some(item => item.path === old.path) && !excluded.includes(old.path)) review.excluded.push(old.path)
@@ -181,9 +198,11 @@ function prepareSetup(state, input, context) {
     if (approved?.id !== linkAnswer || approved.kind !== "yes") throw new Error("Accept the separate agent instruction before adding it.")
     if (ignored.has(approved.agentFile.toLowerCase())) throw new Error("The approved instruction targets an excluded file.")
     const file = open(approved.agentFile)
-    if (!hasInstruction(file.text)) {
-      file.text = append(file.text ?? "", instruction)
-      review.instruction = { path: file.path, sentence: instruction }
+    const shareGlossary = sources.some(item => item.role === "glossary" && item.path === glossary.path && item.audience === "all")
+    const sentence = instructionToAdd(file.text, approved.text, shareGlossary)
+    if (sentence) {
+      file.text = append(file.text ?? "", sentence)
+      review.instruction = { path: file.path, sentence }
     }
   }
   const main = open(map)
@@ -261,7 +280,7 @@ export function saveGuidance(state, setup, recheckedVersion) {
   assertWorkspace(state, directory)
   if (!setup && state.stopped && state.savedLessons && !state.lessons) return { saved: [] }
   const authorized = setup ? state.setup && state.done
-    : ["bbq-a-plan-document", "bbq-with-docs"].includes(state.skill) && (state.done || (state.stopped && state.saveLessonsOnStop))
+    : !state.setup && state.project && (state.done || (state.stopped && state.saveLessonsOnStop))
   if (!authorized) throw new Error("Guidance save has not been approved.")
   if (!setup && recheckedVersion && state.lessons) {
     const context = workspace()

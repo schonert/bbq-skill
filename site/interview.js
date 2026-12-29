@@ -102,7 +102,8 @@ export function interview({ title, questions, more, detours = [], plan: proposal
         findings,
         managed: [
           { path: "PRINCIPLES.md", role: "principles" },
-          { path: "GOALS.md", role: "goals" }
+          { path: "GOALS.md", role: "goals" },
+          { path: "GLOSSARY.md", role: "glossary", creating: true }
         ],
         references: [], excluded: [...open, ...state.feedback]
       }

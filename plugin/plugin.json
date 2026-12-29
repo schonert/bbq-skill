@@ -2,13 +2,13 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "bbq",
   "version": "0.22.1",
-  "description": "Teach your agents how you make decisions. Turn product trade-offs into principles and goals through interactive interviews.",
+  "description": "Teach your agents how you make decisions. Keep your principles, goals and glossary up to date through interactive interviews.",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "BBQ",
         "shortDescription": "Teach your agents how you make decisions",
-        "longDescription": "Use BBQ Setup to capture product principles and goals. Open BBQ Review to see what guides your agents or request changes. Talk through an idea, review a Markdown plan or maintain a glossary and decision records. Plan and docs interviews can update the guidance you choose.",
+        "longDescription": "Use BBQ Setup to capture product principles, goals and terms. Open BBQ Review to see what guides your agents or request changes. Talk through an idea, review a Markdown plan or document a decision. Every interview can update the guidance you choose.",
         "category": "Productivity",
         "capabilities": ["Interactive", "Read", "Write"],
         "defaultPrompt": "Use $bbq:interview to help me think through an idea, one question at a time.",

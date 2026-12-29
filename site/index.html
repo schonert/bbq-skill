@@ -131,7 +131,7 @@
         <div class="feature-art guidance" role="img" aria-label="BBQ’s review changes the guest checkout principle to require accounts only for subscriptions. The new goal is 75% checkout completion."></div>
         <div>
           <h2>Bring past decisions into the next chat</h2>
-          <p>BBQ keeps your team’s principles and goals in Markdown. When a new decision conflicts with one, your agent asks whether it’s an exception or a new rule.</p>
+          <p>BBQ keeps your principles, goals and glossary in Markdown. When a decision conflicts with a principle, your agent asks whether it’s an exception or a new rule.</p>
           <p>For example, subscribers need an account to manage renewals. Everyone else can still pay as a guest.</p>
         </div>
       </article>
@@ -158,6 +158,7 @@
                 <tr><td data-path="PRINCIPLES.md">Principles</td><td>All agents</td><td>Edit</td></tr>
                 <tr><td data-path="GOALS.md">Goals</td><td>All agents</td><td>Read only</td></tr>
                 <tr><td data-path=".bbq/docs/GOALS.md">Goals</td><td>BBQ only</td><td>Edit</td></tr>
+                <tr><td data-path="GLOSSARY.md">Glossary</td><td>All agents</td><td>Edit</td></tr>
               </tbody>
             </table>
             <pre id="source-markdown" hidden><code></code></pre>
@@ -231,7 +232,7 @@
       <noscript>
         <p>In Claude Code, start a new session and type <code>/bbq-setup</code>. For other agents, follow the instructions in your terminal.</p>
       </noscript>
-      <p>Choose which principles and goals your agent should use. You can revisit them anytime with <code>bbq-review</code>.</p>
+      <p>Choose which principles, goals and terms your agent should use. You can revisit them anytime with <code>bbq-review</code>.</p>
       <p><a id="setup-guide" data-preview="setup" data-card-id="setup-card" href="https://github.com/schonert/bbq-skill/blob/main/docs/setup.md">Read the setup guide</a></p>
     </section>
 
@@ -239,7 +240,7 @@
       <h2 id="faq-title">Frequently asked questions</h2>
       <details>
         <summary>How does BBQ learn from my decisions?</summary>
-        <p>During setup, your agent reads your docs, code and tests, then asks about trade-offs. You review the principles and goals it proposes. Once you confirm, they live in Markdown files you choose. Future interviews read those files. Plan and docs interviews can update them as you make new decisions.</p>
+        <p>During setup, your agent reads your docs, code and tests, then asks about trade-offs. When you confirm, BBQ creates a glossary and records which files it may update. Every interview checks for new or revised principles, goals and definitions after each round. You can review changes before saving.</p>
       </details>
       <details>
         <summary>What do BBQ Setup and Review ask?</summary>

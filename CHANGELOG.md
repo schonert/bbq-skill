@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The final review shows each unchanged glossary term once above its old and new definitions. Hover or tap a guidance icon to see its tooltip without highlighting the icon.
+- Setup creates `GLOSSARY.md` when you confirm and can point `AGENTS.md` or `CLAUDE.md` to it. Plain BBQ, plan and docs interviews now review principles, goals and definitions after each round. Use **Show guidance changes** to check them before confirming or **Save and stop** to save them early.
 - The website now shows how BBQ reviews a change to the guest checkout principle and a new checkout goal.
 - Agents can let you add your own checklist items. Type directly in the new row and press **Enter** to add another. The compact add button stays below the list, and the **X** on the right removes a row you added.
 

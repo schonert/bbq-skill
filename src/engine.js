@@ -3,14 +3,15 @@ import { existingPlan, maxPlanLength, planEdits, planPath, preparePlanReview } f
 import { command } from "./host.js"
 import { opening } from "./copy.js"
 import { languages, locales } from "./locales.js"
-import { agentFile, instruction } from "./guidance.js"
+import { agentFile, agentLinks, instruction } from "./guidance.js"
 
 const text = z.string().trim().min(1)
 const examples = "Use Markdown for inline code, fenced examples, lists or comparison tables when helpful. Tag code fences by language. Prefer a first-line comment naming the real file or a clearly illustrative filename when the format allows."
 const distinct = labels => new Set(labels.map(label => label.toLowerCase())).size === labels.length
 const option = text.max(100).regex(/^[^\n\r]+$/)
 const question = z.object({
-  agentFile: agentFile.optional().describe("Only for the separate setup opt-in. BBQ shows the exact filename and sentence and records approval only on acceptance."),
+  agentFile: agentFile.optional().describe("Only for the separate setup opt-in. BBQ shows the exact filename and text for BBQ.md and GLOSSARY.md."),
+  agentLink: z.enum(Object.keys(agentLinks)).optional().describe("With agentFile, offer just the missing reference. Omit to offer both."),
   question: text.max(1600).describe("One short, self-contained decision question. Put background in context."),
   context: text.max(4000).optional().describe("Brief scenario or constraints shown below the question, if needed. " + examples),
   yesNo: z.boolean().optional().describe("Use rarely, only for a clear yes/no permission where Yes is recommended. Begin the recommendation with Yes. Adds a separate No button beside Other and Yes. Never combine with a checklist."),
@@ -27,10 +28,11 @@ const question = z.object({
   ),
   why: text.max(2400).optional().describe("Explain the main reason or trade-off for this answer without introducing another decision. " + examples)
 }).strict().refine(item => !item.checklistAdd || item.checklist, "Use checklistAdd only with a checklist.")
+  .refine(item => !item.agentLink || item.agentFile, "Use agentLink only with agentFile.")
 const session = z.string().uuid()
 const revision = z.number().int().nonnegative()
 const skill = z.enum(["bbq", "bbq-a-plan-document", "bbq-with-docs"]).describe(
-  "Use bbq with setup for bbq-setup and bbq-review. Ordinary bbq is read-only. Plan and docs can also retain lessons in opted-in files."
+  "Use bbq with setup for bbq-setup and bbq-review. All three interview modes can update managed principles, goals and glossary entries."
 )
 const language = z.enum(languages).optional().describe(
   "Panel language. Choose the user's language when available. Omit to use the host or browser on start, or keep the saved choice on resume."
@@ -44,7 +46,7 @@ export const start = z.object({
   skill: skill.optional(), language, questions: branch, existingPlan: existingPlan.optional(),
   title: text.max(160).describe("One short title in the user's language, without decorative symbols or separators. Use Product setup for setup or Product guidance for review."),
   project: z.object({ directory: text, cwd: text.optional(), version: text }).strict().optional()
-    .describe("Copy project from the local project command for setup or a managed plan/docs interview."),
+    .describe("Copy project from the local project command for setup, review or any interview with managed files."),
   setup: z.object({
     pending: z.object({ skill: z.enum(["bbq-a-plan-document", "bbq-with-docs"]), request: text.max(8000), planPath: planPath.optional() }).strict().optional()
   }).strict().optional().describe("Product setup and guidance review under bbq only. Include pending for a request paused by the setup offer.")
@@ -111,7 +113,8 @@ function prepare(questions, setup, language) {
     if (item.agentFile) {
       if (!setup || item.checklist) throw new Error("Offer an agent instruction separately during setup.")
       card.yesNo = true
-      card.recommendation = (locales[language] ?? locales.en).addInstruction.replace("{path}", item.agentFile) + "\n\n" + instruction
+      const addition = item.agentLink ? agentLinks[item.agentLink] : instruction
+      card.recommendation = (locales[language] ?? locales.en).addInstruction.replace("{path}", item.agentFile) + "\n\n" + addition
     } else if (item.yesNo && (item.checklist || opening(item.recommendation) !== "yes")) {
       throw new Error("Use yesNo only with an affirmative Yes recommendation and no checklist.")
     }
@@ -365,7 +368,7 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
     if (state.revision !== input.revision || state.done || state.stopped || state.summary || state.current?.purpose === "closing") return { ...state, conflict: true }
     if (input.projectVersion) state.project.version = input.projectVersion
     if (input.stagedLessons !== undefined) {
-      if (!state.project || !["bbq-a-plan-document", "bbq-with-docs"].includes(state.skill)) throw new Error("Only project plan and docs interviews can save lessons.")
+      if (!state.project || state.setup) throw new Error("Stage lessons only in a project interview. Use review-setup during setup.")
       if (state.current?.purpose || state.current?.discussion || state.discussion) throw new Error("Settle discussion before saving lessons.")
       if (input.retain) settle(state, input.retain)
       if (input.stagedLessons) state.lessons = input.stagedLessons

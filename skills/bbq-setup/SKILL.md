@@ -1,6 +1,6 @@
 ---
 name: bbq-setup
-description: Set up BBQ product guidance in this project. Use when the user wants to teach agents how the team makes decisions, choose files for principles and goals, or revisit those choices.
+description: Set up BBQ product guidance in this project. Use when the user wants to teach agents how the team makes decisions, choose files for principles, goals and terms, or revisit those choices.
 allowed-tools: mcp__bbq__*
 ---
 

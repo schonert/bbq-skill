@@ -41,8 +41,8 @@ export function localize(locale, host, language) {
     agent: host?.name ?? copy.agent,
     source(item) {
       if (item.status === "missing") return copy.missingSource.replace("{path}", () => item.path)
-      const action = item.access === "reference" ? "reference" : item.pending ? "planned" : "managed"
-      const key = action + (item.role === "principles" ? "Principles" : "Goals")
+      const action = item.access === "reference" ? "reference" : item.creating ? "create" : item.pending ? "planned" : "managed"
+      const key = action + item.role[0].toUpperCase() + item.role.slice(1)
       const audience = item.audience === "bbq" ? copy.bbqOnly : copy.allAgents
       return copy[key].replace("{audience}", audience).replace("{path}", () => item.path)
     },

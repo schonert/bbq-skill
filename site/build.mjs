@@ -19,10 +19,14 @@ const question = start.shape.questions.element.extend({
   agree: phrases.optional(),
   disagree: phrases.optional()
 })
-const choice = question.pick({ question: true, label: true }).extend({ choices: discuss.shape.choices.unwrap() })
+const choice = z.strictObject({
+  question: question.shape.question,
+  label: question.shape.label,
+  choices: discuss.shape.choices.unwrap()
+})
 const card = z.union([question, choice])
-const topic = question.extend({
-  match: phrases,
+const topic = match => question.extend({
+  match,
   adapt: z.literal("alert").optional(),
   open: phrase.optional(),
   replaces: phrases.optional()
@@ -34,8 +38,8 @@ const demos = z.array(z.strictObject({
   nextChat: z.strictObject({ prompt: phrase, agree: phrase, disagree: phrase, open: phrase }).optional(),
   plan: z.strictObject({ path: planPath, intro: phrase, rollout: phrase }).optional(),
   questions: z.array(z.union([question.extend({ otherwise: card.optional(), match: phrases.optional() }), choice])).min(1).max(6),
-  more: z.array(topic.partial({ match: true })).min(1).max(3),
-  detours: z.array(topic).optional()
+  more: z.array(topic(phrases.optional())).min(1).max(3),
+  detours: z.array(topic(phrases)).optional()
 })).min(1).parse(parse(await readFile("site/demos.yml", "utf8")))
 if (new Set(demos.map(d => d.persona)).size !== demos.length) throw Error("Use unique demo personas")
 for (const demo of demos) {

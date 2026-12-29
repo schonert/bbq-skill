@@ -8,7 +8,7 @@ allowed-tools: mcp__bbq__*
 
 Follow the [panel instructions](../../plugin/skills/interview/SKILL.md) with `skill` set to `bbq-a-plan-document`. Resolve this folder’s symlink first if needed. On start and resume, load BBQ’s private `grilling` skill and [check both BBQ.md locations](../../plugin/skills/interview/SKILL.md#custom-interview-instructions). Apply them to questions and recommendations.
 
-Before a new project interview, follow the [product workflow](../../plugin/skills/interview/product.md) for the setup offer. Use declared sources and stage durable lessons as answers settle. The primary deliverable is **one Markdown plan** that someone can follow without the interview. Leave project files untouched until confirmation except for explicitly requested lesson delivery on Stop. Do not implement it, create tickets, maintain a glossary or write separate decision records.
+Before a new project interview, follow the [product workflow](../../plugin/skills/interview/product.md) for the setup offer. Stage agreed changes to managed principles, goals and glossary entries after each round. The primary deliverable is **one Markdown plan** that someone can follow without the interview. Leave project files untouched until confirmation except for explicitly requested lesson delivery on Stop. Do not implement it, create tickets or write separate decision records.
 
 ## Start from the right file
 
