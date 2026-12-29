@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.20.0
+
 - Added `bbq-setup` and `bbq-review` to the skill picker. Review shows the project's current principles, goals and files even when nothing has changed.
 - Moved the reply controls to the bottom of the panel and website demos with 8px of padding. The navigation row sits 16px from either edge, with more space between the controls and the content above. Chat suggestions stay with the recommendation.
 
