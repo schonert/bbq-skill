@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refreshed the light and dark README covers and all seven screenshots to show the reply controls at the bottom of the panel.
+
 ## 0.21.0
 
 - `BBQ.md` now lists sources, audiences and edit permissions in one Markdown table. Older maps still work and convert when BBQ saves a change to the map.
