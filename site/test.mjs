@@ -333,6 +333,8 @@ test("one agent selector updates both copyable commands in place, npx first", as
   assert.equal(await section.locator("[aria-pressed=true]").getAttribute("data-agent"), "codex")
   for (const { agent, npx, curl } of installCommands) {
     await section.locator(`[data-agent="${agent}"]`).click()
+    const example = await section.locator("blockquote").innerText()
+    assert.equal(example, agent === "codex" ? "$bbq setup" : agent === "claude" ? "/bbq setup" : "Use bbq setup to capture our product decisions.")
     const blocks = await section.locator(".command").allInnerTexts()
     assert.deepEqual(blocks.map(text => text.trim()), [npx, curl])
     assert.deepEqual(await section.locator("[role=status]").allTextContents(), ["", ""])
@@ -405,7 +407,7 @@ test("installation precedes the demos in the menu and on the page", async t => {
 test("the subtitle wraps naturally over three desktop lines within the install column", async t => {
   const page = await open(t)
   await page.evaluate(() => document.fonts.ready)
-  assert.equal(await page.locator(".intro h1").textContent(), "The grill feast without the waiting.")
+  assert.equal(await page.locator(".intro h1").textContent(), "Teach your agents how you make decisions.")
   assert.equal(await page.locator(".intro p br").count(), 0)
   for (const width of [1360, 1008, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 })

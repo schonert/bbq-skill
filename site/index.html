@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BBQ — AI interview skill for Codex and Claude Code</title>
-  <meta name="description" content="Test a plan with Codex or Claude Code. BBQ adds an interactive panel to Matt Pocock’s grill-me skill so you can preview follow-ups and edit answers.">
+  <title>BBQ interview skill for Codex and Claude Code</title>
+  <meta name="description" content="Teach your agents how you make decisions. BBQ uses Matt Pocock’s grill-me interviews to capture product principles and goals for Codex and Claude Code.">
   <meta name="robots" content="max-image-preview:large">
   <link rel="canonical" href="https://schonert.github.io/bbq-skill/">
   <meta property="og:url" content="https://schonert.github.io/bbq-skill/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="BBQ">
-  <meta property="og:title" content="BBQ — AI interview skill for Codex and Claude Code">
-  <meta property="og:description" content="Try a scripted interview in your browser. Preview follow-ups, edit your answers and review decisions in BBQ’s interactive panel for Matt Pocock’s grill-me skill.">
+  <meta property="og:title" content="BBQ interview skill for Codex and Claude Code">
+  <meta property="og:description" content="Teach your agents how you make decisions. Turn product trade-offs from BBQ interviews into guidance your team can use in the next task.">
   <meta property="og:image" content="https://schonert.github.io/bbq-skill/cover.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="2480">
@@ -24,7 +24,7 @@
       "@type": "SoftwareSourceCode",
       "name": "BBQ",
       "alternateName": "bbq-skill",
-      "description": "BBQ gives Codex, Claude Code and other AI agents an interactive panel for testing ideas one question at a time.",
+      "description": "BBQ helps teams teach Codex, Claude Code and other agents how they make product decisions.",
       "url": "https://schonert.github.io/bbq-skill/",
       "image": "https://schonert.github.io/bbq-skill/cover.jpg",
       "codeRepository": "https://github.com/schonert/bbq-skill",
@@ -57,9 +57,8 @@
   </header>
   <main>
     <div class="intro prose">
-      <h1>The grill feast<br> without the waiting.</h1>
-      <p>While you answer, your AI agent <span>cooks up</span> and revises <span>follow-up</span> questions.
-        BBQ adds an interactive interview panel to <span>Matt Pocock’s
+      <h1>Teach your agents<br> how you make decisions.</h1>
+      <p>BBQ turns product trade-offs into principles and goals your agents can use in the next task. It builds on <span>Matt Pocock’s
         <a id="original" data-preview="skill" data-card-id="skills" href="https://github.com/mattpocock/skills/blob/main/skills/productivity/grill-me/SKILL.md">grill-me skill.</a></span></p>
     </div>
 
@@ -92,12 +91,13 @@
         <button class="copy" aria-label="Copy curl command"><i data-icon="Copy"></i><i data-icon="CircleCheck"></i></button>
         <span role="status"></span>
       </div>
-      <p id="prompt">Run either command in a terminal. Start a new Codex thread.</p>
-      <blockquote><span dir="ltr">$bbq</span> Help me host a backyard BBQ for twelve without spending the whole evening at the grill.</blockquote>
+      <p id="prompt">Run either command in a terminal. Then type this in a new Codex thread in your project.</p>
+      <blockquote><span dir="ltr">$bbq setup</span></blockquote>
       <noscript>
-        <p>In Claude Code, start a new session and type <code>/bbq</code> followed by your topic. For other agents, follow the instructions in your terminal.</p>
+        <p>In Claude Code, start a new session and type <code>/bbq setup</code>. For other agents, follow the instructions in your terminal.</p>
       </noscript>
-      <p>Use <code>bbq</code> to talk through a decision, <code>bbq-a-plan-document</code> to save a Markdown plan or <code>bbq-with-docs</code> to keep a glossary and decision records.</p>
+      <p>Say completed purchases matter more than new accounts. BBQ can save that priority so the next agent knows why guest checkout should stay visible.</p>
+      <p>Use <code>bbq</code> for a read-only interview, <code>bbq-a-plan-document</code> for a plan or <code>bbq-with-docs</code> for a glossary and decision records. Plans and docs can also keep your principles and goals up to date.</p>
       <p><a id="setup-guide" data-preview="setup" data-card-id="setup-card" href="https://github.com/schonert/bbq-skill/blob/main/docs/setup.md">Read the setup guide</a></p>
     </section>
 

@@ -4,7 +4,7 @@ import { adapt, direction, findTopic, isQuestion, optionIndex, words } from "./r
 // Markdown line, even when the visitor included several lines of their own.
 function bullet(group, text, label) {
   if (text.startsWith("- ")) text = text.slice(2).replaceAll("\n- ", ", ").replace("\n\n", ". ")
-  const prefix = label ? label + " — " : ""
+  const prefix = label ? label + ". " : ""
   return "- **" + group + ".** " + prefix + text.replace(/[\r\n]+/g, " ")
 }
 

@@ -1,7 +1,11 @@
-import { start, resume, plan, discuss, agreement, review } from "./engine.js"
+import { start, resume, plan, discuss, agreement, review, setupOffer } from "./engine.js"
 
 export function interviewTools(getStore, startDescription, opened) {
   return {
+    setup_offer: {
+      description: "For a new plan or docs request without a local BBQ.md, supply the canonical project root and skill. Ask in the host using the returned choices. Pass dismiss only for an explicit lasting choice. Never use for plain bbq, explicit setup or resume.",
+      schema: setupOffer, run: data => getStore().offer(data)
+    },
     start_interview: {
       description: startDescription,
       schema: start, run: (data, host) => opened(getStore().create(data, host))

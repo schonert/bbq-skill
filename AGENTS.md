@@ -1,3 +1,9 @@
+# Writing and interface
+
+- Use plain language in BBQ, the website, documentation and previews. Give each screen one clear title. Do not add eyebrows (small labels above headings or recommendations).
+- Do not use decorative characters such as middle dots, bullets, long dashes, arrows, stars, sparkles or emoji as spacers or ornaments. Separate content with whitespace, layout or a full sentence. This also applies to generated text, tab titles and accessible labels.
+- Keep meaningful list structure, keyboard shortcuts, functional icons, code and quoted user content intact.
+
 # Changelog
 
 With every change, add or update a brief entry under `## Unreleased` at the top of [CHANGELOG.md](CHANGELOG.md). Create the heading if it’s missing.

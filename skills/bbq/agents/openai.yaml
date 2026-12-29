@@ -1,5 +1,5 @@
 interface:
   display_name: "BBQ"
-  short_description: "Stress-test an idea, plan or decision without editing files"
+  short_description: "Explore a decision or set up product guidance for your agents"
   icon_small: "./assets/bbq.svg"
   icon_large: "./assets/bbq.svg"

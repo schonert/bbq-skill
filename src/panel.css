@@ -46,7 +46,7 @@
 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
-body, body > main { font-family: Inter, system-ui, sans-serif }
+body, body > * { font-family: Inter, system-ui, sans-serif }
 body { margin: 0; color: var(--ink); background: var(--canvas); font-size: var(--body); font-weight: 400; line-height: 1.5; overflow-wrap: anywhere }
 main {
   max-width: 640px;
@@ -77,12 +77,11 @@ header {
 svg { flex-shrink: 0 }
 p { margin: 0; white-space: pre-wrap; text-align: start }
 h1 { margin: 0; font-size: var(--heading); line-height: 1.42; font-weight: 550; letter-spacing: -.015em; text-align: start; white-space: pre-line }
-.muted + h1 { margin-top: 8px }
 .summary { color: var(--detail); margin-top: 12px }
 .context { margin-block-start: 6px; color: var(--detail) }
 .suggestion, .decision { background: var(--wash); padding: var(--inset); border-radius: 13px }
-.suggestion { margin-block-start: 16px; color: var(--detail) }
-.recommendation-label { display: none }
+.suggestion { margin-block-start: 16px; color: var(--detail); font-size: var(--large-control) }
+.suggestion .muted { font-size: var(--body) }
 .suggestion .markdown + .markdown { margin-block-start: 6px }
 .checklist { min-width: 0; padding: 0; border: 0; margin: 16px 0 0 }
 .checklist legend { font-size: var(--small); font-weight: 550; padding: 0; margin-block-end: 4px }
@@ -111,9 +110,61 @@ button:not(:disabled):active { scale: .96; opacity: .76 }
 #stop { background: var(--secondary-fill); border-radius: 9px; padding-inline: 10px; font-size: var(--small); font-weight: 500; color: var(--detail) }
 #stop svg { fill: currentColor }
 #stop:disabled { opacity: .6 }
+#stop[aria-haspopup] { scale: none }
+#stop-options {
+  --inset: 8px;
+  position: fixed;
+  inset: auto;
+  inset-inline-end: calc(var(--end) - var(--inset));
+  inset-block-end: calc(var(--offset) - var(--inset));
+  inline-size: max-content;
+  max-inline-size: calc(100% - var(--end));
+  max-block-size: calc(100% - var(--offset));
+  margin: 0;
+  padding: calc(var(--inset) - 1px);
+  border: 1px solid transparent;
+  border-radius: calc(9px + var(--inset));
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--small);
+  box-shadow: 0 0 0 1px light-dark(#0001, #ffffff14), 0 2px 5px -2px #0001, 0 10px 26px -5px #0002;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#stop-options:popover-open { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr) }
+#stop-options[data-below] { inset-block: calc(var(--offset) - var(--inset)) auto }
+#stop-options label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-block-size: 32px;
+  padding-inline: 4px;
+  font-weight: 450;
+  cursor: pointer;
+}
+#stop-options label span { min-inline-size: 0 }
+#stop-options input { flex: none; inline-size: 16px; block-size: 16px; margin: 0; accent-color: var(--primary-fill); cursor: inherit }
+#stop-options button {
+  justify-self: end;
+  padding-inline: 12px;
+  border-radius: 9px;
+  background: var(--primary-fill);
+  color: var(--paper);
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+.handoff { display: flex; justify-content: center; padding: var(--pad); color: var(--subtle) }
+.resume-command { position: relative; margin-block-start: 12px }
+.resume-command .code-block { direction: inherit; padding-inline-end: 52px; max-block-size: none; min-block-size: 48px; display: flex; align-items: center }
+.resume-command code { direction: ltr; min-inline-size: 0; overflow-wrap: anywhere; user-select: all }
+.resume-command button { position: absolute; inset-block-start: 2px; inset-inline-end: 4px; min-inline-size: 44px; min-block-size: 44px }
 .response { display: contents }
 .actions { margin-top: 16px; align-items: flex-end; flex-wrap: wrap; gap: 12px }
 .actions > .primary { margin-inline-start: auto }
+.yes-no { display: flex; gap: 12px; margin-inline-start: auto; min-inline-size: 0; align-items: stretch }
+.yes-no button { min-inline-size: 0; overflow-wrap: anywhere }
+.yes-no button[aria-current] { outline: 1px solid var(--icon); outline-offset: 2px }
 .actions.closing { margin-block-start: 24px; align-items: stretch }
 .actions.closing button { flex: 1 1 0; min-inline-size: 0; gap: 8px; padding-inline: 8px }
 .primary, .send.ready { color: var(--paper); background: var(--primary-fill) }
@@ -122,7 +173,7 @@ button:not(:disabled):active { scale: .96; opacity: .76 }
 .primary svg { opacity: .76 }
 @media (hover: hover) and (pointer: fine) {
   .quiet:enabled:hover, .secondary:enabled:hover, #stop:enabled:hover { color: var(--ink); background: var(--hover) }
-  :is(.primary, .send.ready):enabled:hover { background: var(--ink) }
+  :is(.primary, .send.ready):enabled:hover, #stop-options button:hover { background: var(--ink) }
 }
 form { flex: 1; min-width: 0; align-items: flex-end; gap: 6px; padding: 4px; border-radius: 11px; background: var(--secondary-fill) }
 .actions:not(.review) form { flex-basis: 10rem }
@@ -140,8 +191,8 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
 .item:last-child { padding-bottom: 0 }
 .item:not(:last-child)::after { content: ""; position: absolute; top: 24px; bottom: 3px; inset-inline-start: 8px; border-inline-start: 1px solid var(--line) }
 .item > svg { margin-top: 2px; color: var(--subtle) }
-.item:is(.yes, .choice, .agreed) > svg { color: var(--icon) }
-.item:is(.yes, .choice, .agreed) > svg circle { stroke: var(--edge) }
+.item:is(.yes, .no, .choice, .agreed) > svg { color: var(--icon) }
+.item:is(.yes, .no, .choice, .agreed) > svg circle { stroke: var(--edge) }
 .item.other > svg { color: var(--icon) }
 .item div { flex: 1; min-width: 0 }
 .item h2 { max-inline-size: 35em; font-size: var(--body); line-height: 1.45; font-weight: 500; letter-spacing: -.01em; text-align: start }
@@ -171,6 +222,10 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
 .reviewing :is(.recap, .decisions):focus-visible { outline-offset: -3px }
 .reviewing .recap { margin-block-start: 0; padding-block-start: 0; color: var(--detail); font-size: .9375rem; line-height: 1.55 }
 .recap h1 { margin-block-end: 20px; color: var(--ink) }
+.recap > h2 { font-size: 1em; font-weight: 600; margin: 18px 0 6px; color: var(--ink) }
+.recap > ul { margin: 0; padding-inline-start: 1.15em; list-style: disc }
+.recap > ul li + li { margin-block-start: 6px }
+.recap .advisory { margin-block-start: 12px }
 .review { border-top: 1px solid var(--line); padding-block-start: 16px; margin-block-start: 12px }
 .review form { flex-basis: 12rem }
 .review textarea { max-block-size: min(6lh + 12px, 22dvh) }
@@ -205,6 +260,7 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
   pointer-events: none;
 }
 .conversation { margin-block-end: 24px; color: var(--detail) }
+.past-choices { margin: 6px 0 0; padding: 0; list-style: none }
 .prompt { color: var(--detail) }
 .agreement { display: flex; align-items: flex-start; gap: 10px; padding: 14px var(--inset); color: var(--detail); background: var(--wash); border-radius: 13px }
 .agreement svg { margin-block-start: 3px; color: var(--icon) }
@@ -258,7 +314,7 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
   .closing button svg { display: none }
 }
 @container (max-width: 15rem) {
-  .actions:not(.review) .primary { flex-basis: 100% }
+  .actions:not(.review) > .primary { flex-basis: 100% }
   .interview:has(.reviewing) .tools { gap: 4px }
   .interview:has(.reviewing) .tools svg { display: none }
   .review textarea { max-block-size: calc(2lh + 18px) }
@@ -268,20 +324,30 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
 }
 @media (max-width: 480px), (pointer: coarse) {
   header { --tool-inset: 8px }
-  button { -webkit-tap-highlight-color: transparent }
-  .quiet, .send, .stack .preview-back, #notice button { min-width: 44px; min-height: 44px }
+  button, #stop-options label { -webkit-tap-highlight-color: transparent }
+  #stop-options button { justify-self: stretch }
+  .quiet, .send, .stack .preview-back, #notice button, #stop-options label { min-width: 44px; min-height: 44px }
   .item button { margin-top: -11px }
   form { padding: 2px }
   textarea { min-height: calc(1lh + 20px); padding-block: 10px }
   .primary, .secondary { min-height: 48px }
   .choices button { width: 100% }
-  .response .primary { flex: 1 0 30%; padding-inline: 8px; overflow-wrap: normal }
+  .response .actions > .primary { flex: 1 0 30%; padding-inline: 8px; overflow-wrap: normal }
   .actions:not(.review) form { flex-basis: 60% }
   .navigation { gap: 0 8px; margin-block-start: 6px }
   .review { gap: 10px; padding-block-start: 12px }
 }
 @media (pointer: coarse) {
   .choices kbd, .actions .primary svg { display: none }
+}
+.actions:has(.yes-no) form { flex-basis: 8rem }
+@container (max-width: 24rem) {
+  .actions:has(.yes-no), .yes-no { gap: 8px }
+  .yes-no button { padding-inline: 12px; min-inline-size: 3.25rem }
+}
+@container (max-width: 16rem) {
+  .yes-no { flex-basis: 100% }
+  .yes-no button { flex: 1; min-inline-size: 0 }
 }
 
 /* Only the example scrolls sideways. Text and the answer controls stay within the card. */
@@ -329,8 +395,8 @@ code { font: .9em/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; font-v
 .markdown th { background: var(--wash); font-weight: 550; color: var(--ink) }
 .markdown td { border-block-start: 1px solid var(--edge) }
 .recap .markdown > * + * { margin-block-start: 12px }
-.recap .document h2 { font-size: 1.2em; letter-spacing: -.015em }
-.recap .document h3 { font-size: 1.05em; letter-spacing: -.01em }
+.recap .document h2 { letter-spacing: -.015em }
+.recap .document h3 { letter-spacing: -.01em }
 .recap .markdown > * + :is(h2, h3, h4) { margin-block-start: 22px }
 .recap .markdown > :is(h2, h3, h4) + :is(p, ol, ul) { margin-block-start: 4px }
 .recap .plan-path { display: block; width: fit-content; margin-block: -12px 20px; direction: ltr; font-size: var(--small) }

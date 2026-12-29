@@ -30,7 +30,9 @@ test("the panel links to the original skills and their format guides outside ski
   }
   const dir = resolve("plugin/dist/mattpocock")
   const grilling = join(dir, "grilling.md"), docs = join(dir, "domain-modeling.md")
-  assert.deepEqual(links(panel).sort(), [docs, grilling])
+  const product = resolve("plugin/skills/interview/product.md")
+  assert.deepEqual(links(panel).sort(), [docs, grilling, product])
+  for (const name of skills) assert.ok(links(join("skills",name,"SKILL.md")).includes(product))
   assert.deepEqual(links(docs).sort(), [join(dir,"ADR-FORMAT.md"), join(dir,"GLOSSARY-FORMAT.md")])
   assert.deepEqual(readFileSync("plugin/assets/Matt-Pocock-skills-LICENSE.txt"), readFileSync("node_modules/mattpocock-skills/LICENSE"))
 })

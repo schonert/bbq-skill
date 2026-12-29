@@ -379,9 +379,9 @@ const commands = document.querySelectorAll("#install code[data-client]")
 const agents = document.querySelectorAll("[data-agent]")
 const moveAgentPill = selectionPill($(".agents"), agents)
 const prompts = {
-  codex: ["Run either command in a terminal. Start a new Codex thread.", "$bbq"],
-  claude: ["Run either command in a terminal. Start a new Claude\u00a0Code session.", "/bbq"],
-  "": ["Run either command in a terminal and follow the setup instructions.", "Use bbq."]
+  codex: ["Run either command in a terminal. Then type this in a new Codex thread in your project.", "$bbq setup"],
+  claude: ["Run either command in a terminal. Then type this in a new Claude\u00a0Code session in your project.", "/bbq setup"],
+  "": ["Run either command in a terminal. Connect your agent, then ask in your project chat.", "Use bbq setup to capture our product decisions."]
 }
 for (const [index, button] of agents.entries()) {
   button.onclick = () => {

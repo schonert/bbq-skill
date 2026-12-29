@@ -48,7 +48,7 @@ function highlight(code, label, text) {
 
 function codeBlock({ lang, text }, t) {
   const language = lang?.split(/\s/)[0]
-  const pre = scrollArea("pre", language ? t.codeBlock + " · " + language : t.codeBlock)
+  const pre = scrollArea("pre", language ? t.codeBlock + " " + language : t.codeBlock)
   pre.classList.add("code-block")
   const code = node("code")
   code.textContent = text

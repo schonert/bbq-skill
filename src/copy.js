@@ -7,6 +7,11 @@ for (const copy of Object.values(locales)) {
   for (const key of ["yes", "no"]) openings.set(copy[key].toLowerCase(), key)
 }
 
+export function opening(recommendation) {
+  const first = recommendation.trimStart().split(/[\s.,:;!?…–—]/, 1)[0].toLowerCase()
+  return openings.get(first)
+}
+
 function matchLanguage(locale) {
   const parts = (locale ?? "").toLowerCase().split(/[-_]/)
   while (parts.length) {
@@ -32,14 +37,18 @@ export function localize(locale, host, language) {
   return {
     ...copy,
     agent: host?.name ?? copy.agent,
-    saved: skill => format(copy.saved, skill),
+    source(item) {
+      const action = item.access === "reference" ? "reference" : item.pending ? "planned" : "managed"
+      const key = action + (item.role === "principles" ? "Principles" : "Goals")
+      const audience = item.audience === "bbq" ? copy.bbqOnly : copy.allAgents
+      return copy[key].replace("{audience}", audience).replace("{path}", () => item.path)
+    },
+    advisory: path => copy.advisory.replace("{path}", () => path),
+    agentInstruction: path => copy.agentInstruction.replace("{path}", () => path),
     paused: skill => format(copy.paused, skill),
     empty: format(copy.empty),
     caution: format(copy.caution),
     resend: format(copy.resend),
-    accept(recommendation) {
-      const first = recommendation.trimStart().split(/[\s.,:;!?…–—]/, 1)[0].toLowerCase()
-      return copy[openings.get(first) ?? "accept"]
-    }
+    accept: recommendation => copy[opening(recommendation) ?? "accept"]
   }
 }

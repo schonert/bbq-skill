@@ -3,11 +3,23 @@
   <img src="docs/cover.jpg" width="100%" alt="The BBQ interview recommends keeping only the newest invitation active so an old link can’t give a viewer editing rights.">
 </picture>
 
-# bbq-skill
+# Teach your agents how you make decisions.
 
-BBQ gives [Matt Pocock’s `grilling` skill][grilling] an interactive panel. Start with a rough idea, a plan you want challenged or a decision you’re stuck on. Your agent asks one question at a time, recommends an answer and explains why.
+Your team values completed purchases more than new accounts. When you ask an agent to simplify checkout next week, you want it to keep guest checkout visible and explain why.
+
+BBQ turns decisions like that into product guidance in your project. After [installing BBQ](#install), type `$bbq setup` in Codex or `/bbq setup` in Claude Code. Your agent reads the project, asks about trade-offs that matter and shows a short summary for confirmation.
+
+- **Principles** say what wins when priorities compete, why and where exceptions apply.
+- **Goals** describe an outcome, how to check it and what to protect. More signups could still mean fewer purchases.
+- **Evidence** stays beside the principle or goal it informs. If the team is relying on an assumption, BBQ can suggest the smallest check that would change the advice.
+
+Choose which files BBQ may maintain. Plan and docs interviews can update them as decisions settle. An optional sentence in your agent instructions points other agents to the shared guidance. [See how product setup works](docs/setup.md#product-setup-in-chat).
 
 [Try a scripted interview in your browser](https://schonert.github.io/bbq-skill/#demos) without installing BBQ.
+
+## Talk through any idea
+
+BBQ gives [Matt Pocock’s `grilling` skill][grilling] an interactive panel. Your agent asks one question at a time, recommends an answer and explains why.
 
 **One sentence is enough to start.** You don’t need a project, a repository or a written plan.
 
@@ -58,7 +70,7 @@ If your agent supports MCP Apps, the panel opens in your conversation. Otherwise
 
 ## Start an interview
 
-Choose a skill using your agent’s usual syntax and tell it what you’re thinking about. All three skills end with a review of what you decided and what’s still open.
+Choose a skill using your agent’s usual syntax and tell it what you’re thinking about. In a project without `BBQ.md`, the plan and docs skills offer setup before the interview. You can skip it or dismiss the offer for this repository. Ordinary `bbq` goes straight to your topic.
 
 | Skill | What you get |
 | --- | --- |
@@ -105,7 +117,9 @@ Use **Wrap up** to see how many lines the update adds and removes. Expand **Chan
 
 ### Guide recommendations with `BBQ.md`
 
-Create a `BBQ.md` file to tell your agent what to ask about and how to weigh trade-offs. Here’s one for the supper club.
+Product setup adds a source map to the nearest local `BBQ.md`, creating it at the project root if needed. By default it proposes `PRINCIPLES.md` and `GOALS.md` for the whole team. You can leave a file under the team’s control, choose a shared copy under `docs/`, keep a separate file for BBQ interviews under `.bbq/docs/`, or leave it out. Run setup again to revisit these choices.
+
+You can also write free-form instructions in `BBQ.md`. Here’s one for the supper club.
 
 ```md
 - Ask about the host’s workload before planning the menu.
@@ -135,6 +149,8 @@ All BBQ interviews use the same [`grilling` instructions][grilling] that [`grill
 BBQ presents each round one card at a time and adds **prepared follow-ups, editable answers and saved sessions**. While you read, your agent can prepare up to five questions.
 
 The button next to **Other** says **Yes** or **No** when the recommendation starts with that word. For **Depends** and other openings, it says **Accept**. Choosing it saves the full recommendation as your answer and shows the next prepared question immediately. If you skip, disagree or revise an answer, your agent checks which questions still apply.
+
+For a simple permission like “May BBQ maintain PRINCIPLES.md?”, you may see both **No** and **Yes** beside **Other**. **No** declines permission. **Yes** accepts the recommendation. **Skip** leaves the question open.
 
 Follow Sam’s invitation through the [interview](docs/interview.png) and the discussion on [desktop](docs/discussion.png) or [mobile](docs/discussion-mobile.png). Then see [what happens when Sam opens the old link](docs/mobile.png) and [when an admin needs to help](docs/conditional.png).
 
@@ -184,7 +200,9 @@ The final review lists open questions and summarizes what you decided. Here’s 
 
 Use **Request a change** to correct the summary or **Confirm decisions** to finish. Use **Confirm plan** for a new plan and **Confirm update** for an existing file. You can still read your answers in **History** after confirming.
 
-**Stop** saves your place without confirming the review. Any documentation already written stays in place. Your agent gives you a resume command with your session ID. Keep it if you plan to continue in a new conversation.
+**Stop** saves your place without confirming the review. Any documentation already written stays in place. Copy the resume command from the panel and paste it into chat. It includes your session ID. Keep it if you plan to continue in a new conversation.
+
+If a plan or docs interview has settled guidance ready to save, press **Stop** twice in the same spot to leave project files untouched. To save that guidance, press **Stop**, check **Save principles and goals**, then press **Save and stop**. Neither choice approves an unfinished plan or decision record.
 
 To resume, use the same skill and the same [session data](#session-data). Invoke `bbq resume SESSION_ID`, `bbq-a-plan-document resume SESSION_ID` or `bbq-with-docs resume SESSION_ID` using your agent’s skill syntax and the saved ID.
 
@@ -192,7 +210,7 @@ To resume, use the same skill and the same [session data](#session-data). Invoke
 
 If your browser allows tab storage, unsent drafts survive a reload in the same tab. Stopping the interview or confirming your decisions clears those drafts.
 
-All three skills save questions, answers, discussion transcripts and reviews in `~/.local/state/bbq/sessions.sqlite` by default. When you revise a plan, the session also stores the original Markdown and proposed edits. Set `BBQ_DATA` to choose another directory. The `bbq` skill instructs your agent to leave your files alone. Your agent’s filesystem permissions stay unchanged.
+All three skills save questions, answers, discussion transcripts and reviews in `~/.local/state/bbq/sessions.sqlite` by default. When you revise a plan, the session also stores the original Markdown and proposed edits. Product setup and managed interviews can store project paths, a pending request, file versions, proposed file contents and saved lessons locally. Setup dismissals are local to the same user data directory. Set `BBQ_DATA` to choose another directory. Your agent’s filesystem permissions stay unchanged.
 
 If you already have `~/.local/state/grill/sessions.sqlite` and no database in the new location, BBQ keeps using the existing file so you can resume interviews. If you set `GRILL_DATA` previously, you can rename it to `BBQ_DATA` and keep the same path. `BBQ_DATA` takes precedence.
 

@@ -3,7 +3,7 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { setTimeout as sleep } from "node:timers/promises"
-import { createEngine } from "./engine.js"
+import { createEngine, panelTitle } from "./engine.js"
 export * from "./engine.js"
 
 export function sessionDirectory() {
@@ -25,7 +25,24 @@ export function openStore(directory = sessionDirectory()) {
   db.exec(`CREATE TABLE IF NOT EXISTS interviews (
     id TEXT PRIMARY KEY, version INTEGER NOT NULL, data TEXT NOT NULL, seen INTEGER, agent INTEGER
   );
-  CREATE TABLE IF NOT EXISTS panels (scope TEXT PRIMARY KEY, id TEXT NOT NULL);`)
+  CREATE TABLE IF NOT EXISTS panels (scope TEXT PRIMARY KEY, id TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS dismissed_setup (root TEXT PRIMARY KEY);`)
+
+  // The host supplies the canonical repository root. An empty key is the
+  // single global preference. These choices do not affect release checks.
+  function offer({ root, dismiss }) {
+    const has = db.prepare("SELECT 1 FROM dismissed_setup WHERE root = ?")
+    if (has.get("") || has.get(root)) return { choices: [] }
+    const previous = db.prepare("SELECT 1 FROM dismissed_setup LIMIT 1").get()
+    if (dismiss) {
+      if (dismiss === "everywhere" && !previous) throw new Error("Offer a repository dismissal first.")
+      db.prepare("INSERT OR IGNORE INTO dismissed_setup(root) VALUES(?)").run(dismiss === "repository" ? root : "")
+      return { choices: [] }
+    }
+    return { choices: ["Yes", "Not right now", ...(previous
+      ? ["No, don't ask in this folder again", "No, never ask again"]
+      : ["No, don't ask again"])] }
+  }
 
   function insert(state) {
     db.prepare("INSERT INTO interviews(id, version, data, agent) VALUES(?,?,?,?)")
@@ -51,6 +68,26 @@ export function openStore(directory = sessionDirectory()) {
   }
 
   const engine = createEngine({ insert, read, replace, markActive })
+
+  // Serialize delivery with resume and other CLI processes. A file may already
+  // have been saved if the previous process exited before committing the receipt.
+  function deliver(id, save) {
+    db.exec("BEGIN IMMEDIATE")
+    try {
+      const state = read(id)
+      const pending = state.setupBatch || state.setup?.pending || state.lessons
+      const result = save(state)
+      if (pending) {
+        const expected = state.revision++
+        if (!replace(state, expected)) throw new Error("The interview changed during delivery.")
+      }
+      db.exec("COMMIT")
+      return result
+    } catch (error) {
+      db.exec("ROLLBACK")
+      throw error
+    }
+  }
 
   function interact(id, input) {
     const now = Date.now()
@@ -93,12 +130,13 @@ export function openStore(directory = sessionDirectory()) {
     if (!id && scope) id = db.prepare("SELECT id FROM panels WHERE scope = ?").get(scope)?.id
     if (!id) return { empty: true }
     const state = read(id)
+    if (!reopening && state.setup && state.done) return { empty: true }
     if (reopening) db.prepare("UPDATE interviews SET seen = NULL WHERE id = ?").run(id)
     if (scope) db.prepare("INSERT OR REPLACE INTO panels (scope, id) VALUES (?,?)").run(scope, id)
-    const view = { session: state.session, title: state.title }
+    const view = { session: state.session, title: panelTitle(state.title) }
     if (state.language) view.language = state.language
     return view
   }
 
-  return { ...engine, interact, wait, panel, close: () => db.close() }
+  return { ...engine, interact, wait, panel, offer, deliver, close: () => db.close() }
 }

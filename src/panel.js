@@ -1,12 +1,13 @@
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps"
 import {
   createElement, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, CircleCheck, CircleDashed, CircleUserRound,
-  CornerDownLeft, FileText, History, Layers2, MessageCirclePlus, Minus, Pencil, Plus, Search, Square
+  Check, Copy, CornerDownLeft, FileText, History, Layers2, MessageCirclePlus, Minus, Pencil, Plus, Search, Square
 } from "lucide"
 import "@openai/mcp-extensions/app/styles.css"
 import "./panel.css"
 import { renderStack, updatePreview } from "./stack.js"
 import { localize } from "./copy.js"
+import { command } from "./host.js"
 import { inline, insideFence, markdown } from "./markdown.js"
 import { changedLines, changedWords } from "./plan-diff.js"
 import { version } from "../plugin/plugin.json"
@@ -19,6 +20,15 @@ const announcement = document.querySelector("#announcement")
 const topic = document.querySelector("#title")
 const history = document.querySelector("#history")
 const stopButton = document.querySelector("#stop")
+const stopOptions = document.querySelector("#stop-options")
+const saveLessons = stopOptions.querySelector("input")
+const confirmStop = stopOptions.querySelector("button")
+const stack = document.querySelector("main")
+const handoff = element("p", "", "handoff")
+handoff.hidden = true
+handoff.setAttribute("role", "status")
+stack.after(handoff)
+let closePanel
 const notice = document.querySelector("#notice")
 const step = document.querySelector("#step")
 let state, request, latestRequest, timer, editing, pending = false, inHistory = false, error = ""
@@ -104,6 +114,7 @@ function accept(next) {
   usePanelSettings(next)
   const pathChanged = state?.revision !== next.revision
   if (pathChanged) {
+    stopOptions.hidePopover()
     reviewTop = 0
     editsOpen = false
   }
@@ -116,6 +127,7 @@ function accept(next) {
     next.answers.some((answer, i) => answer.id !== state.answers[i]?.id)
   if (previewOffset && (next.current?.id !== state.current?.id ||
       next.upcoming?.[previewOffset - 1] !== state.upcoming[previewOffset - 1])) previewOffset = 0
+  const stopChanged = next.canSaveLessons !== state?.canSaveLessons
   state = next
   if (pathChanged && drafts.size) {
     const valid = new Set(state.answers.map(answer => answer.id))
@@ -133,11 +145,26 @@ function accept(next) {
     inHistory = false
     error = ""
   } else if (next.conflict) error = t.conflict
-  if (changed) render(reading ? paper.scrollTop : undefined)
+  if (changed && state.setup && state.done) {
+    // Delivery belongs to the agent. Never imply that confirmation wrote files.
+    inHistory = false
+    previewOffset = 0
+    fieldSize?.disconnect()
+    contentSize.disconnect()
+    stack.hidden = true
+    screen.replaceChildren()
+    handoff.hidden = false
+    const continuing = state.continueAfterSetup && window.parent !== window
+    handoff.replaceChildren(continuing ? loading(t.preparing) : t.returnToChat)
+    if (!continuing) closePanel()
+  } else if (changed) render(reading ? paper.scrollTop : undefined)
   // A queue refill must leave the current draft and focus intact.
-  else if (!editing && !inHistory) {
-    updateReady()
-    if (pathChanged) updatePreview(state, t, selectQuestion)
+  else {
+    if (stopChanged) updateStop()
+    if (!editing && !inHistory) {
+      updateReady()
+      if (pathChanged) updatePreview(state, t, selectQuestion)
+    }
   }
   message()
 }
@@ -254,7 +281,15 @@ function answerForm(card, primary) {
   form.append(input, send)
   const actions = element("div", "", card ? "actions" : "actions review")
   actions.append(form)
-  if (primary) actions.append(primary)
+  if (card?.yesNo) {
+    const pair = element("div", "", "yes-no")
+    const no = button(t.no, () => submit({ kind: "no", id: key, language: document.documentElement.lang }), "secondary")
+    if (editing && (card.kind === "yes" || card.kind === "no")) {
+      (card.kind === "yes" ? primary : no).setAttribute("aria-current", "true")
+    }
+    pair.append(no, primary)
+    actions.append(pair)
+  } else if (primary) actions.append(primary)
   if (card) {
     const response = element("div", "", "response")
     response.append(actions)
@@ -381,7 +416,12 @@ function transcript(turns) {
   const thread = element("div", "", "conversation")
   for (const turn of turns) {
     const prompt = chatMessage(turn)
-    if (turn.choices) prompt.append(element("p", turn.choices.join(" · "), "muted"))
+    if (turn.choices) {
+      const choices = element("ul", "", "past-choices muted")
+      choices.setAttribute("role", "list")
+      for (const choice of turn.choices) choices.append(element("li", choice))
+      prompt.append(choices)
+    }
     const reply = element("div", "", "reply")
     reply.setAttribute("role", "group")
     reply.setAttribute("aria-label", t.you)
@@ -438,13 +478,10 @@ function closingQuestion({ id }) {
   screen.append(response)
 }
 
-function question(card, mobile) {
+function question(card) {
   if (editing) {
-    const label = t.editing + " " + (state.answers.indexOf(card) + 1)
-    if (mobile) {
-      step.hidden = false
-      step.textContent = label
-    } else screen.append(element("p", label, "muted"))
+    step.hidden = false
+    step.textContent = t.editing + " " + (state.answers.indexOf(card) + 1)
   }
   if (card.discussion) return discussion(card.discussion, card)
   const [title, ...details] = card.question.split("\n")
@@ -459,11 +496,9 @@ function question(card, mobile) {
   copy.id = "recommendation"
   copy.append(markdown(card.recommendation, t))
   if (card.why) copy.append(markdown(card.why, t, "muted"))
-  const label = element("span", t.recommendation, "recommendation-label")
-  label.setAttribute("aria-hidden", "true")
-  suggestion.append(label, copy)
+  suggestion.append(copy)
   screen.append(suggestion)
-  const acceptButton = button(t.accept(copy.firstChild.textContent), () => submit({ kind: "yes", id: card.id }), "primary")
+  const acceptButton = button(card.yesNo ? t.yes : t.accept(copy.firstChild.textContent), () => submit({ kind: "yes", id: card.id }), "primary")
   acceptButton.setAttribute("aria-describedby", "recommendation")
   if (!editing) {
     acceptButton.setAttribute("aria-keyshortcuts", "Enter")
@@ -478,14 +513,14 @@ function decisions(items, offset = 0) {
   list.start = offset + 1
   for (const [index, item] of items.entries()) {
     const row = element("li", "", "item " + item.kind)
-    const shape = { yes: CircleCheck, choice: CircleCheck, agreed: CircleCheck, skip: CircleDashed, other: CircleUserRound }[item.kind]
-    const kind = { yes: t.accepted, choice: t.selected, agreed: t.agreed, skip: t.skipped, other: t.custom }[item.kind]
+    const shape = { yes: CircleCheck, no: CircleCheck, choice: CircleCheck, agreed: CircleCheck, skip: CircleDashed, other: CircleUserRound }[item.kind]
+    const kind = { yes: t.accepted, no: t.no, choice: t.selected, agreed: t.agreed, skip: t.skipped, other: t.custom }[item.kind]
     const body = element("div")
     const decided = item.kind === "choice" || item.kind === "agreed"
     const title = decided ? item.text : item.discussion?.[0]?.question ?? item.question
     const name = element("h2")
     name.append(inline(title))
-    body.append(element("span", (index + offset + 1) + " · " + kind, "sr"), name)
+    body.append(element("span", (index + offset + 1) + " " + kind, "sr"), name)
     if (!decided) body.append(markdown(item.text || t.skipped, t, "muted"))
     row.append(icon(shape, 17), body)
     if (!state.done && !state.current?.discussion && !state.discussion) {
@@ -496,7 +531,7 @@ function decisions(items, offset = 0) {
       })
       change.append(icon(Pencil, 15))
       change.title = t.edit
-      change.setAttribute("aria-label", t.edit + " · " + name.textContent)
+      change.setAttribute("aria-label", t.edit + " " + name.textContent)
       row.append(change)
     }
     list.append(row)
@@ -606,11 +641,139 @@ function planChanges(recap, edits) {
   return details
 }
 
+// Keep the second press over Stop. On phones the header can be too close
+// to the top edge, so put the checkbox below the button instead.
+function positionStopOptions() {
+  if (!stopOptions.matches(":popover-open")) return
+  const rect = stopButton.getBoundingClientRect()
+  const end = document.dir === "rtl" ? rect.left : document.documentElement.clientWidth - rect.right
+  const { style } = stopOptions
+  style.setProperty("--end", end + "px")
+  confirmStop.style.minInlineSize = rect.width + "px"
+  confirmStop.style.minBlockSize = rect.height + "px"
+  const height = stopOptions.scrollHeight + 2 * stopOptions.clientTop
+  const above = rect.bottom >= height || rect.top > innerHeight - rect.bottom
+  style.setProperty("--offset", (above ? innerHeight - rect.bottom : rect.top) + "px")
+  stopOptions.toggleAttribute("data-below", !above)
+  if (above !== (stopOptions.lastElementChild === confirmStop)) {
+    const label = saveLessons.parentElement
+    const focused = document.activeElement === saveLessons
+    if (above) stopOptions.prepend(label)
+    else stopOptions.append(label)
+    if (focused) saveLessons.focus({preventScroll:true})
+  }
+}
+
+function openStopOptions() {
+  const { revision } = state
+  saveLessons.checked = false
+  confirmStop.textContent = t.stop
+  confirmStop.onclick = () => {
+    const action = saveLessons.checked ? { kind: "save_and_stop", revision } : { kind: "stop" }
+    stopOptions.hidePopover()
+    submit(action)
+  }
+  stopOptions.showPopover({source:stopButton})
+  // A double click can arrive before the first ResizeObserver callback.
+  positionStopOptions()
+}
+stopOptions.onbeforetoggle = event => {
+  stopButton.setAttribute("aria-expanded", String(event.newState === "open"))
+}
+stopOptions.addEventListener("focusout", event => {
+  if (event.relatedTarget && !stopOptions.contains(event.relatedTarget)) stopOptions.hidePopover()
+})
+saveLessons.onchange = () => {
+  confirmStop.textContent = saveLessons.checked ? t.saveAndStop : t.stop
+}
+const stopSize = new ResizeObserver(positionStopOptions)
+stopSize.observe(stopOptions)
+stopSize.observe(stopButton)
+window.addEventListener("resize", positionStopOptions)
+window.addEventListener("scroll", positionStopOptions, {passive:true})
+
+function updateStop() {
+  stopOptions.hidePopover()
+  stopButton.hidden = state.done || state.stopped
+  stopButton.replaceChildren(icon(Square, 11), t.stop)
+  stopButton.title = state.canSaveLessons ? t.stopOptions : t.stopHint
+  stopButton.onclick = state.canSaveLessons ? openStopOptions : () => submit({ kind: "stop" })
+  if (!state.canSaveLessons) {
+    stopButton.removeAttribute("aria-controls")
+    stopButton.removeAttribute("aria-haspopup")
+    stopButton.removeAttribute("aria-expanded")
+    return
+  }
+  stopButton.setAttribute("aria-controls", stopOptions.id)
+  stopButton.setAttribute("aria-haspopup", "dialog")
+  stopButton.setAttribute("aria-expanded", "false")
+  stopOptions.setAttribute("aria-label", t.stopOptions)
+  stopOptions.querySelector("label span").textContent = t.saveLessons
+}
+
+function stopped() {
+  heading(t.stopped)
+  screen.append(element("p", t.saved, "summary"))
+  const block = element("div", "", "resume-command")
+  const pre = element("pre", "", "code-block")
+  const code = element("code", command(state.skill, host) + " resume " + state.session)
+  pre.append(code)
+  const copy = button("", async () => {
+    try {
+      await navigator.clipboard.writeText(code.textContent)
+    } catch {
+      // Some embedded hosts only allow copying selected text.
+      if (!code.isConnected) return
+      const selection = window.getSelection()
+      selection.selectAllChildren(code)
+      let copied = false
+      try { copied = document.execCommand("copy") } catch { /* Leave the command selected. */ }
+      if (!copied) {
+        hint.hidden = false
+        return
+      }
+      selection.removeAllRanges()
+    }
+    if (!code.isConnected) return
+    hint.hidden = true
+    copy.replaceChildren(icon(Check))
+    announcement.textContent = t.copied
+    clearTimeout(reset)
+    reset = setTimeout(() => copy.replaceChildren(icon(Copy)), 1800)
+  })
+  let reset
+  copy.append(icon(Copy))
+  copy.title = t.copyResume
+  copy.setAttribute("aria-label", t.copyResume)
+  const hint = element("p", t.copyManually, "note")
+  hint.hidden = true
+  hint.setAttribute("role", "status")
+  block.append(pre, copy)
+  screen.append(block, hint)
+}
+
+function setupSummary(recap) {
+  const review = state.setupReview
+  recap.append(element("p", t.setupMap))
+  if (review.advisory) recap.append(element("p", t.advisory(review.advisory), "advisory"))
+  for (const key of ["findings", "managed", "references", "excluded"]) {
+    if (!review[key].length) continue
+    const list = element("ul")
+    for (const item of review[key]) list.append(element("li", typeof item === "string" ? item : t.source(item)))
+    recap.append(element("h2", t[key]), list)
+  }
+  if (review.instruction) {
+    recap.append(element("h2", t.agentInstruction(review.instruction.path)),
+      element("p", review.instruction.sentence))
+  }
+}
+
 function review() {
   const update = state.planPath && state.planEdits
-  const [prompt, confirmed, confirm] = update ? [t.reviewUpdate, t.updateConfirmed, t.confirmUpdate]
-    : state.planPath ? [t.reviewPlan, t.planConfirmed, t.confirmPlan] : [t.review, t.completed, t.confirm]
-  const title = state.done ? confirmed : prompt
+  const [title, confirm] = state.setup ? [t.reviewSetup, t.confirmSetup]
+    : update ? [state.done ? t.updateConfirmed : t.reviewUpdate, t.confirmUpdate]
+    : state.planPath ? [state.done ? t.planConfirmed : t.reviewPlan, t.confirmPlan]
+    : [state.done ? t.completed : t.review, t.confirm]
   const recap = element("div", "", "recap")
   recap.setAttribute("role", "region")
   recap.setAttribute("aria-label", title)
@@ -620,7 +783,8 @@ function review() {
     target.append(icon(FileText), element("span", t.existingFile + " ", "sr"), element("code", state.planPath))
     recap.append(target, planChanges(recap, state.planEdits))
   } else if (state.planPath) recap.append(element("code", state.planPath, "plan-path"))
-  recap.append(markdown(state.summary, t))
+  if (state.setup) setupSummary(recap)
+  else recap.append(markdown(state.summary, t))
   screen.append(recap)
   if (!state.done) {
     answerForm(null, button(confirm, () => submit({ kind: "confirm", revision: state.revision }), "primary"))
@@ -645,7 +809,7 @@ function render(readingPosition) {
   renderStack(showNeighbors ? index : null, state, t, selectQuestion, options => renderPanel(readingPosition, options))
 }
 
-function renderPanel(readingPosition, { mobile = false, fade = true } = {}) {
+function renderPanel(readingPosition, { fade = true } = {}) {
   if (document.activeElement === history) history.blur()
   fieldSize?.disconnect()
   contentSize.disconnect()
@@ -656,17 +820,13 @@ function renderPanel(readingPosition, { mobile = false, fade = true } = {}) {
   screen.classList.toggle("changed", fade && Boolean(announcement.textContent))
   screen.classList.toggle("reviewing", Boolean(state.summary && !editing && !state.stopped))
   screen.replaceChildren()
-  document.title = state.title + " · BBQ"
-  topic.textContent = state.title
+  document.title = topic.textContent = state.title
   contentSize.observe(topic)
   const returnToQuestions = Boolean(inHistory || editing)
   const discussing = state.current?.discussion || state.discussion || state.nextTopic
   step.hidden = state.stopped || state.current?.purpose === "closing" || (!state.current && !discussing) || returnToQuestions
   step.textContent = step.hidden ? "" : discussing ? t.discussion : previewOffset ? t.preview : t.question + " " + (state.answers.length + 1)
-  stopButton.hidden = state.done || state.stopped
-  stopButton.replaceChildren(icon(Square, 11), t.stop)
-  stopButton.title = t.stopHint
-  stopButton.onclick = () => submit({ kind: "stop" })
+  updateStop()
   const historyLabel = state.summary ? t.history + " (" + state.answers.length + ")" : t.history
   const label = editing ? t.cancel : inHistory ? t.back : historyLabel
   history.replaceChildren(icon(returnToQuestions ? ArrowLeft : History, 17))
@@ -682,16 +842,14 @@ function renderPanel(readingPosition, { mobile = false, fade = true } = {}) {
     else inHistory = !inHistory
     render()
   }
-  if (state.stopped) {
-    heading(t.stopped)
-    screen.append(element("p", t.saved(state.skill), "summary"))
-  } else if (previewOffset) {
+  if (state.stopped) stopped()
+  else if (previewOffset) {
     heading(state.upcoming[previewOffset - 1])
     screen.append(element("p", t.conditional, "context"))
     const back = button(t.returnToQuestion + " " + (state.answers.length + 1), () => selectQuestion(state.answers.length), "preview-back")
     back.prepend(icon(ArrowLeft))
     screen.append(back)
-  } else if (editing) question(state.answers.find(item => item.id === editing), mobile)
+  } else if (editing) question(state.answers.find(item => item.id === editing))
   else if (inHistory) answerHistory()
   else if (state.summary) review()
   else if (state.current?.purpose === "closing") closingQuestion(state.current)
@@ -726,8 +884,8 @@ function renderPanel(readingPosition, { mobile = false, fade = true } = {}) {
   if (chatOpen) contentSize.observe(screen)
   const title = screen.querySelector("h1, .loading")
   const receipt = screen.querySelector(":scope > .agreement")
-  const update = prompt ? t.agent + " · " + prompt.innerText : title?.textContent ?? ""
-  announcement.textContent = receipt ? [t.agreed, receipt.textContent, update].join(" · ") : update
+  const update = prompt ? t.agent + " " + prompt.innerText : title?.textContent ?? ""
+  announcement.textContent = receipt ? [t.agreed, receipt.textContent, update].join("\n") : update
   if (readingPosition !== undefined) paper.scrollTop = readingPosition
   else if (chatOpen) scrollChatToBottom()
   else paper.scrollTop = 0
@@ -791,6 +949,16 @@ function navigateByArrow(event) {
 
 document.addEventListener("keydown", event => {
   if (pending || event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return
+  if (stopOptions.matches(":popover-open")) {
+    if (event.key === "Escape") {
+      event.preventDefault()
+      stopOptions.hidePopover()
+      stopButton.focus()
+    } else if (event.repeat && event.key === "Enter") {
+      event.preventDefault()
+    }
+    return
+  }
   if (event.target.closest(".markdown-scroll") && event.key.startsWith("Arrow")) return
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") return navigateByArrow(event)
   if (previewOffset) {
@@ -861,6 +1029,10 @@ function theme(ctx) {
 // A thread tab can be reused for another interview or an empty result.
 // Remove the previous controls before binding the new session's actions.
 function resetInterview(content) {
+  stopOptions.hidePopover()
+  handoff.hidden = true
+  handoff.replaceChildren()
+  stack.hidden = false
   clearTimeout(timer)
   latestRequest = request = null
   setPending(false)
@@ -887,6 +1059,9 @@ async function open() {
   screen.append(loading(t.loading))
   if (window.parent === window && location.hash) {
     const key = location.hash.slice(1)
+    closePanel = () => {
+      if (window.opener || window.history.length === 1) window.close()
+    }
     // A new link on a forwarded port can differ only in its fragment.
     window.addEventListener("hashchange", () => location.reload())
     request = async action => {
@@ -900,6 +1075,7 @@ async function open() {
     return refresh()
   }
   const app = new App({ name: "BBQ", version }, { availableDisplayModes: ["fullscreen"] })
+  closePanel = () => app.requestTeardown().catch(() => { /* Keep the chat handoff if the host cannot close the panel. */ })
   app.onhostcontextchanged = theme
   app.ontoolresult = result => {
     const session = result.structuredContent?.session

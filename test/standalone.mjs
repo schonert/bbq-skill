@@ -65,6 +65,13 @@ test("Bash installs a complete package, validates updates and serves the panel w
   assert.equal(readlinkSync(plan), join(root, "skills/bbq-a-plan-document"))
   assert.deepEqual(json(join(root, "plugin/mcp.json")).mcpServers.bbq, bbq)
   assert.equal(json(join(root, "plugin/dist/release.json")).command, bbq.command)
+  assert.ok(existsSync(join(root, "plugin/skills/interview/product.md")))
+  const context = tool(bin, "project", {})
+  assert.equal(context.hasLocalMap, false)
+  const setup = tool(bin, "start_interview", { skill:"bbq", title:"Product", setup:{}, questions:[], project:context.project })
+  const proposal = tool(bin, "review-setup", { session:setup.session, revision:1, findings:[], sources:[] })
+  assert.equal(proposal.done,false)
+  assert.throws(() => run(bin,"save-setup",setup.session), /not been approved/)
   const { session } = tool(bin, "start_interview", {
     title: "Keep me", questions: [{ question: "Where?", recommendation: "Outside" }]
   })

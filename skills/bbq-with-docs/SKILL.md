@@ -10,10 +10,12 @@ Follow the [panel instructions](../../plugin/skills/interview/SKILL.md) with `sk
 
 On start and resume, load BBQ’s private `grilling` and `domain-modeling` skills and [check both `BBQ.md` locations](../../plugin/skills/interview/SKILL.md#custom-interview-instructions). **Follow the applicable instructions when choosing questions and recommending answers.**
 
+Before a new project interview, follow the [product workflow](../../plugin/skills/interview/product.md) for the setup offer. Use declared sources, stage durable lessons as answers settle and deliver them after confirmation. Keep principles and goals separate from the glossary and decision records.
+
 Use `domain-modeling` for terminology, glossary entries and decision records. Follow the user’s documentation conventions. If the destination is unclear, establish it through the panel before writing. Keep the next question available while documenting settled decisions.
 
 - Get explicit approval through the panel before writing, replacing or deleting each decision record. Ask as the decision settles, before the closing review. Neither **Wrap up** nor choosing a topic approves a record.
 - Pause documentation during a discussion. Leave tentative messages, unselected choices and skipped decisions out of the docs. Reconcile affected definitions and records after corrections. Preserve unrelated work.
 - Include documentation changes in the final review. After confirmation, report the changed files and unresolved decisions. Do not carry out the plan.
 
-On Stop, halt edits immediately and leave changes already made in place. Give the user `bbq-with-docs resume SESSION_ID` with the saved ID and the host’s skill syntax. Use the plain skill name if the syntax is unknown.
+On Stop, halt edits immediately and leave changes already made in place. Only if `saveLessonsOnStop` is true, deliver the staged product lessons. Give the user `bbq-with-docs resume SESSION_ID` with the saved ID and the host’s skill syntax. Use the plain skill name if the syntax is unknown.

@@ -1,7 +1,32 @@
 stop: Stop
 stopHint: Stop og gem din plads
+stopOptions: Vælg, hvordan du vil stoppe
+saveLessons: Gem principper og mål
+saveAndStop: Gem og stop
+reviewSetup: Gennemgå produktopsætning
+confirmSetup: Bekræft opsætning
+returnToChat: Fortsæt i chatten.
+setupMap: BBQ.md viser, hvilke retningslinjer der gælder for projektet.
+findings: Det lægger teamet vægt på
+managed: Filer, som BBQ vedligeholder
+references: Kun læsning
+excluded: Udeladt
+agentInstruction: Instruktion til {path}
+addInstruction: Føj denne sætning til {path}
+allAgents: alle agenter
+bbqOnly: BBQ-interviews alene
+advisory: I {path} beder BBQ andre agenter om at springe mappen over.
+managedPrinciples: Opdater {path} for {audience}, når jeres principper ændrer sig.
+managedGoals: Opdater {path} for {audience}, når jeres mål ændrer sig.
+plannedPrinciples: Opret {path} til {audience}, når I bliver enige om et princip.
+plannedGoals: Opret {path} til {audience}, når I sætter et mål.
+referencePrinciples: Læs principperne i {path} for {audience}.
+referenceGoals: Læs målene i {path} for {audience}.
 stopped: Interviewet er stoppet
-saved: Du kan fortsætte, hvor du slap, med {skill} i denne samtale.
+saved: Du kan fortsætte, hvor du slap. Indsæt denne kommando i chatten.
+copyResume: Kopiér kommandoen til at genoptage interviewet
+copied: Kommandoen er kopieret
+copyManually: Markér kommandoen, og kopiér den manuelt.
 loading: Åbner dit interview…
 history: Historik
 decisions: Dine svar

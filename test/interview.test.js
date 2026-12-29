@@ -181,6 +181,33 @@ test("saved interviews with and without the former stack setting resume with the
   }
 })
 
+test("an explicit No declines only a yesNo card, suspends its branch and remains editable", t => {
+  const {store} = setup(t)
+  const ask = {question:"May BBQ update this file?",recommendation:"Yes. Update this file.",yesNo:true}
+  const begin = card => store.create(start.parse({title:"Permissions",questions:[card,q(2)]}))
+  assert.throws(()=>begin({...ask,checklist:["A","B"]}),/no checklist/)
+  assert.throws(()=>begin({...ask,recommendation:"No. Keep it unchanged."}),/affirmative/)
+  const negative = begin({question:"Should we replace it?",recommendation:"No. Keep it unchanged."})
+  const decline = (session,id) => store.interact(session,action.parse({kind:"no",id,language:"da"}))
+  assert.ok(decline(negative.session,negative.current.id).conflict)
+  assert.equal(store.interact(negative.session,{kind:"yes",id:negative.current.id}).answers[0].text,negative.current.recommendation)
+  const {session,current} = begin(ask)
+  const refused = decline(session,current.id)
+  assert.equal(refused.answers[0].kind,"no")
+  assert.equal(refused.answers[0].text,"Nej")
+  assert.equal(refused.current,null)
+  assert.equal(store.read(session).discarded[0].question,q(2).question)
+  assert.ok(store.interact(session,{kind:"yes",id:current.id}).conflict)
+  const follow = store.publish({session,revision:refused.revision,message:"What should BBQ do with this project’s goals?",
+    choices:["Make goals accessible for other agents","Keep goals in BBQ","Do not keep track of goals"]})
+  assert.ok(decline(session,follow.current.id).conflict)
+  const chosen = store.interact(session,{kind:"choice",id:follow.current.id,index:2})
+  assert.equal(chosen.answers[1].text,"Do not keep track of goals")
+  const edited = store.interact(session,{kind:"yes",id:refused.answers[0].id})
+  assert.equal(edited.answers[0].text,ask.recommendation)
+  assert.equal(store.read(session).reconsider[0].text,"Do not keep track of goals")
+})
+
 test("Other and Skip hold the path until re-evaluated, and a stale plan cannot reopen it", t => {
   const { store } = setup(t)
   for (const kind of ["other", "skip"]) {
@@ -821,4 +848,56 @@ test("only plan interviews accept a plan destination and an abandoned draft neve
     assert.equal(edited.summary,null)
     assert.equal(store.interact(session,{kind:"confirm",revision:opened.revision}).done,false)
   }
+})
+
+test("setup offers are local per repository, then optional everywhere, independent of sessions", t => {
+  const {store,dir} = setup(t)
+  const root = join(dir,"first"), other = join(dir,"second")
+  const skill = "bbq-with-docs"
+  const first = ["Yes","Not right now","No, don't ask again"]
+  assert.deepEqual(store.offer({root,skill}).choices, first)
+  assert.throws(()=>store.offer({root,skill,dismiss:"everywhere"}),/repository/)
+  store.offer({root,skill,dismiss:"repository"})
+  const reopened = openStore(dir)
+  t.after(()=>reopened.close())
+  assert.deepEqual(reopened.offer({root,skill:"bbq-a-plan-document"}).choices,[])
+  assert.deepEqual(reopened.offer({root:other,skill}).choices,
+    ["Yes","Not right now","No, don't ask in this folder again","No, never ask again"])
+  reopened.offer({root:other,skill,dismiss:"everywhere"})
+  assert.deepEqual(store.offer({root:join(dir,"third"),skill}).choices,[])
+  assert.deepEqual(setup(t).store.offer({root,skill}).choices,first)
+  assert.equal(existsSync(root),false)
+})
+
+test("stopped setup preserves the pending request for the agent alone and requires a structured review", t => {
+  const {store,dir} = setup(t)
+  const project = {directory:dir,version:"initial"}
+  const pending = { skill:"bbq-with-docs", request:"Document the pilot" }
+  const input = {...sample,project,setup:{pending},questions:[]}
+  assert.throws(()=>start.parse({...input,skill:pending.skill}))
+  assert.throws(()=>store.create({...sample,questions:[{...q(1),agentFile:"AGENTS.md"}]}),/separately/)
+  const state = store.create(start.parse(input))
+  const stopped = store.interact(state.session,{kind:"stop"})
+  assert.equal(stopped.setup,true)
+  assert.equal(stopped.project,undefined)
+  const resumed = store.resume(stopped)
+  assert.deepEqual(resumed.setup.pending,pending)
+  assert.equal(resumed.done,false)
+  assert.throws(()=>store.publish({session:resumed.session,revision:resumed.revision,summary:"OK",topics:dateTopics}),/review-setup/)
+})
+
+test("lesson eligibility survives ordinary queue updates and expires on feedback and edits", t => {
+  const {store,dir} = setup(t)
+  const initial = store.create({...sample,questions:[q(1)],skill:"bbq-with-docs",project:{directory:dir,version:"v1"}})
+  const {session,current} = initial
+  const answer = store.interact(session,{kind:"yes",id:current.id})
+  const staged = store.publish({session,revision:answer.revision,stagedLessons:{items:[{answerIds:[answer.answers[0].id]}]}})
+  const draft = store.publish({session,revision:staged.revision,summary:"Pilot",topics:dateTopics})
+  const opened = wrapUp(store,draft)
+  assert.ok(opened.canSaveLessons)
+  assert.equal(opened.lessons,undefined)
+  const feedback = store.interact(session,{kind:"feedback",revision:opened.revision,text:"Different direction."})
+  assert.ok(!feedback.canSaveLessons)
+  assert.ok(store.interact(session,{kind:"save_and_stop",revision:feedback.revision}).conflict)
+  assert.equal(store.read(session).lessons,undefined)
 })

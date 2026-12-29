@@ -1,14 +1,18 @@
 import { z } from "zod"
 import { existingPlan, maxPlanLength, planEdits, planPath, preparePlanReview } from "./plans.js"
 import { command } from "./host.js"
+import { opening } from "./copy.js"
 import { languages, locales } from "./locales.js"
+import { agentFile, instruction } from "./guidance.js"
 
 const text = z.string().trim().min(1)
 const examples = "Use Markdown for inline code, fenced examples, lists or comparison tables when helpful. Tag code fences by language. Prefer a first-line comment naming the real file or a clearly illustrative filename when the format allows."
 const distinct = labels => new Set(labels.map(label => label.toLowerCase())).size === labels.length
 const question = z.object({
+  agentFile: agentFile.optional().describe("Only for the separate setup opt-in. BBQ shows the exact filename and sentence and records approval only on acceptance."),
   question: text.max(1600).describe("One short, self-contained decision question. Put background in context."),
   context: text.max(4000).optional().describe("Brief scenario or constraints shown below the question, if needed. " + examples),
+  yesNo: z.boolean().optional().describe("Use rarely, only for a clear yes/no permission where Yes is recommended. Begin the recommendation with Yes. Adds a separate No button beside Other and Yes. Never combine with a checklist."),
   checklist: z.array(text.max(100).regex(/^[^\n\r]+$/)).min(2).max(8).refine(distinct, "Use distinct options").optional()
     .describe("For one decision with several compatible answers, offer short labels the user may combine with a note. Selections return as a list in an Other answer."),
   recommendation: text.max(1600).describe(
@@ -21,18 +25,29 @@ const question = z.object({
 const session = z.string().uuid()
 const revision = z.number().int().nonnegative()
 const skill = z.enum(["bbq", "bbq-a-plan-document", "bbq-with-docs"]).describe(
-  "The invoked skill. bbq leaves files alone, bbq-a-plan-document produces one confirmed Markdown plan, bbq-with-docs maintains a glossary and approved decision records."
+  "The invoked skill. Ordinary bbq is read-only. Use setup only for product setup. Plan and docs can also retain lessons in opted-in files."
 )
 const language = z.enum(languages).optional().describe(
   "Panel language. Choose the user's language when available. Omit to use the host or browser on start, or keep the saved choice on resume."
 )
-const branch = z.array(question).min(1).max(6).describe(
+const branch = z.array(question).max(6).describe(
   "Ordered path. Each question must apply if the user accepts every earlier recommendation. Stop before any uncertain step."
 )
 const choices = minimum => z.array(text.max(100)).min(minimum).max(3).refine(distinct, "Use distinct choices")
 
 export const start = z.object({
-  skill: skill.optional(), language, title: text.max(160), questions: branch, existingPlan: existingPlan.optional()
+  skill: skill.optional(), language, questions: branch, existingPlan: existingPlan.optional(),
+  title: text.max(160).describe("One short title in the user's language, without decorative symbols or separators. Use Product setup for setup."),
+  project: z.object({ directory: text, cwd: text.optional(), version: text }).strict().optional()
+    .describe("Copy project from the local project command for setup or a managed plan/docs interview."),
+  setup: z.object({
+    pending: z.object({ skill: z.enum(["bbq-a-plan-document", "bbq-with-docs"]), request: text.max(8000), planPath: planPath.optional() }).strict().optional()
+  }).strict().optional().describe("Product setup under bbq only. Include pending for a request paused by the setup offer.")
+}).strict().refine(input => input.questions.length || input.setup, "Start with a question")
+  .refine(input => !input.setup || (input.project && (input.skill ?? "bbq") === "bbq"), "Setup requires bbq and a local project")
+export const setupOffer = z.object({
+  root: text.max(4096), skill: z.enum(["bbq-a-plan-document", "bbq-with-docs"]),
+  dismiss: z.enum(["repository", "everywhere"]).optional().describe("Only after the user chose that lasting dismissal.")
 }).strict()
 export const plan = z.object({
   session, revision,
@@ -45,7 +60,7 @@ export const discuss = z.object({
   message: text.max(4000).optional().describe("One chat reply. Answer directly, then explain briefly. Ask one follow-up only if the answer changes the decision. " + examples),
   question: text.max(1600).optional().describe("Legacy field. Use message for new replies."),
   context: text.max(2400).optional().describe("Legacy field for question only."),
-  choices: choices(1).optional().describe("Offer one to three short actions as soon as the direction or alternatives are clear, recommended first. The user can keep typing.")
+  choices: choices(1).optional().describe("Offer one to three short actions that directly answer the question, recommended first. Name the object of each action. The user can keep typing.")
 }).strict().refine(input => input.message ? !input.question && !input.context : Boolean(input.question),
   "Send a single chat message, or a legacy question with optional context")
 export const agreement = z.object({
@@ -69,7 +84,9 @@ export const watch = z.object({ session, after: revision.optional() }).strict()
 export const action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("read") }),
   z.object({ kind: z.literal("stop") }).strict(),
+  z.object({ kind: z.literal("save_and_stop"), revision }).strict(),
   z.object({ kind: z.literal("yes"), id: session }),
+  z.object({ kind: z.literal("no"), id: session, language }).strict(),
   z.object({ kind: z.literal("other"), id: session, text: text.max(8000) }),
   // Saved discussions can still have a fourth choice. Check the index against the actual prompt on submission.
   z.object({ kind: z.literal("choice"), id: session, index: z.number().int().min(0).max(3) }).strict(),
@@ -81,19 +98,39 @@ export const action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("feedback"), revision, text: text.max(8000) })
 ])
 
-function prepare(questions) {
-  return questions.map(item => ({ ...item, id: crypto.randomUUID() }))
+function prepare(questions, setup, language) {
+  return questions.map(item => {
+    const card = { ...item, id: crypto.randomUUID() }
+    if (item.agentFile) {
+      if (!setup || item.checklist) throw new Error("Offer an agent instruction separately during setup.")
+      card.yesNo = true
+      card.recommendation = (locales[language] ?? locales.en).addInstruction.replace("{path}", item.agentFile) + "\n\n" + instruction
+    } else if (item.yesNo && (item.checklist || opening(item.recommendation) !== "yes")) {
+      throw new Error("Use yesNo only with an affirmative Yes recommendation and no checklist.")
+    }
+    return card
+  })
+}
+
+// Older interviews sometimes joined title fragments with decorative separators.
+// Leave the stored session, user answers and technical notation intact.
+export function panelTitle(title) {
+  return title.replace(/\s+[\u00b7\u2022\u22c5\u2013\u2014]\s+/g, " ")
 }
 
 // The panel previews only titles. IDs and recommendations stay with the
 // interviewer until a question becomes current.
 export function panelState(state) {
   const { session, skill, title, revision, current, answers, summary, done, stopped, feedback, pendingFeedback } = state
-  const view = { session, skill, title, revision, current, answers, summary, done, stopped, feedback, pendingFeedback, discussion: state.discussion, ready: state.ahead.length }
+  const view = { session, skill, title: panelTitle(title), revision, current, answers, summary, done, stopped, feedback, pendingFeedback, discussion: state.discussion, ready: state.ahead.length }
   if (state.host) view.host = state.host
   if (state.language) view.language = state.language
   if (state.planPath) view.planPath = state.planPath
   if (state.planEdits) view.planEdits = state.planEdits
+  if (state.setup) view.setup = true
+  if (state.setupReview && !done) view.setupReview = state.setupReview
+  if (state.setup && done && state.continueAfterSetup) view.continueAfterSetup = true
+  if (state.lessons && !done && !stopped) view.canSaveLessons = true
   if (state.nextTopic) view.nextTopic = state.nextTopic
   if (!stopped) view.upcoming = state.ahead.map(card => card.question)
   return view
@@ -111,6 +148,7 @@ function discussQuestion(state, { answerId, message, question, context, choices 
     }
     discussion.push(exchange(last, last.text))
     state.answers.pop()
+    delete state.lessons
   }
   // Saved questions and discussion turns share the same history and editing format.
   state.current = { id: crypto.randomUUID(), question: message ?? question, discussion }
@@ -160,6 +198,9 @@ function showReview(state, { summary, planPath, planEdits }) {
 }
 
 function reviseReview(state) {
+  delete state.lessons
+  delete state.setupReview
+  delete state.setupBatch
   if (!state.summary) return
   // A new interviewer may resume between feedback and the revised plan. Keep
   // the old draft available to the agent only, never as a confirmable review.
@@ -212,6 +253,12 @@ function applyAnswer(state, input) {
     state.stopped = true
     return true
   }
+  if (input.kind === "save_and_stop") {
+    if (!state.lessons || input.revision !== state.revision) return false
+    state.saveLessonsOnStop = true
+    state.stopped = true
+    return true
+  }
   if (state.discussion || (state.current?.discussion && input.id !== state.current.id)) return false
   if (input.kind === "confirm" || input.kind === "feedback") {
     if (!state.summary || input.revision !== state.revision) return false
@@ -229,6 +276,7 @@ function applyAnswer(state, input) {
   if (card.purpose) return closeQuestions(state, input)
   if (["wrap_up", "continue", "back_to_closing"].includes(input.kind)) return false
   if (card.discussion && input.kind === "yes") return false
+  if (input.kind === "no" && !card.yesNo) return false
   if (input.kind === "choice" && !card.choices?.[input.index]) return false
   if (editing >= 0) {
     // A changed premise suspends later decisions. The agent can restore the ones
@@ -250,7 +298,8 @@ function applyAnswer(state, input) {
     state.discussion = [...(card.discussion ?? []), exchange(card, input.text)]
   } else {
     const text = input.kind === "choice" ? card.choices[input.index]
-      : input.kind === "yes" ? card.recommendation : (input.text ?? "")
+      : input.kind === "yes" ? card.recommendation
+      : input.kind === "no" ? (locales[state.language ?? input.language] ?? locales.en).no : (input.text ?? "")
     state.answers.push({ ...card, id: crypto.randomUUID(), kind: input.kind, text })
   }
   if (editing < 0 && input.kind === "yes") {
@@ -268,10 +317,12 @@ function applyAnswer(state, input) {
 export function createEngine({ insert, read, replace, markActive = () => {} }) {
   // The host is the harness running the interview. See host.js.
   function create(input, host) {
-    const [current, ...ahead] = prepare(input.questions)
+    const [current = null, ...ahead] = prepare(input.questions, input.setup, input.language)
     const state = { session: crypto.randomUUID(), skill: input.skill ?? "bbq", title: input.title, revision: 1, current, ahead,
       answers: [], feedback: [], summary: null, done: false, ...(host && { host }) }
     if (input.language) state.language = input.language
+    if (input.project) state.project = input.project
+    if (input.setup) state.setup = input.setup
     if (input.existingPlan) {
       if (state.skill !== "bbq-a-plan-document") throw new Error("Use existingPlan only for bbq-a-plan-document.")
       state.existingPlan = input.existingPlan
@@ -288,13 +339,29 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
   function publish(input) {
     const state = read(input.session)
     if (state.revision !== input.revision || state.done || state.stopped || state.summary || state.current?.purpose === "closing") return { ...state, conflict: true }
-    if (input.decision) {
+    if (input.projectVersion) state.project.version = input.projectVersion
+    if (input.stagedLessons !== undefined) {
+      if (!state.project || !["bbq-a-plan-document", "bbq-with-docs"].includes(state.skill)) throw new Error("Only project plan and docs interviews can save lessons.")
+      if (state.current?.purpose || state.current?.discussion || state.discussion) throw new Error("Settle discussion before saving lessons.")
+      if (input.stagedLessons) state.lessons = input.stagedLessons
+      else delete state.lessons
+    } else if (input.setupReview) {
+      if (!state.setup || state.current || state.discussion) throw new Error("Finish the setup questions before reviewing.")
+      settle(state, input.retain)
+      state.setupReview = input.setupReview
+      state.setupBatch = input.setupBatch
+      // The local save consumes the pending request before a panel may see completion.
+      if (state.setup.pending) state.continueAfterSetup = true
+      showReview(state, { summary: input.summary })
+      if (!input.setupBatch) state.unchangedSetup = state.done = true
+    } else if (input.decision) {
       recordAgreement(state, input)
     } else if (input.message || input.question) {
       discussQuestion(state, input)
     } else {
       if (state.discussion || state.current?.discussion) throw new Error("Finish the discussion before planning or reviewing")
       if (input.summary || input.planEdits) {
+        if (state.setup) throw new Error("Use the local review-setup command for product setup.")
         if (state.current) throw new Error("The displayed question has no answer yet")
         if (state.nextTopic) throw new Error("Ask about the requested topic before reviewing again")
         if (Boolean(input.planPath) !== (state.skill === "bbq-a-plan-document")) {
@@ -312,7 +379,7 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
         if (state.current && input.questions.length > 5) throw new Error("Up to five unseen questions fit behind the displayed one")
         if (!state.current && !input.questions.length) throw new Error("Ask the next question or send a review")
         settle(state, input.retain)
-        const cards = prepare(input.questions)
+        const cards = prepare(input.questions, state.setup, state.language)
         state.current ??= cards.shift()
         state.ahead = cards
       }
@@ -330,6 +397,7 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
     if (skill && state.skill !== skill) throw new Error("Resume this interview with " + command(state.skill, host))
     if (!state.stopped || state.revision !== revision) return { ...state, conflict: true }
     delete state.stopped
+    delete state.saveLessonsOnStop
     if (language) {
       state.language = language
       if (state.current?.purpose === "topic") Object.assign(state.current, topicPrompt(state))

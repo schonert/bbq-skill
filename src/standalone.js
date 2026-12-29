@@ -18,6 +18,9 @@ bbq setup [--skills-dir PATH | --no-links]
 bbq update
 bbq start_interview --plan PATH
 bbq save-plan SESSION_ID
+bbq project
+bbq save-setup SESSION_ID
+bbq save-lessons SESSION_ID
 bbq updates [notify|manual|automatic]
 bbq rollback
 bbq doctor

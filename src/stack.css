@@ -182,32 +182,25 @@ main.stack:has(.reviewing) { min-height: 0 }
       #history:has(span) { padding-inline: 4px }
     }
     /* Expand on the first tap, before the keyboard changes the viewport. */
-    .response:has(form:focus-within) .primary { display: none }
+    .response:has(form:focus-within) :is(.primary, .yes-no) { display: none }
     .response form:focus-within textarea { max-block-size: min(5lh + 20px, 50cqh) }
   }
 }
 
 @container reading (height >= 27rem) {
   .suggestion { margin-block-start: 22px; padding: 16px }
-  .suggestion .muted { font-size: .875rem }
-  .recommendation-label {
-    display: block;
-    margin-block-end: 6px;
-    font-weight: 550;
-    font-size: var(--caption);
-    color: var(--subtle);
-  }
 }
 
 @container viewport (height < 32rem) {
   #title { max-block-size: 2lh }
   /* When typing, give the keyboard space without losing the prompt. */
   @media (pointer: fine) {
-    .stack:has(form:focus-within) .neighbor { display: none }
+    /* Restoring the previous row on blur would move Stop between pointerdown and click. */
+    .stack:has(form:focus-within) .interview + .neighbor { display: none }
     .stack .paper:has(.response) { padding-block-start: 10px }
   }
   .response { padding-block: 8px }
-  .response:has(form:focus-within) :is(.primary, .navigation, .note) { display: none }
+  .response:has(form:focus-within) :is(.primary, .yes-no, .navigation, .note) { display: none }
   .review:has(form:focus-within) .primary:disabled { display: none }
   .review textarea { max-block-size: 24cqh }
   .stack .paper:has(.reviewing) { padding-block: 10px }

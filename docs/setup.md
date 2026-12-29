@@ -42,6 +42,36 @@ All methods install a persistent copy at `~/.local/share/bbq/current`. Set `BBQ_
 
 Setup leaves conflicting skill directories and links untouched. If your skills already point at a development checkout, see [Switch from a checkout](#switch-from-a-checkout).
 
+## Product setup in chat
+
+The terminal command `bbq setup` installs BBQ. After installation, open your project and type `$bbq setup` in Codex or `/bbq setup` in Claude Code. Product setup requires the agent to be able to run the bundled local CLI. The interactive panel works with either MCP or the browser fallback.
+
+The agent looks for existing instructions, product docs, code, tests and relevant history. It asks about a trade-off only when your answer would change a recommendation. For example, when a pilot needs to launch quickly, what still has to be reliable? Review the findings and file choices, correct them in the panel, then select **Confirm setup**. Your agent saves the approved changes and continues the request that led to setup. If you started setup yourself, the panel asks to close. When nothing has changed, BBQ skips the review.
+
+Each source has an audience and a separate choice of who maintains it. BBQ proposes `PRINCIPLES.md` and `GOALS.md` beside the local `BBQ.md`. If you want to keep control of an existing file, BBQ can use it as a reference. You can then opt for a shared file under `docs/`, a BBQ-only file under `.bbq/docs/` or no managed file for that subject. Files appear when there’s content to save. A planned path in the map can exist before the file.
+
+An example map on disk after a team chooses to maintain its own goals document looks like this.
+
+```md
+<!-- BBQ.md -->
+## All agents
+- BBQ manages principles in `PRINCIPLES.md`.
+- BBQ only reads goals in `GOALS.md`.
+
+## BBQ only
+- BBQ manages goals in `./.bbq/docs/GOALS.md`.
+```
+
+Setup adds markers around the map and managed entries. Keep handwritten instructions outside those markers. Ordinary interviews follow the nearest map and flag broken links. Revisit sources with the chat command when you move a file.
+
+An optional separate question shows the sentence to add to `AGENTS.md` or `CLAUDE.md` so regular coding requests can use shared guidance. BBQ-only files belong in Git, too. The map and `.bbq/docs/readme.md` ask other agents to skip those files. Anyone with repository access can still read them. Keep secrets out.
+
+Plan and docs interviews can update principles and goals in managed files after confirmation. Review those changes in the Git diff. If you stop early, press **Stop** and check **Save principles and goals** to save only what you agreed on. The button changes to **Save and stop**. Leave the box unchecked and press **Stop** again to keep those files untouched. Both options save your place. Copy the resume command from the panel to continue later. If someone changed a file, review that file and any unsaved changes before retrying. Your confirmed plan stays in place.
+
+### Setup offers
+
+New plan and docs requests offer setup when the project has no local `BBQ.md`. **Yes** runs setup first, then continues the original request. Stopping pauses both until you explicitly resume the setup interview. **Not right now** skips this request. **No, don’t ask again** dismisses the offer for this repository and its subfolders. In another repository, that last choice becomes **No, don’t ask in this folder again** and **No, never ask again** becomes available. Dismissals affect only your local settings. You can always start setup explicitly.
+
 ## Private skill dependencies
 
 Setup adds `bbq`, `bbq-a-plan-document` and `bbq-with-docs` to your skills directory. All three read Matt Pocock’s `grilling` instructions. The documentation mode also reads `domain-modeling` and its glossary and decision record guides.

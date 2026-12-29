@@ -40,7 +40,7 @@ function neighbor(button, index, state, t, select) {
   }
 
   const kind = answer?.kind ?? (active ? "current" : "upcoming")
-  const labels = { yes: t.accepted, choice: t.selected, agreed: t.agreed, other: t.custom, skip: t.skipped, current: t.current, upcoming: t.ifAccepted }
+  const labels = { yes: t.accepted, no: t.no, choice: t.selected, agreed: t.agreed, other: t.custom, skip: t.skipped, current: t.current, upcoming: t.ifAccepted }
   const icon = document.createElement("span")
   icon.className = "mark"
   if (answer && kind !== "skip") icon.append(glyph(Check, 14))
@@ -53,7 +53,7 @@ function neighbor(button, index, state, t, select) {
   button.dataset.kind = kind
   button.title = title.textContent
   const action = active ? t.returnToQuestion : upcoming ? t.preview : t.edit
-  button.setAttribute("aria-label", action + " · " + title.textContent + " " + labels[kind])
+  button.setAttribute("aria-label", action + " " + title.textContent + " " + labels[kind])
   button.onclick = () => select(index)
 }
 
@@ -247,7 +247,7 @@ function changePhoneQuestion(draw, direction) {
   const text = () => screen.querySelectorAll(":scope > :not(.response, .previous-question)")
   const previous = text()
   const scroll = paper.scrollTop
-  draw({ mobile: true, fade: false })
+  draw({ fade: false })
   const outgoing = document.createElement("div")
   outgoing.className = "previous-question"
   outgoing.inert = true
@@ -306,7 +306,7 @@ export function renderStack(index, state, t, select, draw) {
     neighbor(below, index + 1, state, t, select)
   }
   position = index
-  if (single) return direction ? changePhoneQuestion(draw, direction) : draw({ mobile: true })
+  if (single) return direction ? changePhoneQuestion(draw, direction) : draw()
   if (!play) return draw()
   if (!moving) return resizePanel(draw, height, returning)
   draw()

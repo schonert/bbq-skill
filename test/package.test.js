@@ -45,7 +45,7 @@ test("the archive installs private skills offline and updates after npx cache re
   const [pack] = JSON.parse(execFileSync("npm",["pack","--json","--ignore-scripts","--pack-destination",home],{env}))
   const files = pack.files.map(entry=>entry.path)
   for (const file of ["CHANGELOG.md","cli.mjs","release.mjs","upstream.mjs",".agents/plugins/marketplace.json","plugin/dist/bbq.cjs","plugin/dist/panel.html","plugin/dist/upstream.json",
-    "plugin/skills/interview/SKILL.md","skills/bbq/SKILL.md","skills/bbq-with-docs/SKILL.md"]) {
+    "plugin/skills/interview/SKILL.md","plugin/skills/interview/product.md","skills/bbq/SKILL.md","skills/bbq-with-docs/SKILL.md"]) {
     assert.ok(files.includes(file),file)
   }
   assert.ok(!files.some(path=>/^(node_modules|src|test|\.codex)\/|\.sqlite$/.test(path)))
@@ -139,6 +139,8 @@ test("the archive installs private skills offline and updates after npx cache re
     assert.deepEqual(client.getServerVersion(),{name:"bbq",version:pkg.version})
     assert.ok(client.getInstructions().includes("BBQ.md"))
     const {tools} = await client.listTools()
+    assert.ok(tools.some(tool=>tool.name==="setup_offer"))
+    assert.ok(!tools.some(tool=>["save-setup","save-lessons","project","stage-lessons"].includes(tool.name)))
     const check = tools.find(tool=>tool.name==="get_release_check")
     assert.ok(check.annotations.readOnlyHint)
     assert.deepEqual(check._meta.ui.visibility,["model"])
@@ -155,6 +157,9 @@ test("the archive installs private skills offline and updates after npx cache re
     assert.match(starter.description,/get_release_check/)
     const card = starter.inputSchema.properties.questions.items
     assert.deepEqual(planner.inputSchema.properties.questions.items,card)
+    assert.equal(card.properties.yesNo.type,"boolean")
+    assert.match(card.properties.yesNo.description,/rarely/i)
+    assert.ok(!card.required.includes("yesNo"))
     for (const field of ["question","context","recommendation","why"]) {
       assert.ok(card.properties[field].description?.trim(), "Missing guidance for " + field)
     }
