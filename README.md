@@ -178,8 +178,6 @@ The tests rebuild the plugin and exercise the session store, MCP tools, panel, b
 
 Use `npm run pack:standalone` on a supported platform, then `npm run test:standalone`. The build verifies the pinned [Thinpack](https://github.com/thinpack-js/thinpack.js) compiler and packs the local MCP server, panel, installer and skill files into `release/bbq`. Set `THINPACK_ARCHIVE` to the matching compiler archive to reuse a local copy. The standalone tests use a temporary home and simulated GitHub downloads.
 
-The [experimental hosted panel](docs/hosted.md) shares the local interview engine, commands and UI. Test a direct reply inside the panel or send a temporary test code through a private relay. The interview runs separately in memory. Reloading clears it.
-
 Run `npm run site` to build the GitHub Pages site with the current panel. The [site guide](site/README.md) explains how to add a persona, preview the site and test the demos.
 
 To add a panel language, copy [`en.json`](src/locales/en.json) or [`da.yml`](src/locales/da.yml) into [`src/locales`](src/locales) under a new language code, such as `fr.yml`. Use one `.json`, `.yml` or `.yaml` file per language. Translate the values, keep all keys and placeholders, then run `npm run bundle`. The build validates the translations and supplies the available `language` choices for `start_interview` and `resume_interview`. To list them over MCP or the CLI, call `list_languages` with `{}`.
@@ -211,7 +209,7 @@ git tag "$tag"
 git push origin "$tag"
 ```
 
-The [test workflow](.github/workflows/test.yml) and [skill update workflow](.github/workflows/skills.yml) both call the [release workflow](.github/workflows/release.yml). It builds and tests the standalone executable on four native runners and publishes the compressed executables, `install.sh`, `SHA256SUMS`, the experimental browser resource and `bbq-skill-VERSION.tgz` together. The release starts as a draft. The workflow adds the matching changelog section to GitHub’s generated notes. Verify the published notes against the changelog.
+The [test workflow](.github/workflows/test.yml) and [skill update workflow](.github/workflows/skills.yml) both call the [release workflow](.github/workflows/release.yml). It builds and tests the standalone executable on four native runners and publishes the compressed executables, `install.sh`, `SHA256SUMS` and `bbq-skill-VERSION.tgz` together. The release starts as a draft. The workflow adds the matching changelog section to GitHub’s generated notes. Verify the published notes against the changelog.
 
 ## Credits and licenses
 

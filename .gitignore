@@ -17,5 +17,5 @@ site/dist/
 # Keep local screenshots out of Git. Published images live in docs/.
 /*.png
 
-# Standalone release binaries and browser artifacts
+# Standalone release binaries
 /release/

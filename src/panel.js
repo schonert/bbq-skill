@@ -9,7 +9,6 @@ import { renderStack, updatePreview } from "./stack.js"
 import { localize } from "./copy.js"
 import { version } from "../plugin/plugin.json"
 
-let inMemory = false
 let locale = navigator.language, host, language
 let t = localize(locale)
 const screen = document.querySelector("#screen")
@@ -64,7 +63,7 @@ function message() {
 
 function schedule() {
   clearTimeout(timer)
-  if (inMemory || document.hidden || state?.done || state?.stopped) return
+  if (document.hidden || state?.done || state?.stopped) return
   const delay = error ? 4000 : state?.current || state?.summary ? 3000 : 550
   timer = setTimeout(refresh, delay)
 }
@@ -72,7 +71,6 @@ function schedule() {
 // A phone can discard a background tab. Keep unsent text in that tab only.
 // Sandboxed panels may deny storage, so the in-memory map remains usable.
 function loadDrafts(session) {
-  if (inMemory) return new Map()
   try {
     draftStorage = window.sessionStorage
     const saved = draftStorage.getItem("bbq:" + session) ?? draftStorage.getItem("grill:" + session)
@@ -561,7 +559,7 @@ function renderPanel(readingPosition, { mobile = false, fade = true } = {}) {
   step.textContent = step.hidden ? "" : discussing ? t.discussion : previewOffset ? t.preview : t.question + " " + (state.answers.length + 1)
   stopButton.hidden = state.done || state.stopped
   stopButton.replaceChildren(icon(Square, 11), t.stop)
-  stopButton.title = inMemory ? t.stop : t.stopHint
+  stopButton.title = t.stopHint
   stopButton.onclick = () => submit({ kind: "stop" })
   const historyLabel = state.summary ? t.history + " (" + state.answers.length + ")" : t.history
   const label = editing ? t.cancel : inHistory ? t.back : historyLabel
@@ -580,7 +578,7 @@ function renderPanel(readingPosition, { mobile = false, fade = true } = {}) {
   }
   if (state.stopped) {
     heading(t.stopped)
-    screen.append(element("p", inMemory ? t.memorySaved : t.saved(state.skill), "summary"))
+    screen.append(element("p", t.saved(state.skill), "summary"))
   } else if (previewOffset) {
     heading(state.upcoming[previewOffset - 1])
     screen.append(element("p", t.conditional, "context"))
@@ -824,24 +822,4 @@ async function open() {
     screen.replaceChildren(element("p", t.update, "note"))
   }
 }
-export function openLocalPanel() {
-  open().catch(() => { error = t.failed; message() })
-}
-
-// In a browser-owned interview, the engine pushes changes and drafts live
-// only in this view. The renderer and all user actions stay the same.
-export function openMemoryPanel(interact) {
-  inMemory = true
-  request = interact
-  return {
-    theme,
-    display(view) {
-      error = ""
-      accept(view)
-    },
-    notify(text) {
-      error = text
-      message()
-    }
-  }
-}
+open().catch(() => { error = t.failed; message() })

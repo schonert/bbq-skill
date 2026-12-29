@@ -2,23 +2,17 @@
 
 ## Unreleased
 
+- Moved the browser prototype to a separate branch. Releases now include only the local packages, installer and checksums.
+
 ## 0.16.0
 
 - Both skills now follow personal and project `BBQ.md` instructions when starting or resuming an interview. Project instructions take priority over personal defaults, and your answers take priority over both.
-- BBQ Mobile now opens the relay test by default. Ask for the direct test by name to open the original panel.
-- Added an opt-in BBQ Mobile relay test. A short-lived code checks whether a reply can reach the original panel through the private server. The direct test and interview stay separate.
-- Added a direct connection test to BBQ Mobile. It shows the display mode and tool discovery status and verifies a reply in the same card. The interview opens separately and both launchers take no input.
-- Fixed BBQ Mobile card loading by returning the required MCP cache fields and keeping the original panel address available to saved cards.
-- Exposed the same in-memory interview commands through WebMCP in expanded views on supporting hosts.
-- Gave each BBQ Mobile panel a fresh address when its contents change. The direct test shows its build number so you can spot a cached card.
-- Set explicit Codex display preferences for the inline test and fullscreen interview. The test can still expand and now leaves space for the phone’s fullscreen header.
 
 ## 0.15.1
 
 - Fixed how BBQ finds custom installations and refreshes the Codex plugin when a directory is a symlink, including on macOS.
 - Removed the label above the website headline and the system requirements from the install blocks. Each agent has copyable npx and curl commands. Only the latest copy shows a checkmark. The shorter curl URL serves the installer from GitHub Pages.
 - Added a standalone BBQ package for macOS and Linux. Update with `bbq update`, choose when to check with `bbq updates` and return to the previous standalone release with `bbq rollback`. Saved interviews stay in place.
-- Shared the interview engine and panel with an experimental browser resource for hosts that support tools inside the panel.
 - Clarified what BBQ does in search results and link previews. Added structured project data, a sitemap and setup instructions that work without JavaScript. The demos load as you approach them, and their standalone panel stays out of search results.
 - Removed the grill from the plugin and skill icons and extended the pixel flame to a stepped base. GitHub Pages uses the flame on a transparent background as its favicon.
 - Added a GitHub Pages site with scripted interviews for storytellers, developers, lawyers and designers. Persona tabs follow the gallery even when a swipe interrupts navigation. Edit the examples in `site/demos.yml`.

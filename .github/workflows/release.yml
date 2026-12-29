@@ -85,7 +85,7 @@ jobs:
           cp "bbq-skill-$version.tgz" install.sh release/
           cd release
           sha256sum "bbq-$version-"{darwin,linux}-{arm64,x64}.gz \
-            "bbq-panel-$version.html" "bbq-skill-$version.tgz" install.sh > SHA256SUMS
+            "bbq-skill-$version.tgz" install.sh > SHA256SUMS
           awk -v heading="## $version" '/^## / { includeSection = ($0 == heading); next } includeSection' ../CHANGELOG.md > ../release-notes.md
           grep -q '[^[:space:]]' ../release-notes.md
       - name: Publish only after all assets have been uploaded
@@ -97,6 +97,11 @@ jobs:
           if [[ -n "$PREVIOUS" ]]; then
             test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$PREVIOUS"
           fi
-          gh release create "$TAG" release/* --draft --verify-tag --title "BBQ ${TAG#v}" \
+          # Only publish the files named by the checksum step above.
+          assets=(release/SHA256SUMS)
+          while read -r _ file; do
+            assets+=("release/$file")
+          done < release/SHA256SUMS
+          gh release create "$TAG" "${assets[@]}" --draft --verify-tag --title "BBQ ${TAG#v}" \
             --generate-notes --notes-file release-notes.md
           gh release edit "$TAG" --draft=false
