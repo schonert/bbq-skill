@@ -292,9 +292,9 @@ function answerForm(card, primary) {
   } else if (primary) actions.append(primary)
   if (card) {
     const response = element("div", "", "response")
-    response.append(actions)
     screen.append(response)
     navigation(card, response)
+    response.append(actions)
   } else screen.append(actions)
   const fitText = () => {
     input.style.height = "auto"

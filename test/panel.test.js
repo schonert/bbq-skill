@@ -536,9 +536,23 @@ async function reachable(control) {
   }),String(control))
 }
 
+async function checkReplyLayout(page) {
+  const card = await page.locator(".interview").boundingBox()
+  const nav = await page.locator(".response .navigation").boundingBox()
+  const actions = await page.locator(".response .actions").boundingBox()
+  assert.equal(nav.x - card.x,16)
+  assert.equal(card.x + card.width - nav.x - nav.width,16)
+  assert.equal(actions.x - card.x,8)
+  assert.equal(card.x + card.width - actions.x - actions.width,8)
+  const touch = await page.evaluate(() => matchMedia("(pointer: coarse)").matches)
+  assert.equal(nav.height,touch ? 44 : 28)
+  assert.equal(actions.y - nav.y - nav.height,touch ? 4 : 6)
+  assert.ok(Math.abs(card.y + card.height - actions.y - actions.height - 8) < 1)
+}
+
 test("phone readers can scroll long questions, reply and revisit answers by touch", async t => {
   const {page,dir} = await setup(t,"en-US","light",phone)
-  const first = {...sample.questions[0],context:"Customers need to understand the deposit terms. ".repeat(20)}
+  const first = {...sample.questions[0],context:"Customers need to understand the deposit terms. ".repeat(30)}
   const {url,store,session} = await browserTab(t,dir,{...sample,questions:[first,...sample.questions.slice(1)]})
   await page.goto(url)
   const accept = page.getByRole("button",{name:"Accept",exact:true})
@@ -554,6 +568,7 @@ test("phone readers can scroll long questions, reply and revisit answers by touc
     }
     const position = await accept.boundingBox()
     const actions = await page.locator(".response .actions").boundingBox()
+    await checkReplyLayout(page)
     assert.equal(position.x + position.width,actions.x + actions.width)
     assert.ok(position.y > height/2)
     assert.ok(await paper.evaluate(el=>el.scrollHeight>el.clientHeight))
@@ -643,20 +658,21 @@ test("phone questions start below the header and keep answers at the bottom", as
   assert.equal(typing.bottom,0)
 })
 
-test("phone discussion choices sit just above the reply area even for a short prompt", async t => {
+test("phone discussion choices stay with the prompt above navigation and the reply field", async t => {
   const {page,dir} = await setup(t,"en-US","dark",phone)
   const {url,store,session} = await browserTab(t,dir,sample)
   const skipped = store.interact(session,{kind:"skip",id:store.read(session).current.id})
   store.publish({session,revision:skipped.revision,message:"Who needs the alert?",choices:["The artist","The whole studio"]})
   await page.goto(url)
-  const option = page.getByRole("button",{name:"The whole studio"})
+  const option = page.getByRole("group",{name:"Choose a direction"}).getByRole("button",{name:"The whole studio"})
   await reachable(option)
+  await checkReplyLayout(page)
   const prompt = await page.locator(".prompt").boundingBox()
   const header = await page.locator("header").boundingBox()
   assert.ok(prompt.y - header.y - header.height <= 36)
   const last = await option.boundingBox()
-  const reply = await page.locator(".response form").boundingBox()
-  assert.ok(reply.y >= last.y + last.height && reply.y - last.y - last.height <= 24)
+  const nav = await page.locator(".navigation").boundingBox()
+  assert.equal(nav.y - last.y - last.height,20)
 })
 
 test("phones keep both neighboring cards hidden before, during and after typing", async t => {
@@ -1632,7 +1648,7 @@ test("long questions and answers share a bounded column and Stop preserves the i
   assert.equal(answer.x - advice.x,advice.x + advice.width - answer.x - answer.width)
   assert.equal(answer.width,reason.width)
   assert.equal(wide.width,advice.width)
-  assert.equal((await page.locator(".actions").boundingBox()).width,wide.width)
+  await checkReplyLayout(page)
   await screenshot(page,"wide")
   await page.getByRole("button",{name:"Yes",exact:true}).click()
   await page.getByRole("heading",{name:sample.questions[1].question}).waitFor()
@@ -1835,11 +1851,12 @@ test("one to three compact decisions have numbered shortcuts that leave typing a
     const form = await page.locator("form").boundingBox()
     assert.ok(message.x > box.x && message.y > box.y)
     if (context) assert.equal((await group.getByText(context).boundingBox()).x,message.x)
-    assert.equal(form.x,box.x)
-    assert.equal(form.width,box.width)
-    assert.ok(form.y - (box.y + box.height) >= 16)
+    await checkReplyLayout(page)
+    assert.equal(form.width,(await page.locator(".actions").boundingBox()).width)
+    const nav = await page.locator(".navigation").boundingBox()
+    assert.equal(nav.y - box.y - box.height,24)
     const textStart = await page.getByRole("textbox").evaluate(el=>el.getBoundingClientRect().x + parseFloat(getComputedStyle(el).paddingInlineStart))
-    assert.equal(textStart,message.x)
+    assert.equal(textStart,box.x)
     const buttons = group.getByRole("button")
     assert.equal(await buttons.count(),count)
     for (const [index,label] of choices.entries()) {

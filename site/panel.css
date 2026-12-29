@@ -26,11 +26,10 @@
 }
 /* Fit a short exchange and its choices in the inline viewport. */
 @media (min-width: 481px) {
-  .stack .paper:has(.conversation) { padding-block: 16px 12px; --inset: 12px }
+  .paper:has(.conversation) { padding-block: 16px 12px; --inset: 12px }
   .conversation { margin-block-end: 14px }
   .conversation .reply { margin-block-start: 8px; padding-block: 9px }
   .conversation + .decision .choices { gap: 8px; margin-block-start: 12px }
-  .conversation + .decision + .response .actions { margin-block-start: 14px }
 }
 
 /* Put the space inside the scrollable review. Its fades now meet the

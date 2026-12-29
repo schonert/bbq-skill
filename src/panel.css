@@ -159,7 +159,11 @@ button:not(:disabled):active { scale: .96; opacity: .76 }
 .resume-command .code-block { direction: inherit; padding-inline-end: 52px; max-block-size: none; min-block-size: 48px; display: flex; align-items: center }
 .resume-command code { direction: ltr; min-inline-size: 0; overflow-wrap: anywhere; user-select: all }
 .resume-command button { position: absolute; inset-block-start: 2px; inset-inline-end: 4px; min-inline-size: 44px; min-block-size: 44px }
-.response { display: contents }
+/* Inset navigation 16px from the card edges and the reply controls 8px. */
+.paper:has(.response form) { padding-block-end: 0 }
+.response:has(form) { padding-block: 16px 8px }
+.response .actions:not(.closing) { margin: 0 calc(8px - var(--pad)); gap: 8px }
+.response .note { margin-block: 6px 12px }
 .actions { margin-top: 16px; align-items: flex-end; flex-wrap: wrap; gap: 12px }
 .actions > .primary { margin-inline-start: auto }
 .yes-no { display: flex; gap: 12px; margin-inline-start: auto; min-inline-size: 0; align-items: stretch }
@@ -182,9 +186,15 @@ textarea { min-width: 0; flex: 1; max-height: 45vh; min-height: max(36px, 1lh + 
 textarea::placeholder { color: var(--icon); opacity: 1 }
 .send { flex: none; width: 36px; height: 36px; border-radius: 8px; color: var(--subtle) }
 .writing-code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; tab-size: 2 }
-.navigation { margin-block: 12px -12px; gap: 6px 12px; flex-wrap: wrap }
+.navigation { margin-block-end: 8px; gap: 6px 12px; flex-wrap: wrap }
+.navigation:has(.directions) { margin-block: 8px 6px; margin-inline: calc(16px - var(--pad)) }
 .navigation > .quiet { margin-inline-start: -8px }
 .directions { margin-inline: auto -8px; gap: 4px; flex-wrap: wrap; justify-content: flex-end }
+/* The arrow has 2px more internal space than the prepared icon. */
+.directions button:last-child { padding-inline-end: 6px }
+@media (pointer: fine) {
+  .directions button { min-height: 28px }
+}
 .note { margin-top: 14px }
 .decisions { padding: 0; list-style: none; margin: 20px 0 0 }
 .item { display: flex; position: relative; gap: 12px; padding-bottom: 20px }
@@ -267,7 +277,6 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
 .agreement + * { margin-block-start: 20px }
 .conversation .reply { margin-block-start: 12px; margin-inline-start: auto; width: fit-content; max-inline-size: 88%; background: var(--secondary-fill); padding: 12px var(--inset); border-radius: 15px }
 .reply + .prompt { margin-block-start: 24px }
-.decision + .response .actions { margin-block-start: 24px }
 .decision + .response textarea { padding-inline-start: calc(var(--inset) - 4px) }
 .choices { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 16px }
 .choices button { justify-content: flex-start; text-align: start; overflow-wrap: anywhere }
@@ -334,10 +343,12 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
   .choices button { width: 100% }
   .response .actions > .primary { flex: 1 0 30%; padding-inline: 8px; overflow-wrap: normal }
   .actions:not(.review) form { flex-basis: 60% }
-  .navigation { gap: 0 8px; margin-block-start: 6px }
+  .navigation { gap: 0 8px }
   .review { gap: 10px; padding-block-start: 12px }
 }
 @media (pointer: coarse) {
+  /* Move the row down while retaining the 44px touch targets. */
+  .navigation:has(.directions) { margin-block: 4px }
   .choices kbd, .actions .primary svg { display: none }
 }
 .actions:has(.yes-no) form { flex-basis: 8rem }

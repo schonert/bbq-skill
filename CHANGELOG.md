@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Moved the reply controls to the bottom of the panel and website demos with 8px of padding. The navigation row sits 16px from either edge, with more space between the controls and the content above. Chat suggestions stay with the recommendation.
+
 ## 0.19.0
 
 - Added product setup in chat with `$bbq setup`. Review the team’s principles, goals and evidence, choose which files BBQ manages and optionally point other agents to shared guidance.

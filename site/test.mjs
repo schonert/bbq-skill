@@ -524,7 +524,12 @@ for (const phone of [false, true]) {
         await Promise.allSettled(el.getAnimations({ subtree: true }).map(animation => animation.finished))
         const area = el.parentElement
         const nav = el.querySelector(".navigation").getBoundingClientRect()
-        return area.scrollWidth <= area.clientWidth && nav.bottom <= area.getBoundingClientRect().bottom + 1
+        const row = el.querySelector(".response .actions").getBoundingClientRect()
+        const card = el.closest(".interview").getBoundingClientRect()
+        const touch = matchMedia("(pointer: coarse)").matches
+        return area.scrollWidth <= area.clientWidth && row.top - nav.bottom === (touch ? 4 : 6) &&
+          nav.left - card.left === 16 && card.right - nav.right === 16 &&
+          row.left - card.left === 8 && card.right - row.right === 8 && Math.abs(card.bottom - row.bottom - 8) < 1
       }), card.question)
       await button(card.exclusion ? "No" : "Accept").click()
     }

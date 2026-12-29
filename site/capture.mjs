@@ -49,6 +49,8 @@ try {
       if (example.name === "history") await page.locator("#history").click()
       frames.push(await page.locator("main").evaluate((panel, name) => {
         panel.classList.add(name)
+        // This crop shows only the conversation, with normal text padding.
+        if (name === "discussion") panel.querySelector(".response").remove()
         return panel.outerHTML
       }, example.name))
     }
@@ -68,12 +70,11 @@ try {
       .stack .neighbor { margin-top: 10px; min-height: 46px; gap: 7px; padding-inline: 12px }
       :is(.prepared, .reconsidered) .paper { padding-block: 16px }
       :is(.prepared, .reconsidered) .suggestion { margin-top: 10px }
-      :is(.prepared, .reconsidered) .navigation { margin-top: 6px }
       .reconsidered .neighbor:first-child { margin: 0 0 10px }
       .reconsidered [data-kind=upcoming], .reconsidered .agreement { display: none }
       .reconsidered h1 { margin-top: 0 }
       .neighbor .status { display: none }
-      :is(.prepared, .reconsidered) :is(.context, .muted, .actions), .discussion .response,
+      :is(.prepared, .reconsidered) :is(.context, .muted, .actions),
       .records .navigation, main header { display: none }
       .saved header { display: flex }
       .conversation { margin-bottom: 14px }

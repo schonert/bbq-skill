@@ -144,9 +144,7 @@ main.stack:has(.reviewing) { min-height: 0 }
     background: linear-gradient(transparent, var(--paper));
     pointer-events: none;
   }
-  .response .actions, .decision + .response .actions { margin-block-start: 0 }
-  .response .navigation { margin-block-end: 0 }
-  .response .note { margin-block: 10px 6px }
+  .response .actions.closing { margin-block-start: 0 }
   .stack .paper:has(.reviewing), .reviewing { flex: 1 }
   .reviewing .review { margin-block-start: auto }
   .reviewing :is(.recap, .decisions) { min-height: 2lh }
@@ -173,8 +171,8 @@ main.stack:has(.reviewing) { min-height: 0 }
       background: none;
     }
     .decision .choices { margin-block-start: auto }
-    /* Match the navigation row's 44px target and 6px gap while editing. */
-    .response .note { min-height: max(2lh, 44px); margin-block: 6px 0 }
+    /* Reserve the same space as the navigation row while editing. */
+    .response .note { min-height: max(2lh, 44px); margin-block: 0 8px }
     /* Keep the header on one row when Cancel appears on small phones. */
     @container (width < 21rem) {
       header:has(#history span) { column-gap: 6px }
