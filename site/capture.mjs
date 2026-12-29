@@ -17,10 +17,14 @@ for (const _ of product.questions) respond({ kind: "yes", id: state.current.id }
 const history = structuredClone(state)
 const setup = respond({ kind: "wrap_up" })
 const examples = [
-  { name: "guidance", state: { ...setup, setupReview: { ...setup.setupReview, findings: [
-    "Prioritize completed orders over signups.",
-    "Raise checkout completion. Keep refunds flat."
-  ] } } },
+  { name: "guidance", state: {
+    ...setup, setup: undefined, setupReview: undefined, skill: "bbq-with-docs",
+    summary: "## Guest checkout\n\nSubscribers need to manage renewals.",
+    guidanceChanges: [
+      { role: "principles", anchor: "Guest checkout", before: "Let everyone pay as a guest.", after: "Require accounts only for subscriptions." },
+      { role: "goals", anchor: "Guest checkout", after: "Raise checkout completion to **75%**." }
+    ]
+  } },
   { name: "plan", state: {
     ...setup, setup: undefined, skill: "bbq-a-plan-document", title: engineering.title, planPath: engineering.plan.path,
     planEdits: [
@@ -53,6 +57,7 @@ try {
       view = example.state
       await page.goto("https://panel.test/" + example.name + "#preview")
       await page.locator("#screen :is(h1, .conversation, .decision)").first().waitFor()
+      if (example.name === "guidance") await page.getByRole("switch", { name: "Show principles and goals" }).click()
       if (example.name === "history") await page.locator("#history").click()
       if (example.name === "plan") await page.locator(".plan-edits summary").click()
       frames.push(await page.locator("main").evaluate((panel, name) => {
@@ -71,11 +76,11 @@ try {
         grid-template-rows: auto auto auto; gap: 0;
       }
       main.stack:nth-child(n+3) { zoom: 1.38; padding-inline: 32px }
-      main.stack:nth-child(n+7) { zoom: 1.48; padding-inline: 20px; --pad: 16px }
-      main.plan:nth-child(n+7) { zoom: 1.37; padding-inline: 24px }
-      main:nth-child(n+7) .review, main.guidance:nth-child(n+7) .recap > :is(p, :nth-last-child(-n+2)) { display: none }
+      main.stack:nth-child(n+7) { zoom: 1.37; padding-inline: 24px; --pad: 16px }
+      main:nth-child(n+7) .review, main.guidance:nth-child(n+7) .recap h1 { display: none }
       .stack .interview { box-shadow: none; border-radius: 16px }
       .paper { padding-block: 20px }
+      .guidance .paper { padding-block-end: 8px }
       .reviewing .recap { mask-image: none; padding-block-end: 0 }
       .recap h1 { margin-block-end: 16px }
       .plan-target { margin-block-start: -8px }

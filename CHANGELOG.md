@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The website now shows how BBQ reviews a change to the guest checkout principle and a new checkout goal.
+
 ## 0.22.1
 
 - On phones, principle and goal cards take up less space so you can see more changes at once. The compass and target still have 44px tap areas.
