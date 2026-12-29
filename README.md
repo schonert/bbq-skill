@@ -119,7 +119,9 @@ Use **Wrap up** to see how many lines the update adds and removes. Expand **Chan
 
 ### Guide recommendations with `BBQ.md`
 
-Product setup adds a source map to the nearest local `BBQ.md`, creating it at the project root if needed. By default it proposes `PRINCIPLES.md` and `GOALS.md` for the whole team. You can leave a file under the team’s control, choose a shared copy under `docs/`, keep a separate file for BBQ interviews under `.bbq/docs/`, or leave it out. Run setup again to revisit these choices.
+Product setup adds a [Markdown table](docs/setup.md#product-setup-in-chat) to the nearest local `BBQ.md`, creating the file at the project root if needed. The table links to each source and shows who uses it and whether BBQ can edit it. By default BBQ proposes `PRINCIPLES.md` and `GOALS.md` for the whole team. You can leave a file under the team’s control, choose a shared copy under `docs/`, keep a separate file for BBQ interviews under `.bbq/docs/`, or leave it out. Run setup again to revisit these choices.
+
+You can edit principles and goals as ordinary Markdown. BBQ follows the wording and layout of your files and checks that each passage it revises has a single match.
 
 You can also write free-form instructions in `BBQ.md`. Here’s one for the supper club.
 

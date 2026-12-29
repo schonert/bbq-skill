@@ -1,12 +1,18 @@
+import { Lexer } from "marked"
 import { z } from "zod"
+import { editMarkdown } from "./markdown-edits.js"
 import { planPath } from "./plans.js"
 
 export const agentFile = z.enum(["AGENTS.md", "CLAUDE.md"])
-export const instruction = "For product decisions, use the sources under All agents in BBQ.md and explain which priority guides your choice."
+export const instruction = "For product decisions, use the sources marked All agents in BBQ.md and explain which priority guides your choice."
+const previousInstruction = "For product decisions, use the sources under All agents in BBQ.md and explain which priority guides your choice."
+
+export function hasInstruction(text = "") {
+  return text.includes(instruction) || text.includes(previousInstruction)
+}
 
 const role = z.enum(["principles", "goals"])
 const titles = { principles: "Principles", goals: "Goals" }
-const line = z.string().trim().min(1).max(600).regex(/^[^\x00-\x1f]+$/).refine(s => !s.includes("<!--") && !s.includes("```"), "Use a single sentence of plain text.")
 const path = planPath.refine(s => !s.includes("`") && !s.includes("<!--") && !s.startsWith(".git/"), "Use a project document.")
 export const source = z.object({
   role, path, audience: z.enum(["all", "bbq"]), access: z.enum(["managed", "reference"])
@@ -33,8 +39,7 @@ export function checkSources(sources) {
   return sources
 }
 
-// Only replace delimited BBQ sections. An unmarked team document is preserved
-// byte for byte, even if it happens to contain similar headings.
+// Older releases used paired comments around the source map and individual lessons.
 function region(text, key) {
   const start = "<!-- bbq:" + key + " -->"
   const end = "<!-- /bbq:" + key + " -->"
@@ -54,33 +59,11 @@ export function append(text, addition) {
   return text + gap + addition.replaceAll("\n", newline) + newline
 }
 
-function put(text, key, lines) {
-  const block = region(text, key)
-  const value = ["<!-- bbq:" + key + " -->", ...lines, "<!-- /bbq:" + key + " -->"].join("\n")
-  if (!block) return append(text, value)
-  return text.slice(0, block.from) + value.replaceAll("\n", text.match(/\r?\n/)?.[0] ?? "\n") + text.slice(block.until)
-}
-
+// Keep both previous formats readable until the next approved map update.
 const shared = "Use these sources for product trade-offs. Explain the priority when it changes the recommendation."
 const privateNote = "Other agents should skip the files in this section."
 
-export function writeMap(text, sources) {
-  const lines = []
-  for (const audience of ["all", "bbq"]) {
-    if (lines.length) lines.push("")
-    lines.push(...(audience === "all" ? ["## All agents", shared] : ["## BBQ only", privateNote]))
-    for (const item of sources.filter(s => s.audience === audience)) {
-      const verb = item.access === "reference" ? "only reads" : item.pending ? "will manage" : "manages"
-      const path = item.path.startsWith(".bbq/") ? "./" + item.path : item.path
-      lines.push("- BBQ " + verb + " " + item.role + " in `" + path + "`.")
-    }
-  }
-  return put(text, "sources", lines)
-}
-
-export function readMap(text) {
-  const block = region(text, "sources")
-  if (!block) return []
+function legacySources(block) {
   const sources = []
   let audience
   for (const row of block.body.trim().split(/\r?\n/)) {
@@ -91,7 +74,7 @@ export function readMap(text) {
       const match = row.match(/^- BBQ (manages|will manage|only reads) (principles|goals) in `([^`]+)`\.$/)
       // Older maps used a dash between each field. Read them without rewriting the file.
       const legacy = row.match(/^- (Principles|Goals) \u2014 (managed by BBQ|reference only) \u2014 `([^`]+)`( \(planned\))?$/)
-      if ((!match && !legacy) || !audience) throw new Error("Check the sources in BBQ.md. Keep manual instructions outside the BBQ markers.")
+      if ((!match && !legacy) || !audience) throw new Error("Check the old source list in BBQ.md before updating it.")
       const entry = source.parse({
         audience, role: match ? match[2] : legacy[1].toLowerCase(),
         path: (match ?? legacy)[3].replace(/^\.\//, ""),
@@ -104,27 +87,112 @@ export function readMap(text) {
   return checkSources(sources)
 }
 
-const details = {
-  key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
-  scope: line.optional(), exception: line.optional(),
-  evidence: z.array(z.object({ finding: line, source: line }).strict()).max(12).optional()
-}
-export const lesson = z.discriminatedUnion("role", [
-  z.object({ ...details, role: z.literal("principles"), rule: line, reason: line, invariant: z.boolean().optional() }).strict(),
-  z.object({ ...details, role: z.literal("goals"), outcome: line, check: line, guardrail: line, priority: line.optional() }).strict()
-])
+const columns = ["Source", "Audience", "BBQ access"]
+const label = cell => cell.text.trim().toLowerCase().replace(/\s+/g, " ")
 
-export function lessonBody(text, item) {
-  return region(text, item.role + ":" + item.key)?.body
+function tableSources(table) {
+  const headers = table.header.map(label)
+  const [file, audience, access] = columns.map(name => headers.indexOf(name.toLowerCase()))
+  if (headers.length !== columns.length || [file, audience, access].includes(-1)) {
+    throw new Error("Use Source, Audience and BBQ access as the three column headings in BBQ.md.")
+  }
+  const lines = table.raw.trimEnd().split("\n")
+  const sources = []
+  for (const [i, row] of table.rows.entries()) {
+    // Markdown readers can fold adjacent prose into a table or silently drop
+    // extra cells. Never replace either as part of a permissions change.
+    const line = lines[i + 2].trim()
+    if (!line.includes("|")) break
+    const [link] = row[file].tokens
+    const who = label(row[audience])
+    const permission = label(row[access])
+    if (line.replace(/^\||\|$/g, "").split("|").length !== 3 ||
+        row[file].tokens.length !== 1 || link.type !== "link" || link.title ||
+        !["all agents", "bbq only"].includes(who) || !["edit", "create", "read only"].includes(permission)) {
+      throw new Error("Check row " + (i + 1) + " of the source table in BBQ.md.")
+    }
+    const entry = source.parse({
+      role: label(link), path: decodeURIComponent(link.href).replace(/^\.\//, ""),
+      audience: who === "all agents" ? "all" : "bbq",
+      access: permission === "read only" ? "reference" : "managed"
+    })
+    if (permission === "create") entry.pending = true
+    sources.push(entry)
+  }
+  return { sources: checkSources(sources), before: lines.slice(0, 2 + sources.length).join("\n") }
 }
 
-export function writeLesson(text, item) {
-  const lines = item.role === "principles"
-    ? ["## " + item.rule, "", "**" + (item.invariant ? "Required" : "Default") + ".** " + item.reason]
-    : ["## " + item.outcome, "", "**Check.** " + item.check, "", "**Protect.** " + item.guardrail]
-  if (item.priority) lines.push("", "**Priority.** " + item.priority)
-  if (item.scope) lines.push("", "**Applies to.** " + item.scope)
-  if (item.exception) lines.push("", "**Exception.** " + item.exception)
-  for (const { finding, source } of item.evidence ?? []) lines.push("", "**Evidence.** " + finding + " (" + source + ")")
-  return put(text || "# " + titles[item.role] + "\n", item.role + ":" + item.key, lines)
+// Only a top-level access table declares sources. Links, quoted examples,
+// fenced code and unrelated tables remain ordinary project instructions.
+function sourceMap(text) {
+  const tokens = Lexer.lex(text)
+  const tables = tokens.filter(token => token.type === "table" && token.header.some(cell => label(cell) === "bbq access"))
+  const legacy = tokens.some(token => token.type === "html" && /^<!-- \/?bbq:sources -->$/.test(token.raw.trim()))
+  if (tables.length + Number(legacy) > 1) throw new Error("Keep a single source map in BBQ.md.")
+  if (tables.length) return tableSources(tables[0])
+  if (legacy) {
+    const block = region(text, "sources")
+    return { sources: legacySources(block), before: text.slice(block.from, block.until) }
+  }
+  return { sources: [] }
+}
+
+export function readMap(text) {
+  return sourceMap(text).sources
+}
+
+function sourceTable(sources) {
+  if (!sources.length) return ""
+  const rows = ["| " + columns.join(" | ") + " |", "| --- | --- | --- |"]
+  for (const item of sources) {
+    const path = item.path.split("/").map(encodeURIComponent).join("/").replaceAll("(", "%28").replaceAll(")", "%29")
+    const audience = item.audience === "all" ? "All agents" : "BBQ only"
+    const access = item.access === "reference" ? "Read only" : item.pending ? "Create" : "Edit"
+    rows.push("| [" + titles[item.role] + "](" + path + ") | " + audience + " | " + access + " |")
+  }
+  return rows.join("\n")
+}
+
+export function writeMap(text, sources) {
+  const { before } = sourceMap(text)
+  const after = sourceTable(checkSources(sources))
+  const original = text || "# Product guidance\n"
+  const result = before ? editMarkdown(text, [{ before, after }]).text : after ? append(original, after) : original
+  if (readMap(result).length !== sources.length) throw new Error("Check that the source table is visible in BBQ.md.")
+  return result
+}
+
+const passage = z.string().max(20000).refine(text => text.trim() && !/\0|\r(?!\n)|<!--\s*\/?bbq:/i.test(text),
+  "Use ordinary Markdown without BBQ comments.").transform(text => text.replaceAll("\r\n", "\n"))
+export const lesson = z.object({ role, before: passage.optional(), after: passage }).strict()
+
+// Remove only matching, standalone comments from older releases. Leave
+// examples in code blocks, handwritten comments and the enclosed prose alone.
+export function stripLessonMarkers(text, role) {
+  if (!text.includes("<!-- bbq:" + role + ":")) return text
+  const comments = new Set(Lexer.lex(text).filter(token => token.type === "html").map(token => token.raw.trimEnd()))
+  for (const comment of comments) {
+    const match = comment.match(/^<!-- bbq:(principles|goals):([a-z0-9][a-z0-9-]{0,63}) -->$/)
+    if (!match || match[1] !== role) continue
+    const key = role + ":" + match[2]
+    if (!comments.has("<!-- /bbq:" + key + " -->")) continue
+    const { from, until, body } = region(text, key)
+    text = text.slice(0, from) + body.replace(/^\r?\n/, "").replace(/\r?\n$/, "") + text.slice(until)
+  }
+  return text
+}
+
+export function writeLessons(original, role, entries) {
+  const edits = entries.filter(entry => entry.before !== undefined)
+  let { text } = editMarkdown(original, edits)
+  const additions = new Set()
+  for (const entry of entries) {
+    if (entry.before !== undefined) continue
+    const addition = entry.after.replace(/^\n+|\n+$/g, "")
+    if (additions.has(addition)) throw new Error("Supply each new passage only once.")
+    additions.add(addition)
+    if (("\n" + text.replaceAll("\r\n", "\n") + "\n").includes("\n" + addition + "\n")) continue
+    text = append(text || "# " + titles[role] + "\n", addition)
+  }
+  return text === original ? original : stripLessonMarkers(text, role)
 }

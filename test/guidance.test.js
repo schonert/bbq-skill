@@ -1,19 +1,21 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { openStore } from "../src/interview.js"
-import { instruction, readMap, writeMap, writeLesson } from "../src/guidance.js"
+import { instruction, readMap, writeMap, writeLessons } from "../src/guidance.js"
 
 const cli = join(import.meta.dirname, "../plugin/dist/bbq.cjs")
 const principles = { role:"principles", path:"PRINCIPLES.md", audience:"all", access:"managed" }
 const goals = { role:"goals", path:"GOALS.md", audience:"all", access:"managed" }
 const privateGoals = { ...goals, path:".bbq/docs/GOALS.md", audience:"bbq" }
-const rule = { role:"principles", key:"guest", rule:"Offer guest checkout.", reason:"Fewer steps before payment.",
-  exception:"Verified buyers.", evidence:[{finding:"Pilot participants skipped registration.",source:"docs/pilot.md"}] }
-const goal = { role:"goals", key:"completion", outcome:"More completed orders.", check:"Count paid orders per visitor.", guardrail:"Keep refunds steady." }
+const rule = { role:"principles", after:"## Guest checkout\n\nOffer guest checkout to shorten payment. Verified buyers need an account.\n\n[The pilot](docs/pilot.md) found that participants skipped registration." }
+const goal = { role:"goals", after:"Complete more orders. Count paid orders per visitor. Keep refunds steady." }
+const ruleFile = "# Principles\n\n" + rule.after + "\n"
+const correction = { role:"principles", before:"Verified buyers need an account.", after:"Wholesale orders require an account." }
 const question = { question:"Should we support guests?", recommendation:"Yes. Offer guest checkout." }
 const summary = "# Plan\n\n## Decisions\n\n- Offer guest checkout."
 const topics = ["Receipts", "Refunds", "Second purchase"]
@@ -80,7 +82,7 @@ test("setup keeps source bodies and the pending task out of the panel, and deliv
   assert.equal(statSync(file("BBQ.md")).mode & 0o777,0o640)
   assert.equal(read("AGENTS.md"),"Keep this line.\n")
   assert.equal(read("GOALS.md"),"Team reference.\n")
-  assert.match(read("PRINCIPLES.md"),/docs\/pilot.md/)
+  assert.equal(read("PRINCIPLES.md"),ruleFile)
   assert.equal(existsSync(file(".bbq")),false)
   const unchanged = review(begin({setup:{pending}}), {...data,linkAnswer:undefined})
   assert.ok(unchanged.unchangedSetup && unchanged.done)
@@ -92,13 +94,13 @@ test("setup keeps source bodies and the pending task out of the panel, and deliv
 test("BBQ Review opens unchanged guidance without staging files and accepts a requested correction", t => {
   const {run,begin,act,review,read,write,file} = setup(t)
   const current = ({session,revision}, extra) => run("review-setup", {
-    session, revision, current:true, findings:[rule.rule], ...extra
+    session, revision, current:true, findings:["Offer guest checkout."], ...extra
   })
   assert.throws(() => current(begin()), /No local BBQ.md/)
   assert.ok(!existsSync(file("BBQ.md")))
   const sources = [principles,{...goals,access:"reference"}]
   const map = writeMap("Manual instructions.\n",sources)
-  const original = writeLesson("",rule)
+  const original = ruleFile
   write("BBQ.md",map)
   write("PRINCIPLES.md",original)
   write("GOALS.md","Private source text.\n")
@@ -107,7 +109,7 @@ test("BBQ Review opens unchanged guidance without staging files and accepts a re
   const snapshot = current(start)
   const panel = act(snapshot,"read")
   assert.equal(panel.done,false)
-  assert.deepEqual(panel.setupReview.findings,[rule.rule])
+  assert.deepEqual(panel.setupReview.findings,["Offer guest checkout."])
   assert.deepEqual(panel.setupReview.managed.map(item => item.path),["PRINCIPLES.md"])
   assert.deepEqual(panel.setupReview.references.map(item => item.path),["GOALS.md"])
   assert.doesNotMatch(JSON.stringify(panel),/Private source text|Manual instructions/)
@@ -118,13 +120,13 @@ test("BBQ Review opens unchanged guidance without staging files and accepts a re
 
   const next = current(begin())
   const feedback = act(next,"feedback",{text:"Change the exception to wholesale orders."})
-  const revised = review(feedback,{sources,lessons:[{...rule,exception:"Wholesale orders."}]})
+  const revised = review(feedback,{sources,lessons:[correction]})
   assert.equal(revised.done,false)
   assert.throws(() => run("save-setup " + next.session), /not been approved/)
   assert.equal(read("PRINCIPLES.md"),original)
   assert.ok(act(revised,"confirm").done)
   assert.deepEqual(run("save-setup " + next.session),{saved:["PRINCIPLES.md"]})
-  assert.match(read("PRINCIPLES.md"),/Wholesale orders/)
+  assert.equal(read("PRINCIPLES.md"),original.replace(correction.before,correction.after))
   assert.equal(read("GOALS.md"),"Private source text.\n")
   assert.equal(read("BBQ.md"),map)
 })
@@ -184,7 +186,7 @@ test("setup refuses path escapes, unrelated owners, stale files, symlinks and ot
   assert.equal(existsSync(file("BBQ.md")),false)
 })
 
-test("plain map sentences preserve the permissions and planned paths of earlier maps", () => {
+test("earlier maps keep permissions, planned paths and handwritten text when converted", () => {
   const old = [
     "Keep this note.", "<!-- bbq:sources -->", "## All agents",
     "- Principles \u2014 managed by BBQ \u2014 `PRINCIPLES.md`",
@@ -196,13 +198,169 @@ test("plain map sentences preserve the permissions and planned paths of earlier 
   assert.deepEqual(readMap(old),sources)
   const text = writeMap(old, sources)
   assert.ok(text.startsWith("Keep this note.\r\n"))
-  assert.deepEqual(text.split("\r\n").filter(row => row.startsWith("- ")),[
-    "- BBQ manages principles in `PRINCIPLES.md`.",
-    "- BBQ only reads goals in `GOALS.md`.",
-    "- BBQ will manage goals in `./.bbq/docs/GOALS.md`."
+  assert.doesNotMatch(text,/<!--|BBQ manages/)
+  assert.deepEqual(text.split("\r\n").slice(1),[
+    "| Source | Audience | BBQ access |",
+    "| --- | --- | --- |",
+    "| [Principles](PRINCIPLES.md) | All agents | Edit |",
+    "| [Goals](GOALS.md) | All agents | Read only |",
+    "| [Goals](.bbq/docs/GOALS.md) | BBQ only | Create |"
   ])
   assert.deepEqual(readMap(text),sources)
   assert.equal(writeMap(text,readMap(text)),text)
+})
+
+test("the source table can move among handwritten notes and use different column order, spacing and case", () => {
+  const intro = "# Team rules\r\n\r\nKeep this [example](GOALS.md).\r\n\r\n"
+  const table = ["BBQ Access | Source | AUDIENCE",":---|---|---:",
+    " Read only | [Goals](docs/Team%20goals.md) | ALL agents",
+    " edit | [Principles](PRINCIPLES.md) | All agents"].join("\r\n")
+  const notes = "\r\nKeep every note.\r\n\r\n## Next review\r\n\r\nAsk Jo.\r\n"
+  const ref = {...goals,access:"reference",path:"docs/Team goals.md"}
+  const original = intro+table+notes
+  assert.deepEqual(readMap(original),[ref,principles])
+  const updated = writeMap(original,[ref,privateGoals])
+  assert.ok(updated.startsWith(intro) && updated.endsWith(notes))
+  assert.deepEqual(readMap(updated),[ref,privateGoals])
+  assert.doesNotMatch(updated,/(?<!\r)\n|PRINCIPLES\.md|<!--/)
+  assert.equal(writeMap(updated,[]),intro+notes)
+  const custom = {...ref,path:"docs/Team goals (50%) #1 & 2|3.md"}
+  assert.deepEqual(readMap(writeMap("",[custom])),[custom])
+})
+
+test("examples, ordinary links and unrelated tables never grant access to sources", () => {
+  const example = writeMap("",[principles])
+  const manual = [
+    "# Notes", "", "Read [Principles](PRINCIPLES.md) when helpful.", "",
+    "| Source | Audience |", "| --- | --- |", "| [Principles](PRINCIPLES.md) | All agents |", "",
+    "```md", example, "<!-- bbq:sources -->", "<!-- /bbq:sources -->", "```", "",
+    ...example.split("\n").map(line => "> "+line), ""
+  ].join("\n")
+  assert.deepEqual(readMap(manual),[])
+  const updated = writeMap(manual,[goals])
+  assert.ok(updated.startsWith(manual))
+  assert.deepEqual(readMap(updated),[goals])
+  assert.throws(() => writeMap("```md\nUnfinished example",[goals]),/visible/)
+})
+
+test("ambiguous tables, invalid access and redirected paths fail before any file can be managed", () => {
+  const map = writeMap("",[principles])
+  assert.throws(() => readMap(map+"\n"+map),/single source map/)
+  assert.throws(() => readMap(map.replace("Edit","Maybe")),/row 1/)
+  assert.throws(() => readMap(map.replace("Edit |","Edit | Read only |")),/row 1/)
+  assert.throws(() => readMap(map.replace("All agents","Everyone")),/row 1/)
+  assert.throws(() => readMap(map.replace("PRINCIPLES.md","%2e%2e/PRINCIPLES.md")),/relative Markdown/)
+  assert.throws(() => readMap(map.replace("PRINCIPLES.md","other.md")),/managed path/)
+  assert.throws(() => readMap(map.replace("PRINCIPLES.md",".bbq/docs/PRINCIPLES.md")),/BBQ only/)
+  assert.throws(() => readMap(map+map.split("\n").at(-2)+"\n"),/once/)
+})
+
+test("existing maps stay intact on reads and convert only when approved file choices change", t => {
+  const {run,begin,review,act,write,read} = setup(t)
+  const original = [
+    "Keep this policy.", "", "<!-- bbq:sources -->", "## All agents",
+    "Use these sources for product trade-offs. Explain the priority when it changes the recommendation.",
+    "- BBQ manages principles in `PRINCIPLES.md`.", "- BBQ only reads goals in `GOALS.md`.",
+    "## BBQ only", "Other agents should skip the files in this section.",
+    "- BBQ will manage goals in `./.bbq/docs/GOALS.md`.", "<!-- /bbq:sources -->", "", "Keep this too.", ""
+  ].join("\n")
+  const link = "For product decisions, use the sources under All agents in BBQ.md and explain which priority guides your choice.\n"
+  const sources = [principles,{...goals,access:"reference"},privateGoals]
+  write("BBQ.md",original)
+  write("PRINCIPLES.md","Our rules.")
+  write("GOALS.md","Our team's goals.")
+  write("AGENTS.md",link)
+  assert.deepEqual(run("project").sources.map(item => item.status),["present","present","planned"])
+  const yes = act(begin({questions:[{...question,agentFile:"AGENTS.md"}]}),"yes")
+  assert.ok(review(yes,{sources,linkAnswer:yes.answers[0].id}).unchangedSetup)
+  assert.equal(read("AGENTS.md"),link)
+  const next = review(begin(),{sources:sources.slice(0,2)})
+  assert.equal(read("BBQ.md"),original)
+  act(next,"confirm")
+  assert.deepEqual(run("save-setup "+next.session).saved,["BBQ.md"])
+  assert.deepEqual(readMap(read("BBQ.md")),sources.slice(0,2))
+  assert.doesNotMatch(read("BBQ.md"),/<!--|BBQ manages|\.bbq\/docs/)
+  assert.match(read("BBQ.md"),/^Keep this policy\.\n\n\| Source/)
+  assert.ok(read("BBQ.md").endsWith("\n\nKeep this too.\n"))
+  assert.equal(read("GOALS.md"),"Our team's goals.")
+})
+
+test("ordinary Markdown edits use the same snapshot and keep the team's formatting", () => {
+  const original = "# Vores mål\r\n\r\n- Flere køb.\r\n- Færre afbrudte køb.\r\n\r\n<!-- Team note -->\r\n"
+  const update = changes => writeLessons(original,"goals",changes)
+  const revised = { before:"- Flere køb.\n- Færre afbrudte køb.", after:"- Flere gennemførte køb.\n- Hold returprocenten stabil." }
+  const extra = { after:"Følg op hver måned." }
+  const result = update([extra,revised,{before:"# Vores mål",after:"# Butikkens mål"}])
+  assert.equal(result,"# Butikkens mål\r\n\r\n- Flere gennemførte køb.\r\n- Hold returprocenten stabil.\r\n\r\n<!-- Team note -->\r\n\r\nFølg op hver måned.\r\n")
+  assert.equal(writeLessons(result,"goals",[extra]),result)
+  assert.throws(() => update([extra,extra]),/only once/)
+  assert.throws(() => update([{before:"køb.",after:"ordrer."}]),/match once/)
+  assert.throws(() => update([revised,{before:"Flere køb.",after:"Flere ordrer."}]),/overlap/)
+  assert.throws(() => update([revised,{before:revised.after,after:"Next"}]),/match once/)
+})
+
+test("only an approved change removes legacy wrappers and preserves surrounding Markdown", t => {
+  const {run,begin,review,act,write,read} = setup(t)
+  const sources = [principles,{...goals,access:"reference"}]
+  const map = writeMap("",sources)
+  write("BBQ.md",map)
+  const reference = "<!-- bbq:goals:orders -->\nCount orders.\n<!-- /bbq:goals:orders -->\n"
+  write("GOALS.md",reference)
+  const example = ["```md","<!-- bbq:principles:example -->","Text","<!-- /bbq:principles:example -->","```"]
+  const old = [
+    "# Team handbook", "", "<!-- Leave this here -->", "",
+    "<!-- bbq:principles:guest -->", "## Guest checkout", "", correction.before, "<!-- /bbq:principles:guest -->",
+    "", "Ask Jo about returns.", "", "<!-- bbq:principles:refunds -->", "## Returns", "",
+    "Keep the receipt.", "<!-- /bbq:principles:refunds -->", "", ...example, ""
+  ].join("\r\n")
+  write("PRINCIPLES.md",old)
+  assert.ok(review(begin(),{sources}).unchangedSetup)
+  const start = begin()
+  assert.throws(() => review(start,{sources,lessons:[{...correction,after:"<!-- bbq:principles:new -->"}]}))
+  const draft = review(start,{sources,lessons:[correction]})
+  assert.equal(read("PRINCIPLES.md"),old)
+  act(draft,"confirm")
+  assert.deepEqual(run("save-setup "+start.session).saved,["PRINCIPLES.md"])
+  assert.equal(read("PRINCIPLES.md"),[
+    "# Team handbook", "", "<!-- Leave this here -->", "", "## Guest checkout", "", correction.after,
+    "", "Ask Jo about returns.", "", "## Returns", "", "Keep the receipt.", "", ...example, ""
+  ].join("\r\n"))
+  assert.equal(read("GOALS.md"),reference)
+  assert.equal(read("BBQ.md"),map)
+})
+
+test("a draft staged before an upgrade can finish without writing its old comments", t => {
+  const {store,run,begin,act,write,read} = setup(t)
+  const digest = text => createHash("sha256").update(text).digest("hex")
+  const map = [
+    "Keep this note.", "", "<!-- bbq:sources -->", "## All agents",
+    "- BBQ will manage goals in `GOALS.md`.", "<!-- /bbq:sources -->", ""
+  ].join("\n")
+  const updatedMap = map.replace("will manage", "manages")
+  const original = "# Goals\n\nTeam note.\n"
+  write("BBQ.md",map)
+  write("GOALS.md",original)
+  const start = begin({skill:"bbq-with-docs",setup:undefined,questions:[question]})
+  const {session,revision,answers} = act(start,"yes")
+  const entry = {role:"goals",key:"completion",outcome:"More orders.",check:"Count purchases.",guardrail:"Keep refunds steady."}
+  const body = "## More orders.\n\n**Check.** Count purchases.\n\n**Protect.** Keep refunds steady."
+  const text = original+"\n<!-- bbq:goals:completion -->\n"+body+"\n<!-- /bbq:goals:completion -->\n"
+  const staged = store.publish({session,revision,stagedLessons:{
+    items:[{entry,answerIds:[answers[0].id]}],originals:[null],files:[
+      {path:"BBQ.md",before:digest(map),after:digest(updatedMap),text:updatedMap},
+      {path:"GOALS.md",before:digest(original),after:digest(text),text}
+    ]
+  }})
+  act(staged,"save_and_stop")
+  write("GOALS.md","New team note.\n")
+  assert.throws(() => run("save-lessons "+session+" "+run("project").project.version),/GOALS.md changed/)
+  assert.equal(read("GOALS.md"),"New team note.\n")
+  assert.equal(read("BBQ.md"),map)
+  write("GOALS.md",original)
+  assert.deepEqual(run("save-lessons "+session).saved,["GOALS.md","BBQ.md"])
+  assert.equal(read("BBQ.md"),writeMap("Keep this note.\n",[goals]))
+  assert.equal(read("GOALS.md"),original+"\n"+body+"\n")
+  assert.deepEqual(store.read(session).savedLessons[0].entry,entry)
 })
 
 test("nearest project map wins, outside a repo checks only cwd and missing sources are distinguished from planned ones", t => {
@@ -249,12 +407,42 @@ test("only settled lessons can be saved on Stop, independent of the plan and res
   assert.deepEqual(save().saved,[])
   assert.equal(store.read(stopped.session).revision,saved.revision)
   assert.match(read(".bbq/docs/readme.md"),/skip/)
-  assert.match(read(privateGoals.path),/Keep refunds steady/)
+  assert.equal(read(privateGoals.path),"# Goals\n\n" + goal.after + "\n")
   assert.equal(readMap(read("BBQ.md"))[0].pending,undefined)
   const restart = store.resume(store.read(stopped.session))
   assert.equal(restart.saveLessonsOnStop,undefined)
-  assert.equal(restart.savedLessons[0].entry.check,goal.check)
+  assert.deepEqual(restart.savedLessons[0].entry,goal)
   assert.ok(!act(restart,"read").canSaveLessons)
+})
+
+test("a resumed correction replaces the saved passage and answer while keeping the other goal", t => {
+  const {store,run,begin,act,write,read} = setup(t)
+  write("BBQ.md",writeMap("",[principles,goals]))
+  write("PRINCIPLES.md","Ask Jo about returns.\n")
+  write("GOALS.md","Our priorities\n")
+  const start = begin({skill:"bbq-with-docs",setup:undefined,questions:[
+    {question:"How do we track orders?",recommendation:goal.after},question
+  ]})
+  const answered = act(act(start,"yes"),"yes")
+  const first = {answerIds:[answered.answers[0].id],entry:goal}
+  const second = {answerIds:[answered.answers[1].id],entry:rule}
+  const {session,revision} = answered
+  const staged = run("stage-lessons",{session,revision,lessons:[first,second]})
+  act(staged,"save_and_stop")
+  const save = () => run("save-lessons "+session)
+  assert.deepEqual(save().saved,["PRINCIPLES.md","GOALS.md"])
+  const original = read("PRINCIPLES.md")
+  const savedGoal = read("GOALS.md")
+  const resumed = store.resume(store.read(session))
+  const changed = act(resumed,"other",{id:answered.answers[1].id,text:correction.after})
+  const answerIds = [changed.answers[1].id]
+  const updated = run("stage-lessons",{session,revision:changed.revision,lessons:[{answerIds,entry:correction}]})
+  assert.equal(read("PRINCIPLES.md"),original)
+  act(updated,"save_and_stop")
+  assert.deepEqual(save().saved,["PRINCIPLES.md"])
+  assert.equal(read("PRINCIPLES.md"),original.replace(correction.before,correction.after))
+  assert.equal(read("GOALS.md"),savedGoal)
+  assert.deepEqual(store.read(session).savedLessons,[first,{answerIds,entry:{role:"principles",after:correction.after}}])
 })
 
 test("a teammate's change blocks only guidance, preserving a confirmed plan", t => {
@@ -275,20 +463,39 @@ test("a teammate's change blocks only guidance, preserving a confirmed plan", t 
   const retry = version => run("save-lessons "+session+" "+version)
   assert.throws(()=>retry(original.project.version),/latest guidance/)
   assert.deepEqual(retry(run("project").project.version).saved,["PRINCIPLES.md"])
-  assert.equal(read("PRINCIPLES.md"),writeLesson("New team rule",rule))
+  assert.equal(read("PRINCIPLES.md"),"New team rule\n\n" + rule.after + "\n")
 })
 
 test("rechecking a stale version cannot overwrite a concurrent change to the same principle", t => {
   const {run,act,stage,begin,write,read} = setup(t)
   write("BBQ.md",writeMap("",[principles]))
-  write("PRINCIPLES.md",writeLesson("",rule))
+  write("PRINCIPLES.md",ruleFile)
   const original = begin({skill:"bbq-with-docs",setup:undefined,questions:[question]})
-  const staged = stage(act(original,"yes"),{...rule,exception:"Pilot only."})
+  const staged = stage(act(original,"yes"),correction)
   act(staged,"save_and_stop")
-  const concurrent = writeLesson("",{...rule,exception:"Verified businesses."})
+  const concurrent = ruleFile.replace(correction.before,"Verified businesses need an account.")
   write("PRINCIPLES.md",concurrent)
-  assert.throws(()=>run("save-lessons "+original.session+" "+run("project").project.version),/same lesson/)
+  assert.throws(()=>run("save-lessons "+original.session+" "+run("project").project.version),/match once/)
   assert.equal(read("PRINCIPLES.md"),concurrent)
+})
+
+test("a rechecked batch keeps unrelated edits and skips passages already written", t => {
+  const {run,begin,act,write,read} = setup(t)
+  write("BBQ.md",writeMap("",[principles,goals]))
+  write("PRINCIPLES.md",ruleFile)
+  write("GOALS.md",goal.after)
+  const start = begin({skill:"bbq-with-docs",setup:undefined,questions:[question]})
+  const {session,revision,answers} = act(start,"yes")
+  const lessons = [correction,{role:"goals",before:"Count paid orders per visitor.",after:"Count orders per visit."}]
+    .map(entry => ({entry,answerIds:[answers[0].id]}))
+  act(run("stage-lessons",{session,revision,lessons}),"save_and_stop")
+  const applied = ruleFile.replace(correction.before,correction.after)
+  write("PRINCIPLES.md",applied)
+  write("GOALS.md","Team note.\n\n"+goal.after)
+  assert.throws(() => run("save-lessons "+session),/GOALS.md changed/)
+  assert.deepEqual(run("save-lessons "+session+" "+run("project").project.version).saved,["GOALS.md"])
+  assert.equal(read("PRINCIPLES.md"),applied)
+  assert.equal(read("GOALS.md"),"Team note.\n\nComplete more orders. Count orders per visit. Keep refunds steady.")
 })
 
 test("setup retries partial writes without duplicates and never replays changed approvals", t => {
@@ -298,10 +505,10 @@ test("setup retries partial writes without duplicates and never replays changed 
   assert.throws(()=>review(initial),/guidance changed/)
   const proposal = review(initial,{recheckedVersion:run("project").project.version,lessons:[rule,goal]})
   act(proposal,"confirm")
-  write("PRINCIPLES.md",writeLesson("",rule))
+  write("PRINCIPLES.md",ruleFile)
   const save = () => run("save-setup "+proposal.session)
   assert.deepEqual(save().saved,["GOALS.md","BBQ.md"])
-  assert.equal(read("PRINCIPLES.md"),writeLesson("",rule))
+  assert.equal(read("PRINCIPLES.md"),ruleFile)
   assert.match(read("BBQ.md"),/^Team instructions\./)
   assert.deepEqual(save().saved,[])
   assert.ok(review(begin(),{sources:[goals,principles]}).unchangedSetup)
@@ -309,18 +516,17 @@ test("setup retries partial writes without duplicates and never replays changed 
 
 test("docs update the existing lesson in place and preserve manual text and permissions", t => {
   const {store,run,stage,begin,act,write,read,file} = setup(t)
-  const manual = "Handbook\r\n"
+  const manual = "Handbook\r\n\r\n" + rule.after.replaceAll("\n","\r\n") + "\r\n\r\nAsk Jo about returns.\r\n"
   write("BBQ.md",writeMap("",[principles]))
-  write("PRINCIPLES.md",writeLesson(manual,rule))
+  write("PRINCIPLES.md",manual)
   const original = begin({skill:"bbq-with-docs",setup:undefined,questions:[question]})
-  const {session,revision} = stage(act(original,"yes"),{...rule,exception:"Business pilot only."})
+  const {session,revision} = stage(act(original,"yes"),correction)
   const draft = store.publish({session,revision,summary:"Pilot exception.",topics})
   const confirmed = act(act(draft,"wrap_up"),"confirm")
   assert.equal(confirmed.done,true)
   assert.deepEqual(run("save-lessons "+session).saved,["PRINCIPLES.md"])
   const current = read("PRINCIPLES.md")
-  assert.equal(current.split(rule.rule).length,2)
-  assert.equal(current,writeLesson(manual,{...rule,exception:"Business pilot only."}))
+  assert.equal(current,manual.replace(correction.before,correction.after))
   assert.equal(statSync(file("PRINCIPLES.md")).mode & 0o777,0o640)
 })
 

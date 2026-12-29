@@ -52,19 +52,21 @@ To see the current principles, goals, evidence and file choices at any time, cho
 
 Each source has an audience and a separate choice of who maintains it. BBQ proposes `PRINCIPLES.md` and `GOALS.md` beside the local `BBQ.md`. If you want to keep control of an existing file, BBQ can use it as a reference. You can then opt for a shared file under `docs/`, a BBQ-only file under `.bbq/docs/` or no managed file for that subject. Files appear when there’s content to save. A planned path in the map can exist before the file.
 
-An example map on disk after a team chooses to maintain its own goals document looks like this.
+This team maintains its own goals and keeps a separate goals file for BBQ interviews.
 
 ```md
-<!-- BBQ.md -->
-## All agents
-- BBQ manages principles in `PRINCIPLES.md`.
-- BBQ only reads goals in `GOALS.md`.
-
-## BBQ only
-- BBQ manages goals in `./.bbq/docs/GOALS.md`.
+| Source | Audience | BBQ access |
+| --- | --- | --- |
+| [Principles](PRINCIPLES.md) | All agents | Edit |
+| [Goals](GOALS.md) | All agents | Read only |
+| [Goals](.bbq/docs/GOALS.md) | BBQ only | Edit |
 ```
 
-Setup adds markers around the map and managed entries. Keep handwritten instructions outside those markers. Ordinary interviews follow the nearest map and flag broken links. Revisit sources with the chat command when you move a file.
+Write your own instructions above or below the table. Links in those notes give BBQ no permission to edit files. In the table, **Read only** keeps a file under your control. **Create** means BBQ will create the file with its first approved entry, then change the cell to **Edit**. If an established file goes missing, BBQ flags it. Run setup again to change paths or permissions.
+
+Older maps still work. BBQ converts them to a table the next time it saves a change to the map.
+
+Edit `PRINCIPLES.md` and `GOALS.md` as ordinary Markdown. Choose your own headings, paragraphs or lists. BBQ updates a passage only when it can find a single match. When an approved change updates an older file, BBQ removes the paired comments it used to put around entries.
 
 An optional separate question shows the sentence to add to `AGENTS.md` or `CLAUDE.md` so regular coding requests can use shared guidance. BBQ-only files belong in Git, too. The map and `.bbq/docs/readme.md` ask other agents to skip those files. Anyone with repository access can still read them. Keep secrets out.
 

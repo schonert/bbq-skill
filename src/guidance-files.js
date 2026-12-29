@@ -3,7 +3,7 @@ import { lstatSync, realpathSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { z } from "zod"
 import { readMarkdown, writeMarkdown } from "./markdown-files.js"
-import { advisory, append, checkSources, ignore, instruction, lesson, lessonBody, readMap, source, writeLesson, writeMap } from "./guidance.js"
+import { advisory, append, checkSources, hasInstruction, ignore, instruction, lesson, readMap, source, stripLessonMarkers, writeLessons, writeMap } from "./guidance.js"
 import { planPath } from "./plans.js"
 
 const map = "BBQ.md"
@@ -95,22 +95,24 @@ function draft(directory) {
   return { open, finish }
 }
 
-function applyLessons(open, sources, entries) {
-  const keys = new Set()
-  const originals = []
-  for (const entry of entries) {
-    const key = entry.role + ":" + entry.key
-    if (keys.has(key)) throw new Error("Supply one current version of " + key)
-    keys.add(key)
-    const target = sources.find(item => item.role === entry.role && item.access === "managed")
-    if (!target) throw new Error("No managed destination for " + entry.role)
+function applyLessons(open, sources, entries, previous) {
+  for (const [role, changes] of Map.groupBy(entries, entry => entry.role)) {
+    const target = sources.find(item => item.role === role && item.access === "managed")
+    if (!target) throw new Error("No managed destination for " + role)
     const file = open(target.path)
     if (file.text === undefined && !target.pending) throw new Error("Restore the missing source " + target.path + " before writing.")
-    originals.push(digest(lessonBody(file.text ?? "", entry)))
-    file.text = writeLesson(file.text ?? "", entry)
+    // A previous attempt may already have written this file. Otherwise the
+    // exact original passages must still match, even on a rechecked retry.
+    const saved = previous?.files.find(item => item.path === target.path)
+    if (saved?.after !== file.before) {
+      try {
+        file.text = writeLessons(file.text ?? "", role, changes)
+      } catch (error) {
+        throw new Error(target.path + " " + error.message, { cause: error })
+      }
+    }
     delete target.pending
   }
-  return originals
 }
 
 function addAdvisory(open, sources) {
@@ -168,7 +170,7 @@ function prepareSetup(state, input, context) {
     if (approved?.id !== linkAnswer || approved.kind !== "yes") throw new Error("Accept the separate agent instruction before adding it.")
     if (ignored.has(approved.agentFile.toLowerCase())) throw new Error("The approved instruction targets an excluded file.")
     const file = open(approved.agentFile)
-    if (!file.text?.includes(instruction)) {
+    if (!hasInstruction(file.text)) {
       file.text = append(file.text ?? "", instruction)
       review.instruction = { path: file.path, sentence: instruction }
     }
@@ -189,15 +191,11 @@ function prepareLessons(context, items, previous) {
   }
   const sources = context.sources
   const pending = sources.filter(item => item.pending)
-  const originals = applyLessons(open, sources, items.map(item => item.entry))
-  if (previous && originals.some((value, i) => value !== previous.originals[i] &&
-    value !== digest(lessonBody(writeLesson("", items[i].entry), items[i].entry)))) {
-    throw new Error("A teammate changed the same lesson. Reconcile the rule before saving it.")
-  }
+  applyLessons(open, sources, items.map(item => item.entry), previous)
   if (pending.some(item => !item.pending)) main.text = writeMap(main.text, sources)
   if (pending.some(item => !item.pending && item.audience === "bbq")) addAdvisory(open, sources)
   const files = finish()
-  return files && { files, items, originals }
+  return files && { files, items }
 }
 
 // Both operations are local. Only settled answers can back an automatic
@@ -226,10 +224,22 @@ export function prepareGuidance(store, input, setup) {
   return store.publish({ ...stamp, stagedLessons })
 }
 
+// A session may have staged the complete file with an older build. Apply the
+// same cleanup to that approved draft without touching unchanged references.
+function plainDraft(file) {
+  if (!file.text) return file
+  const match = file.path.match(/(?:^|\/)(PRINCIPLES|GOALS)\.md$/)
+  let text = file.text
+  if (file.path === map && text.includes("<!-- bbq:sources -->")) text = writeMap(text, readMap(text))
+  else if (match) text = stripLessonMarkers(text, match[1].toLowerCase())
+  if (text === file.text) return file
+  return { ...file, text, after: digest(text), legacyAfter: file.after }
+}
+
 function checkFile(directory, file) {
   const current = readMarkdown(directory, file.path)
   const version = digest(current?.markdown)
-  if (version === file.after) return
+  if (version === file.after || version === file.legacyAfter) return
   if (file.before !== version) throw new Error(file.path + " changed. Preserve the edit and recheck the unsaved guidance.")
   return current
 }
@@ -244,10 +254,14 @@ export function saveGuidance(state, setup, recheckedVersion) {
   if (!setup && recheckedVersion && state.lessons) {
     const context = workspace()
     if (context.project.version !== recheckedVersion) throw new Error("Check the latest guidance before retrying.")
-    const updated = prepareLessons(context, state.lessons.items, state.lessons)
-    state.lessons.files = updated?.files ?? []
+    // Older batches have hashes instead of exact passages. They can still
+    // deliver their approved files, but cannot reapply edits to changed text.
+    if (!state.lessons.originals) {
+      const updated = prepareLessons(context, state.lessons.items, state.lessons)
+      state.lessons.files = updated?.files ?? []
+    }
   }
-  const files = setup ? state.setupBatch : state.lessons?.files
+  const files = (setup ? state.setupBatch : state.lessons?.files)?.map(plainDraft)
   if (!files) {
     if (!setup || !state.setup.pending) return { saved: [] }
     const pending = state.setup.pending
@@ -269,18 +283,26 @@ export function saveGuidance(state, setup, recheckedVersion) {
     if (saved.length) throw new Error("Saved " + saved.join(", ") + ". " + error.message)
     throw error
   }
-  state.project = project().project
+  const current = workspace()
+  state.project = current.project
   if (setup) {
     delete state.setupBatch
     const pending = state.setup.pending
     delete state.setup.pending
     return { saved, pending }
   }
-  const byKey = new Map()
-  for (const item of [...(state.savedLessons ?? []), ...state.lessons.items]) {
-    byKey.set(item.entry.role + ":" + item.entry.key, item)
-  }
-  state.savedLessons = [...byKey.values()]
+  // On resume keep receipts for earlier, still-current decisions. A corrected
+  // answer or a replaced passage must not survive as a second saved rule.
+  const latest = state.lessons.items
+  const prior = (state.savedLessons ?? []).filter(({ entry, answerIds }) => {
+    if (!answerIds.every(id => state.answers.some(answer => answer.id === id))) return false
+    const target = current.sources.find(item => item.role === entry.role && item.access === "managed")
+    if (!target || !entry.after) return false
+    const text = current.open(target.path).text?.replaceAll("\r\n", "\n")
+    return text?.includes(entry.after) && !latest.some(({ entry: change }) =>
+      change.role === entry.role && (change.before?.includes(entry.after) || change.after === entry.after))
+  })
+  state.savedLessons = [...prior, ...latest.map(({ answerIds, entry: { before, ...entry } }) => ({ answerIds, entry }))]
   delete state.lessons
   delete state.saveLessonsOnStop
   return { saved }

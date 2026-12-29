@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `BBQ.md` now lists sources, audiences and edit permissions in one Markdown table. Older maps still work and convert when BBQ saves a change to the map.
+- BBQ now writes principles and goals as ordinary Markdown. It updates matching passages in place and removes old tracking comments when it saves a change to that file.
+- Interviewers check whose observations support a claim and explain what to protect alongside the recommended measure.
+
 ## 0.20.0
 
 - Added `bbq-setup` and `bbq-review` to the skill picker. Review shows the project's current principles, goals and files even when nothing has changed.

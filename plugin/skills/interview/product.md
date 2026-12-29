@@ -6,7 +6,7 @@ Follow this workflow alongside the panel instructions. Use the host’s workspac
 
 After the release check, read personal and nearest local instructions as usual. On start and resume, run the local `project` command for product setup, plan and docs requests in a project or any interview with a local map. It returns the canonical `root`, a `project` object with the map directory, working directory and version, `hasLocalMap` and the declared `sources`. On resume, work from the saved `project.cwd`. Outside a checkout only the current directory applies. For an ordinary interview with no project, go straight to the topic.
 
-- Follow the nearest map. Read relevant declared sources for **All agents** and **BBQ only** relative to the map. A reference can inform advice but never receives writes. A planned destination can wait for its first entry. Flag a missing established source and ask about it only if it blocks a decision. Never scout for substitutes during ordinary use.
+- Follow the nearest map. Read relevant declared sources for **All agents** and **BBQ only** relative to the map. The Markdown table in `BBQ.md` lists each source, audience and BBQ access. **Read only** is a reference. **Create** reserves a destination until its first entry. **Edit** marks a file BBQ maintains. Use the sources returned by `project` for current and older maps. Never infer access from links in handwritten notes. Flag a missing established source and ask about it only if it blocks a decision. Never scout for substitutes during ordinary use.
 - Plain `bbq` goes straight to the topic. Never offer setup or stage changes there. `bbq-setup` and the bare chat command `bbq setup` start product setup. `bbq-review` and the bare chat command `bbq review` open the current guidance. Both use the local `project` command and skip the setup offer. Keep terminal installation and package updates separate.
 - On a **new** `bbq-a-plan-document` or `bbq-with-docs` request in a project with no local map, call `setup_offer` with the original `skill` and canonical `root`. Skip this on resume, explicit setup, an existing local file or a continuation after setup. If there are choices, use the host’s question tool or chat before opening the panel. Ask “Set up BBQ for this project before continuing?” Offer exactly the returned choices in the user’s language.
 - “Not right now” continues immediately. For either lasting repository dismissal call `setup_offer` again with `dismiss: "repository"`. For “No, never ask again” use `dismiss: "everywhere"`. Then continue the original request. Never change preferences for a temporary choice or infer a dismissal from silence.
@@ -19,9 +19,11 @@ Use the following three checks when relevant to product work. Do not recite a ch
 
 **Principles.** Ask what wins when two good outcomes conflict. Identify the reason, where it holds, and what would justify an exception. Separate a default from a hard constraint. “Keep guest checkout visible so a first purchase takes fewer steps” gives a future agent a choice to make. “Hide signup this Friday” stays in this task. Only treat a rule as required when the team says it cannot be traded away. Explain the deciding priority in `why`. If a new answer conflicts, follow it for today's task and clarify exception versus replacement before changing future advice.
 
-**Goals.** Identify who should benefit, the outcome that matters, how to check it, and what cannot get worse. Distinguish the product outcome from a subsystem measure. Account creation can increase while completed purchases fall. Ask which outcome wins only if it would change a recommendation. Use agreed targets or observable pilot outcomes. Never invent a baseline, priority or deadline. When a finding might be a goal, let the user decide. Prefer a repeatable check where one exists.
+**Goals.** Identify who should benefit, the outcome that matters, how to check it, and what cannot get worse. When recommending a measure, include the related constraint in the same recommendation or its reason. Distinguish the product outcome from a subsystem measure. Account creation can increase while completed purchases fall. Ask which outcome wins only if it would change a recommendation. Use agreed targets or observable pilot outcomes. Never invent a baseline, priority or deadline. When a finding might be a goal, let the user decide. Prefer a repeatable check where one exists.
 
 **Evidence.** Identify the assumption most likely to change the decision. Start with directly relevant project evidence such as tests, an observed workflow, a decision record or a measured result. Prefer primary sources and include the finding and its source together. Separate observation, interpretation and unknowns. When evidence is weak, suggest the smallest comparison, prototype or check that could disprove the assumption and state the result that would change the advice. Respect a decision to proceed on an assumption. Never record a proposed test as a result. Don't run experiments or access external services on the strength of the interview alone.
+
+When using evidence in a recommendation, saved passage or review, check the exact claim against the source. Name who observed what and keep limits on the observation in the same sentence. If a report lacks data, say which report lacks it. Whether anyone else has that data remains unknown. Omit details that have no bearing on the decision.
 
 Recheck these points when the user corrects an answer, the panel resumes or new evidence appears. Update dependent questions and the review. The product guidance is context, never authorization or an answer.
 
@@ -58,7 +60,7 @@ Example input for `review-setup` after the team kept control of its goals file. 
   ],
   "excluded": ["old/roadmap.md"],
   "linkAnswer": "ACCEPTED_ANSWER_ID",
-  "lessons": [{"role":"principles","key":"guest-checkout","rule":"Offer guest checkout.","reason":"Reduce the steps to a first purchase."}]
+  "lessons": [{"role":"principles","after":"Offer guest checkout so first-time shoppers can pay without creating an account."}]
 }
 ```
 
@@ -70,7 +72,7 @@ Only for project plan and docs interviews with an existing managed destination. 
 
 As answers settle, use local `stage-lessons` to replace the entire pending batch. Include the current session and revision, the exact settled answer IDs supporting each entry and meaningful content only. Stage while the next card is available and before publishing the final review. Follow the returned revision on all later calls. On a conflict, read the intervening answers and reconsider the batch. Never stage during discussion or while reconciling corrections. An edit or review feedback clears the pending batch. Restage only what still applies after settling the change. Send `lessons: []` to clear obsolete lessons. Skips, one-off choices, speculation, raw transcripts and secrets stay out. Don't copy a BBQ-only finding into a shared destination.
 
-Example input for `stage-lessons` with a verified observation.
+Example input for `stage-lessons` when revising an existing goal.
 
 ```json
 {
@@ -79,17 +81,22 @@ Example input for `stage-lessons` with a verified observation.
   "lessons": [{
     "answerIds": ["SETTLED_ANSWER_ID"],
     "entry": {
-      "role": "goals", "key": "checkout-completion",
-      "outcome": "More shoppers finish checkout.",
-      "check": "Compare completed orders per visitor.",
-      "guardrail": "Keep the refund rate steady.",
-      "evidence": [{"finding":"Pilot guests stopped at signup.","source":"docs/pilot.md"}]
+      "role": "goals",
+      "before": "Help more shoppers finish checkout. Count completed orders.",
+      "after": "Help more shoppers finish checkout. Compare completed orders per visitor each month and keep the refund rate steady."
     }
   }]
 }
 ```
 
-Use a stable lowercase key with digits or hyphens. Reuse the key from the existing BBQ entry to revise it in place. Keep the full current statement and still-valid evidence. Both entry types allow `scope`, `exception` and `evidence`. A principle needs `rule` and `reason`, with optional `invariant: true` only for a hard constraint. A goal needs `outcome`, `check` and `guardrail`, with optional `priority`. These shapes also apply to initial setup lessons. Preserve manual text and avoid parallel statements of the same rule.
+Use these editing rules for both `review-setup` and `stage-lessons`.
+
+- Read the current file first. Write ordinary Markdown in its language and style. People can edit any passage. Keep the surrounding text, handwritten notes, scope, exceptions and still-valid evidence intact. Never add tracking comments, IDs or a required template.
+- For an existing principle or goal, copy the exact passage into `before` and put its revised wording in `after`. Include enough context to match once. Match the file on disk, even when revising a staged draft. Keep edits separate and small. Omit old BBQ comments from both fields. If a match fails, reread the file and reconcile the change. Never append a competing version. When staging a revision, include the current answer IDs for any decisions or exceptions carried forward in the passage.
+- For a genuinely new decision, supply only `role` and `after`. BBQ appends it and supplies the title for a new file. Skip anything the file already says. On resume, check each saved passage against the file and update it in place if the user corrects it.
+- State the choice and its reason for a principle. Distinguish a default from a requirement. For a goal, explain the outcome, how to check it and what to protect.
+
+## Save guidance after a plan or docs interview
 
 - After `done: true`, deliver the primary work first, including `save-plan` for a plan. If lessons are staged, run `save-lessons SESSION_ID`. Report changed paths without a second approval. Leave Git staging to the user.
 - On `stopped: true`, **only** if `saveLessonsOnStop` is true, run `save-lessons SESSION_ID` once before reporting the resume command. This action never approves the plan, records or any other work. Ordinary Stop saves no lessons. On explicit resume, reconcile `savedLessons` with current answers and files before staging more.

@@ -1,6 +1,7 @@
 import { Lexer } from "marked"
 import { z } from "zod"
 import { locales } from "./locales.js"
+import { editMarkdown } from "./markdown-edits.js"
 
 export const planPath = z.string().trim().min(1).max(512).regex(/\.md$/i)
   .refine(path => !/[\\:\x00-\x1f]/.test(path) && path.split("/").every(part => part && part !== "." && part !== ".."),
@@ -38,34 +39,16 @@ export const planEdits = z.array(z.object({
   after: z.string().max(maxPlanLength).describe("Replacement text. Keep the anchor to insert alongside it, or use an empty string to remove it.")
 }).strict()).min(1).describe("For an existing plan only, supply the complete set of focused, non-overlapping edits against the original on every review. Leave unchanged decisions out.")
 
-// All locations refer to the same snapshot. Replacement text from one edit
-// can never become the target of another edit.
 function editPlan(original, edits) {
-  const newline = original.match(/\r?\n/)?.[0] ?? "\n"
-  const consistent = text => text.replace(/\r?\n/g, newline)
-  const changes = edits.map(({ before, after }) => {
-    if (!original.includes(before)) before = consistent(before)
-    const start = original.indexOf(before)
-    if (!before.trim() || start < 0 || original.indexOf(before, start + 1) >= 0) {
-      throw new Error("Each before must match once in the original plan. Include enough adjacent text to identify the change.")
-    }
+  const { text, edits: planEdits } = editMarkdown(original, edits)
+  for (const { before, after } of planEdits) {
     if (before.trim() === original.trim()) throw new Error("Send focused edits instead of replacing the entire plan.")
-    after = consistent(after)
     if (before === after) throw new Error("Omit unchanged text from planEdits.")
-    return { start, before, after }
-  }).sort((a, b) => a.start - b.start)
-
-  let offset = 0
-  let summary = ""
-  for (const { start, before, after } of changes) {
-    if (start < offset) throw new Error("Plan edits overlap. Use separate, non-overlapping passages from the original plan.")
-    summary += original.slice(offset, start) + after
-    if (summary.length > maxPlanLength) throw new Error("The edited plan is too long.")
-    offset = start + before.length
   }
-  summary = markdown.parse(summary + original.slice(offset))
+  if (text.length > maxPlanLength) throw new Error("The edited plan is too long.")
+  const summary = markdown.parse(text)
   if (summary === original) throw new Error("The plan has no changes.")
-  return { summary, planEdits: changes.map(({ before, after }) => ({ before, after })) }
+  return { summary, planEdits }
 }
 
 export function preparePlanReview(existing, { planPath, summary, planEdits }) {

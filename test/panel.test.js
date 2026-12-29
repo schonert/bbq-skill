@@ -2511,7 +2511,7 @@ test("BBQ Review opens directly on the current guidance and closes without a set
   const run = (name,input) => JSON.parse(execFileSync(process.execPath,[join(dist,"bbq.cjs"),name], {
     cwd:dir,env:{BBQ_DATA:dir},input:JSON.stringify(input)
   }))
-  writeFileSync(join(dir,"BBQ.md"),"<!-- bbq:sources -->\n## All agents\n- BBQ only reads goals in `GOALS.md`.\n<!-- /bbq:sources -->\n")
+  writeFileSync(join(dir,"BBQ.md"),"| Source | Audience | BBQ access |\n| --- | --- | --- |\n| [Goals](GOALS.md) | All agents | Read only |\n")
   const {project} = run("project")
   const {session,revision} = (await client.callTool({name:"start_interview",arguments:{
     project,setup:{},skill:"bbq",title:"Product guidance",questions:[]

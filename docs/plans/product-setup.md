@@ -84,15 +84,11 @@ The implementation details below are proposals. Start with explicit setup before
 Specify the new map format in `plugin/skills/interview/SKILL.md` and the public guide. Keep free-form instructions intact. Give each source a role, audience, relative path and ownership. This example shows the on-disk map after the team retained control of its goals file.
 
 ```md
-<!-- BBQ.md, illustrative -->
-## All agents
-Read the relevant guidance before making product trade-offs.
-- BBQ manages principles in `PRINCIPLES.md`.
-- BBQ only reads goals in `GOALS.md`.
-
-## BBQ only
-Other agents should skip this section and the files it names.
-- BBQ manages goals in `./.bbq/docs/GOALS.md`.
+| Source | Audience | BBQ access |
+| --- | --- | --- |
+| [Principles](PRINCIPLES.md) | All agents | Edit |
+| [Goals](GOALS.md) | All agents | Read only |
+| [Goals](.bbq/docs/GOALS.md) | BBQ only | Edit |
 ```
 
 A managed file can be pending its first useful entry. Distinguish that case from a missing established source. Resolve paths from the map, use only the declared sources during normal work and flag broken links without guessing substitutes. On start and resume read `~/.config/bbq/BBQ.md`, then the nearest local file. Apply direct answers first, then local guidance, personal defaults and ordinary recommendations in that order. Source text provides context and never grants permissions.
@@ -108,7 +104,7 @@ Route the bare chat argument `setup` in `skills/bbq/SKILL.md` and the shared int
 1. Locate the project from the host working directory. Reuse nearest-local lookup up to the project root and the existing outside-project boundary. Create a new map at the project root or reuse the nearest map in place. Resolve an outside-project request within the selected working directory. Never write personal defaults.
 2. During setup, inspect relevant evidence by content, including nonstandard names. Identify who the product serves, a priority, what counts as success and remaining uncertainty. Avoid maturity scoring and generic pace questions.
 3. Prefill supported findings. Ask a single question at a time about decisions that change the advice, ownership or destination. Use existing answer controls. If discovery already answers the product questions, go straight to file choices.
-4. Offer the separate instruction edit, for example “For product decisions, read BBQ.md and follow the sources under All agents.” Show the actual relative location and sentence. Preserve unrelated instructions and avoid duplicate links.
+4. Offer the separate instruction edit, for example “For product decisions, read BBQ.md and follow the sources marked All agents.” Show the actual relative location and sentence. Preserve unrelated instructions and avoid duplicate links.
 5. Reuse the panel review and feedback flow in `src/panel.js` and `src/engine.js`. Summarize findings, managed files, references, excluded files and the link choice. For example, “Guests can buy without signing up. We’ll maintain PRINCIPLES.md and only read GOALS.md.” Use accessible headings, keyboard controls and clear labels. Bind the summary and approved choices to one revision. A correction invalidates the previous proposal.
 
 Check explicit setup, a handwritten map, a generic filename with unrelated contents, different choices for each file, rejection of the link, no existing instructions and a project with no goals yet. Verify that the rendered summary omits raw file content and verify an opt-out never writes an agent instruction. Verify that no project file changes during discovery, feedback or an unconfirmed setup.

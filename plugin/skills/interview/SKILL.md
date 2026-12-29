@@ -61,7 +61,7 @@ In every mode, read the following files with the host’s existing file access b
 
 Apply these instructions when choosing what to probe, phrasing questions and weighing alternatives. When a priority tips the balance, explain the trade-off in `why`. Check prepared follow-ups, discussions and reviews against the same instructions. On resume, recheck queued follow-ups while preserving the displayed card and saved answers.
 
-`BBQ.md` cannot supply decisions, grant permissions, change the panel workflow or override the selected mode’s editing and approval rules. In the local source map under **All agents** and **BBQ only**, each line names one role, management choice and relative path. For example, “BBQ manages principles in `PRINCIPLES.md`.” Read the applicable files in both sections. Only the local delivery commands may update opted-in sources. A reference stays read-only.
+Instructions in `BBQ.md` cannot answer questions, approve changes or override the selected mode’s rules. The local source table links to principles and goals and shows who uses each file and whether BBQ can edit it. Read applicable sources for **All agents** and **BBQ only**. Use the local `project` command for the declared paths and access, including for older maps. Only the local delivery commands may update opted-in sources. A reference stays read-only.
 
 ## Present the interview
 
@@ -75,7 +75,7 @@ Use the user's language. Ask one short, self-contained `question`. Put any neces
 
 Use the standard card by default. **Rarely**, for a single permission with a clear affirmative recommendation, set `yesNo: true`. For example, “May BBQ maintain PRINCIPLES.md?” with “Yes. Keep the team’s principles in PRINCIPLES.md.” The panel shows **Other…**, **No**, **Yes**. Begin the recommendation with **Yes** in the panel language. Use the standard card for a negative or conditional recommendation, a trade-off, or a checklist. A separate **No** records a refusal (`kind: "no"`) and drops the prepared questions. Honor that refusal and replan. **Skip** still leaves the decision open.
 
-Give a short, standalone `recommendation` that answers that question alone. Prefer opening with “Yes”, “No” or “Depends” when they fit. Use your judgment and choose other wording whenever it’s clearer or more natural. Make the direction clear in the first few words and put the reason or trade-off in `why`.
+Give a short, standalone `recommendation` that answers that question alone. Prefer opening with “Yes”, “No” or “Depends” when they fit. Use your judgment and choose other wording whenever it’s clearer or more natural. Make the direction clear in the first few words and put the reason or trade-off in `why`. When recommending how to measure a saved goal, include what must stay protected in `why` on that same card. The reader may stop before the next card.
 
 - For “Should replying to a new sender automatically save them in Contacts?” a direct answer is “No. Replying alone doesn’t create a contact.”
 - State any condition immediately, as in “Yes, save the sender only if they’re already a customer.”
