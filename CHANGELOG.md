@@ -6,9 +6,10 @@
 - BBQ now writes principles and goals as ordinary Markdown. It updates matching passages in place and removes old tracking comments when it saves a change to that file.
 - After you correct an answer, BBQ can keep later decisions that still apply and prepare the revised guidance without asking another question.
 - Interviewers check whose observations support a claim and explain what to protect alongside the recommended measure.
-- The internal `$a2a` skill and `a2a` agent evaluate interviews and saved work across sessions.
+- The internal `$a2a` skill and `a2a` agent evaluate interviews and saved work across sessions. Run the scripted UI tests with `npm run test:e2e`.
 - Added resumable workshop interviews to test which decisions BBQ remembers. Check permanent rules, one-off exceptions, skipped suggestions and corrections before and after saving.
 - A2A now uses a private MCP client to submit answers and wait for the next question without launching a browser. It records proposals and files before each submission and after delivery for the coordinator to review.
+- The mobile discussion test waits for the embedded panel to finish resizing before checking the reply field.
 
 ## 0.20.0
 

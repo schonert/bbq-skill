@@ -51,6 +51,7 @@
     "skills:check": "node scripts/update-skills.mjs",
     "pack:release": "npm run bundle && npm pack",
     "pack:standalone": "npm run bundle && node scripts/build-standalone.mjs",
+    "test:e2e": "npm run bundle && node --test test/e2e.test.js test/panel.test.js",
     "test:standalone": "node --test test/standalone.mjs",
     "test:macos": "node --test test/macos.mjs",
     "setup": "npm run bundle && node setup.mjs",

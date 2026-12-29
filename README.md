@@ -238,6 +238,10 @@ npm test
 
 The tests rebuild the plugin and exercise the session store, MCP tools, panel, browser fallback and setup using temporary data. Use `npm run bundle` to rebuild without installing. For panel changes, refresh the browser tab after rebuilding. For server changes, restart `serve` and open the new link.
 
+Run `npm run test:e2e` for the scripted Playwright UI tests. To evaluate how agents handle interviews and use saved guidance across sessions, use the [A2A skill](.agents/skills/a2a/SKILL.md) in this checkout. The A2A runner talks to the local build over MCP without launching a browser. `$a2a list` shows the scenarios and `$a2a setup` runs the setup scenario.
+
+After building the bundle, run `node --test test/benchmark-panels.mjs` to compare Chromium and MCP on the same six cards. It times opening the panel, accepting five recommendations and stopping. Project creation and agent reasoning are excluded.
+
 Use `npm run pack:standalone` on a supported platform, then `npm run test:standalone`. The build verifies the pinned [Thinpack](https://github.com/thinpack-js/thinpack.js) compiler and packs the local MCP server, panel, installer and skill files into `release/bbq`. Set `THINPACK_ARCHIVE` to the matching compiler archive to reuse a local copy. The standalone tests use a temporary home and simulated GitHub downloads.
 
 On Ubuntu x64 with Go 1.26, `llvm-lipo`, `zip` and `unzip` on PATH, run `npm run pack:standalone -- --with-macos` to also build both Mac executables and the universal ZIP. The build verifies the Mac link kits against the pinned checksums. Thinpack reads its own file at startup, so each half of the universal launcher carries an intact native executable. Run `npm run test:macos` to check the contents of both halves and exercise the launcher with the Linux executable.

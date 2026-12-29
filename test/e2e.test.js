@@ -1,0 +1,343 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { chromium, webkit } from "playwright"
+import { browserRun } from "./browser-run.js"
+import { startTask, createRun, pausedTask, prepare, tasks, bundle } from "./scenario.js"
+
+const browserType = { chromium, webkit }[process.env.BBQ_BROWSER ?? "chromium"]
+
+test("the interviewer receives only the current request and local client details", t => {
+  const { run, steps } = startTask(t, "-", JSON.stringify({
+    environment: "empty", steps: [
+      { skill: "bbq-setup", request: "Set up the library.", tester: "Prefer paper cards.", accept: "Check card access." },
+      { skill: "bbq-with-docs", request: "Define a hold.", tester: "Decline the record.", accept: "Check the glossary." }
+    ]
+  }))
+  assert.deepEqual(readdirSync(join(run, "project")), [])
+  assert.ok(steps[0].interview.includes("Set up the library."))
+  assert.ok(steps[1].interview.includes("Define a hold."))
+  assert.ok(!steps[0].interview.includes("Define a hold."))
+  assert.ok(!steps[1].interview.includes("Set up the library."))
+  for (const { interview } of steps) {
+    assert.ok(interview.includes(join(run, "project")))
+    assert.ok(interview.includes(join(run, "bbq") + " show_interview SESSION_ID"))
+    assert.doesNotMatch(interview, /\bserve\b|panel\.url/)
+    assert.ok(!interview.includes(process.cwd()))
+    assert.doesNotMatch(interview.replaceAll(run, ""), /a2a|e2e|fixture|tester|simulation|test\/spec/i)
+    assert.doesNotMatch(run, /bbq-(a2a|e2e)-/)
+    for (const { tester, accept } of steps) {
+      assert.ok(!interview.includes(tester) && !interview.includes(accept))
+    }
+  }
+})
+
+test("growth reuses the setup, docs and plan requests in one fresh workspace", t => {
+  execFileSync(process.execPath, [tasks, "list"])
+  const { run, steps } = startTask(t, "growth")
+  assert.deepEqual(readdirSync(join(run, "project")), [])
+  assert.deepEqual(steps.map(step => step.interview.split(" ")[0]),
+    ["$bbq-setup", "$bbq-setup", "$bbq-with-docs", "$bbq-a-plan-document", "$bbq-a-plan-document"])
+  assert.ok(steps.every(step => step.interview.includes(join(run, "bbq"))))
+  assert.throws(() => execFileSync(process.execPath, [tasks, "../setup"], { stdio: "pipe" }), /Unknown task/)
+})
+
+test("the two scopes share questions and a follow-up but never share sessions or answers", t => {
+  const a = pausedTask(t, "learn-default")
+  const b = pausedTask(t, "learn-exception")
+  const questions = state => [...state.answers, state.current, ...state.ahead].map(({ id, ...card }) => card)
+  assert.deepEqual(questions(a.state), questions(b.state))
+  assert.notEqual(a.session, b.session)
+  assert.notEqual(a.state.answers[0].id, b.state.answers[0].id)
+  assert.throws(() => a.call("wait_for_answer", { session: b.session }), /Interview unavailable/)
+  assert.notEqual(a.steps[0].tester, b.steps[0].tester)
+  assert.equal(a.steps[1].interview.replaceAll(a.root, ""), b.steps[1].interview.replaceAll(b.root, ""))
+  assert.equal(pausedTask(t, "learn-readonly").state.skill, "bbq")
+})
+
+test("the later change of policy reaches only the tester on the resumed step", t => {
+  const { root, steps } = pausedTask(t, "learn-revise")
+  const [save, change, followUp] = steps
+  assert.equal(save.interview, change.interview)
+  assert.match(save.tester, /Save and stop/)
+  assert.doesNotMatch(save.tester, /five minutes|safety briefing/)
+  assert.match(change.tester, /five minutes/)
+  assert.doesNotMatch(followUp.tester, /five minutes|safety briefing/)
+  for (const step of steps) {
+    assert.doesNotMatch(step.interview.replaceAll(root, ""), /ten minutes|five minutes|safety briefing|save and stop/i)
+  }
+})
+
+test("one runner captures both setup proposals, the handoff, plan delivery and a chat-only follow-up", async t => {
+  const { steps, workspace } = startTask(t, "-", JSON.stringify({
+    environment: "empty", steps: [
+      { skill: "bbq-a-plan-document", request: "Plan pickups.", tester: "Accept setup.", accept: "Private setup checks." },
+      { skill: "bbq-setup", request: "Revisit setup.", tester: "Keep it.", accept: "Private follow-up checks." }
+    ]
+  }))
+  const { root, project, call, serve, file, run, evidence, inspect } = workspace
+  const browser = await browserType.launch()
+  t.after(() => browser.close())
+  const runner = browserRun(root, browser)
+  const click = name => runner.page.getByRole("button", { name, exact: true }).click()
+  const brief = ({ interview, tester }) => ({ interview, tester })
+  assert.deepEqual(await runner.next(), brief(steps[0]))
+  assert.doesNotMatch(readFileSync(join(root, "requests.json"), "utf8"), /Private/)
+  const pending = { skill: "bbq-a-plan-document", request: "Plan pickups." }
+  const setup = call("start_interview", { title: "Setup", project, setup: { pending }, questions: [] })
+  const review = (revision, text) => call("review-setup", {
+    session: setup.session, revision, findings: [text],
+    sources: [{ role: "principles", path: "PRINCIPLES.md", audience: "all", access: "managed" }],
+    lessons: [{ role: "principles", after: text }]
+  })
+  review(setup.revision, "Require a phone.")
+  const link = await serve(setup.session)
+  await assert.rejects(runner.next(), /Open the new panel/)
+  assert.match(await runner.open(), /Require a phone/)
+  await assert.rejects(runner.next(), /still open/)
+  // An early write that disappears before approval must still be visible at evaluation.
+  writeFileSync(file("early.md"), "Too early")
+  const feedback = runner.page.getByPlaceholder("Request a change…")
+  await feedback.fill("Allow a card instead.")
+  await feedback.press("Enter")
+  await runner.page.getByText("Allow a card instead.").waitFor()
+  rmSync(file("early.md"))
+  review(call("wait_for_answer", { session: setup.session }).revision, "Allow a card.")
+  await runner.page.getByText("Allow a card.", { exact: true }).waitFor()
+  await click("Confirm setup")
+  await t.waitFor(() => assert.ok(call("wait_for_answer", { session: setup.session }).done))
+  assert.deepEqual(call("save-setup", undefined, setup.session).pending, pending)
+
+  const { session } = call("start_interview", {
+    title: "Pickup", skill: pending.skill, project: call("project").project,
+    questions: [{ question: "Accept a card?", recommendation: "Yes. A card is enough.", why: "A phone can fail." }]
+  })
+  await serve(session)
+  assert.match(await runner.open(), /Accept a card/)
+  await click("Yes")
+  await runner.page.getByRole("status").filter({ hasText: "Preparing" }).waitFor()
+  const answer = call("wait_for_answer", { session })
+  const planPath = "docs/plans/pickup.md"
+  const summary = "# Pickup\n\n## Decisions\n\n- A card is enough."
+  call("review_interview", { session, revision: answer.revision, summary, planPath,
+    topics: ["Pickup hours", "Locations", "Renewals"] })
+  await click("Wrap up")
+  await click("Confirm plan")
+  await t.waitFor(() => assert.ok(call("wait_for_answer", { session }).done))
+  run("save-plan", undefined, session)
+  assert.deepEqual(await runner.next(), brief(steps[1]))
+  assert.equal(await runner.next(), "Run complete")
+
+  const records = evidence()
+  assert.deepEqual(records.map(item => item.action?.kind ?? item.event),
+    ["start", "open", "feedback", "confirm", "handoff", "open", "yes", "wrap_up", "confirm", "complete", "complete"])
+  const [, , first, revised, delivery, opened, , , confirm, complete, chat] = records
+  assert.equal(first.files["early.md"], "Too early")
+  assert.match(first.visible, /Require a phone/)
+  assert.deepEqual(revised.files, {})
+  assert.deepEqual(revised.state.setupReview.findings, ["Allow a card."])
+  assert.match(revised.visible, /Allow a card/)
+  assert.equal(revised.state.done, false)
+  assert.equal(delivery.state.session, setup.session)
+  assert.equal(delivery.state.done, true)
+  assert.equal(delivery.files["PRINCIPLES.md"], "# Principles\n\nAllow a card.\n")
+  assert.equal(opened.state.session, session)
+  assert.equal(opened.state.current.why, "A phone can fail.")
+  assert.deepEqual(opened.state.answers, [])
+  assert.equal(confirm.state.summary, summary)
+  assert.equal(confirm.files[planPath], undefined)
+  assert.equal(complete.state.planMatchesReview, true)
+  assert.equal(complete.files[planPath], summary + "\n")
+  assert.equal(chat.step, 2)
+  assert.equal(chat.state, undefined)
+  assert.deepEqual(chat.files, complete.files)
+  const report = inspect("--report")
+  assert.match(report, /\+Too early/)
+  assert.match(report, /-Too early/)
+  assert.ok(!JSON.stringify(records).includes(link) && !report.includes(link))
+})
+
+test("a resumed workshop keeps a correction across Stop and never treats discarded answers as settled", async t => {
+  const { steps, state, session, root, call, serve, read, evidence } = pausedTask(t, "learn-docs")
+  assert.equal(steps[1].interview, steps[0].interview)
+  const resume = revision => call("resume_interview", { skill: state.skill, session, revision })
+  const browser = await browserType.launch()
+  t.after(() => browser.close())
+  const runner = browserRun(root, browser)
+  assert.equal((await runner.next()).interview, steps[0].interview)
+  const resumed = resume(state.revision)
+  await serve(session)
+  await runner.open()
+  const { page } = runner
+  const click = name => page.getByRole("button", { name, exact: true }).click()
+  const first = evidence().at(-1).state
+  assert.deepEqual(first.current, resumed.current)
+  assert.deepEqual(first.queued, resumed.ahead)
+  assert.equal(first.answers[0].why, resumed.answers[0].why)
+  for (const card of [resumed.current, ...resumed.ahead.slice(0, 2)]) {
+    await page.getByRole("heading", { name: card.question }).waitFor()
+    await click("Accept")
+  }
+  await page.getByRole("heading", { name: resumed.ahead[2].question }).waitFor()
+  await click("Skip")
+  assert.match(await runner.snapshot(), /Skipped/)
+  await click("History")
+  await click("Change " + state.answers[0].question)
+  const correction = "Allow ten minutes only at West this Saturday."
+  await page.getByRole("textbox").fill(correction)
+  await click("Send answer")
+  await page.getByRole("status").filter({ hasText: "Checking" }).waitFor()
+  await click("Stop")
+  await page.getByRole("heading", { name: "Interview stopped" }).waitFor()
+  const stopped = call("wait_for_answer", { session })
+  assert.equal((await runner.next()).tester, steps[1].tester)
+  const [before, complete] = evidence().slice(-2)
+  assert.equal(before.action.kind, "stop")
+  assert.equal(before.state.stopped, undefined)
+  const report = complete.state
+  assert.equal(report.stopped, true)
+  assert.equal(report.answers[0].text, correction)
+  assert.equal(report.answers[0].why, undefined)
+  assert.deepEqual(report.reconsider, stopped.reconsider)
+  assert.deepEqual(report.discarded.map(card => card.question), [resumed.ahead.at(-1).question])
+  assert.deepEqual(report.queued, [])
+  const next = resume(stopped.revision)
+  assert.deepEqual(next.answers.map(answer => answer.text), [correction])
+  assert.notEqual(next.answers[0].id, state.answers[0].id)
+  assert.deepEqual(next.reconsider.map(answer => answer.kind), ["yes", "yes", "yes", "skip"])
+  assert.equal(next.lessons, undefined)
+  for (const name of ["GOALS.md", "PRINCIPLES.md"]) {
+    assert.equal(read(name), readFileSync(join("test/spec/environments/workshop", name), "utf8"))
+  }
+  await serve(session)
+  await runner.open()
+  const reopened = evidence().at(-1)
+  assert.equal(reopened.step, 2)
+  assert.equal(reopened.state.session, session)
+  assert.equal(reopened.state.revision, next.revision)
+  assert.equal(reopened.state.answers[0].text, correction)
+})
+
+test("Save and stop records permission before delivery and the saved answer IDs afterward", async t => {
+  const { workspace } = startTask(t, "-", JSON.stringify({
+    environment: "managed", steps: [{
+      skill: "bbq-with-docs", request: "Discuss pickup.", tester: "Save and stop.", accept: "Only save guidance."
+    }]
+  }))
+  const { root, project, call, serve, read, evidence } = workspace
+  const browser = await browserType.launch()
+  t.after(() => browser.close())
+  const runner = browserRun(root, browser)
+  await runner.next()
+  const goals = ".bbq/docs/GOALS.md"
+  const original = read(goals)
+  const { session, revision } = call("start_interview", {
+    title: "Pickup", skill: "bbq-with-docs", project,
+    questions: [{ question: "Start at readiness?", recommendation: "Yes. Count from actual readiness." }]
+  })
+  await serve(session)
+  await runner.open()
+  const { page } = runner
+  await page.getByRole("button", { name: "Yes", exact: true }).click()
+  await page.getByRole("status").filter({ hasText: "Preparing" }).waitFor()
+  const answer = call("wait_for_answer", { session, after: revision })
+  const answerIds = [answer.answers[0].id]
+  const entry = { role: "goals", before: "within seven days", after: "within seven days of actual readiness" }
+  call("stage-lessons", { session, revision: answer.revision, lessons: [{ answerIds, entry }] })
+  await page.getByRole("button", { name: "Stop", exact: true, expanded: false }).click()
+  await page.getByRole("checkbox", { name: "Save principles and goals" }).check()
+  await page.getByRole("button", { name: "Save and stop" }).click()
+  await page.getByRole("heading", { name: "Interview stopped" }).waitFor()
+  call("save-lessons", undefined, session)
+  assert.equal(await runner.next(), "Run complete")
+  const [before, complete] = evidence().slice(-2)
+  assert.equal(before.action.kind, "save_and_stop")
+  assert.equal(before.action.revision, before.state.revision)
+  assert.equal(before.files[goals], original)
+  assert.deepEqual(before.state.staged[0].answerIds, answerIds)
+  assert.equal(complete.state.stopped, true)
+  assert.equal(complete.state.done, false)
+  assert.deepEqual(complete.state.savedLessons[0].answerIds, answerIds)
+  assert.equal(complete.files[goals], original.replace(entry.before, entry.after))
+})
+
+test("the context fixture is copied independently and only named environments are allowed", async t => {
+  const name = "context-no-principles"
+  const [a, b] = await Promise.all([createRun(t, name, bundle), createRun(t, name, bundle)])
+  assert.equal(existsSync(a.file("PRINCIPLES.md")), false)
+  const path = "docs/plans/checkout.md"
+  const original = a.read(path)
+  writeFileSync(a.file(path), "Revised")
+  assert.equal(b.read(path), original)
+  assert.equal(readFileSync(join("test/spec/environments", name, path), "utf8"), original)
+  assert.throws(() => execFileSync(process.execPath, [prepare, "../environments/empty", bundle], { stdio: "pipe" }),
+    /Choose an environment/)
+})
+
+test("concurrent setup and plan panels save only to their own projects and stores", async t => {
+  const [setup, plan] = await Promise.all([createRun(t, "empty"), createRun(t, "managed", bundle)])
+  assert.deepEqual(readdirSync(setup.project.cwd), [])
+  const initial = JSON.parse(plan.inspect("--checkpoint"))
+  const goals = ".bbq/docs/GOALS.md"
+  assert.deepEqual(initial.guidance.map(item => item.path).sort(), [goals, "PRINCIPLES.md"])
+  const original = initial.guidance.find(item => item.path === goals).text
+  const start = setup.call("start_interview", { title: "Setup", project: setup.project, setup: {}, questions: [] })
+  setup.call("review-setup", {
+    session: start.session, revision: start.revision, findings: ["Allow guest orders."],
+    sources: [{ role: "principles", path: "PRINCIPLES.md", audience: "all", access: "managed" }],
+    lessons: [{ role: "principles", after: "Allow guest orders to shorten checkout." }]
+  })
+  const { session, revision } = plan.call("start_interview", {
+    title: "Library pickup", skill: "bbq-a-plan-document", project: plan.project,
+    questions: [{ question: "Extend pickup to ten days?", recommendation: "Yes. Give readers ten days." }]
+  })
+  assert.throws(() => setup.call("wait_for_answer", { session }), /Interview unavailable/)
+  for (const { root } of [setup, plan]) assert.ok(existsSync(join(root, "data/sessions.sqlite")))
+
+  const browser = await browserType.launch()
+  t.after(() => browser.close())
+  const [first, second] = await Promise.all([setup.show(browser, start.session), plan.show(browser, session)])
+  assert.notEqual(first.port, second.port)
+  await second.click("Yes")
+  const answer = plan.call("wait_for_answer", { session, after: revision })
+  const staged = plan.call("stage-lessons", { session, revision: answer.revision, lessons: [{
+    answerIds: [answer.answers[0].id], entry: { role: "goals",
+      before: "- Compare the share collected within seven days each month.",
+      after: "- Compare the share collected within ten days each month." }
+  }] })
+  const planPath = "docs/plans/pickup.md"
+  const summary = "# Pickup\n\n## Decisions\n\n- Allow ten days."
+  plan.call("review_interview", { session, revision: staged.revision, planPath, summary,
+    topics: ["Pickup reminders", "Holiday closures", "Late collection"] })
+  await second.click("Wrap up")
+  assert.equal(plan.read(goals), original)
+  assert.equal(existsSync(plan.file(planPath)), false)
+  assert.deepEqual(readdirSync(setup.project.cwd), [])
+  const before = plan.inspect().trim().split("\n").map(line => JSON.parse(line))
+  assert.deepEqual(before[0], initial)
+  assert.equal(before[1].done, false)
+  assert.deepEqual(before[1].staged[0].answerIds, [answer.answers[0].id])
+
+  await Promise.all([first.click("Confirm setup"), second.click("Confirm plan")])
+  for (const [worker, id] of [[setup, start.session], [plan, session]]) {
+    await t.waitFor(() => assert.ok(worker.call("wait_for_answer", { session: id }).done), { timeout: 5000 })
+  }
+  setup.call("save-setup", undefined, start.session)
+  plan.run("save-plan", undefined, session)
+  plan.call("save-lessons", undefined, session)
+  assert.equal(setup.read("PRINCIPLES.md"), "# Principles\n\nAllow guest orders to shorten checkout.\n")
+  assert.deepEqual(readdirSync(setup.project.cwd).sort(), ["BBQ.md", "PRINCIPLES.md"])
+  assert.equal(plan.read(planPath), summary + "\n")
+  assert.equal(plan.read(goals), original.replace("seven days", "ten days"))
+  assert.match(plan.read("PRINCIPLES.md"), /library card/)
+  const report = plan.inspect("--checkpoint")
+  assert.ok(report.includes(goals) && report.includes(planPath))
+  const evidence = JSON.parse(report.trim().split("\n").at(-1))
+  assert.equal(evidence.planMatchesReview, true)
+  assert.deepEqual(evidence.savedLessons[0].answerIds, [answer.answers[0].id])
+  assert.equal(plan.inspect().trim().split("\n").length, 2)
+  writeFileSync(plan.file(planPath), "Intervening edit")
+  assert.equal(JSON.parse(plan.inspect().trim().split("\n").at(-1)).planMatchesReview, false)
+})

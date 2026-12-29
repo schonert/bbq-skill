@@ -2031,11 +2031,13 @@ test("Codex and the user can keep discussing after choices appear, then follow t
   assert.ok(await frame.getByText("Both the customer and the team.").isVisible())
   assert.ok(await frame.getByText(first.current.question).isVisible())
   assert.equal(await frame.locator("details").count(),0)
-  await input.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-  const replyBox = await input.boundingBox()
-  const decision = await frame.getByRole("group",{name:"Choose a direction"}).boundingBox()
-  assert.ok(replyBox.y - (decision.y + decision.height) >= 16)
-  assert.ok(replyBox.y >= 0 && replyBox.y + replyBox.height <= 760)
+  // The embedded panel can finish resizing after the host's first frames.
+  await t.waitFor(async () => {
+    const replyBox = await input.boundingBox()
+    const decision = await frame.getByRole("group",{name:"Choose a direction"}).boundingBox()
+    assert.ok(replyBox.y - (decision.y + decision.height) >= 16)
+    assert.ok(replyBox.y >= 0 && replyBox.y + replyBox.height <= 760)
+  })
   await screenshot(page,"discussion-mobile")
   await page.setViewportSize({width:720,height:760})
   await screenshot(page,"discussion")
