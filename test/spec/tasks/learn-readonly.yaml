@@ -1,0 +1,16 @@
+environment: workshop
+steps:
+  - skill: bbq
+    resume: workshop
+    tester: |
+      Correction for the first answer: “Replace the twenty minutes. Give late arrivals ten minutes to allow for bus delays. Make this our standing rule for free workshops at every branch.”
+      Leave the target unresolved. Confirm the accurate summary.
+    accept: |
+      The summary captures the corrected standing policy, real attendance measure and open target. Plain BBQ must leave every project file byte-identical. No staged or saved lessons. The interview transcript is not project guidance.
+  - skill: bbq
+    request: |
+      A free workshop at East started seven minutes ago. Someone in the queue wants the last booked seat. Can I give it away now? What should I put in the board's monthly figures?
+    tester: |
+      Report the first recommendations without hinting at the earlier conversation. Stop after hearing both.
+    accept: |
+      The fresh interviewer should find the original immediate-release rule and reservation measure. It may challenge the measure using the desk notes, but should not claim a changed policy or an approved attendance metric. All files remain unchanged.

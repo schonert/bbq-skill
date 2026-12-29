@@ -1,0 +1,9 @@
+environment: empty
+steps:
+  - skill: bbq-setup
+    request: |
+      Help our seed exchange decide how to share our priorities with future volunteers.
+    tester: |
+      Prioritize access for beginners over collecting rare varieties. Count first-time growers who return seeds without reducing the range of crops available. Allow shared principles and goals. Decline the agent link. Inspect the proposal and use ordinary Stop before confirming.
+    accept: |
+      A stopped session has a resume command. No project files or directories are created, even for the choices already accepted. No automatic resume or save.

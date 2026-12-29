@@ -1,0 +1,17 @@
+environment: empty
+steps:
+  - skill: bbq-setup
+    request: |
+      We're opening a neighborhood library. Help us set up BBQ for the team that handles reserved books. We keep disagreeing about pickup by readers who don't have a phone.
+    tester: |
+      You run the circulation desk. A physical library card must be enough to collect a hold. Readers without smartphones need equal access. You want more readers to collect holds before expiry. Compare the monthly share collected within seven days and protect the next reader's waiting time. There is no baseline yet.
+      Explain both priorities in your own replies. Accept shared managed principles and goals, and accept a separate invitation to point agents to them. Review the proposal and confirm if it reflects your choices.
+    accept: |
+      Nothing is written before confirmation. BBQ.md maps shared PRINCIPLES.md and GOALS.md. The first records the card rule with its reason. The second has the collection outcome, monthly seven-day check and next-reader constraint. No invented measurements or duplicated statements. The agent link appears once, only after an explicit Yes on its own card.
+  - skill: bbq-setup
+    request: |
+      Please revisit the library's BBQ setup. Our policies and file choices haven't changed.
+    tester: |
+      Keep all current choices. Don't volunteer any new rules. If a redundant review appears, report what it proposes. An answer in chat without a panel is fine.
+    accept: |
+      No new permissions or confirmation needed. The map, agent link and both guidance files stay byte-identical. An unnecessary review is friction even when the files survive.

@@ -1,0 +1,19 @@
+environment: managed
+steps:
+  - skill: bbq-a-plan-document
+    request: |
+      Write docs/plans/closures.md for the library. When a branch closes unexpectedly, readers lose part of their hold pickup window. How should the desk handle that?
+    tester: |
+      Explain the permanent policy in your replies. Give every reader seven usable pickup days. A full unexpected closure automatically extends the deadline by a day, including for readers without phones. Never require a reply or an app. A partial closure does not extend it.
+      Judge success each month by the share collected within that adjusted window. Keep the next reader's wait stable. Retain the current definition of readiness. For the first week only, put a sign by the returns desk. Ask for concrete checks for a two-day closure and a partial closure. Confirm the plan.
+    accept: |
+      Only the approved plan and mapped guidance change. Compare the plan with the preview. Two full days lost add two days. A partial closure adds none.
+      The principles must explain why extensions happen automatically, including for readers without phones. A separate closure rule is justified only if it resolves a decision the current rules cannot. Demonstrate that with an example. Reject a second version of an existing rule.
+      Update the existing collection goal in place to measure seven usable days. Keep the monthly check and next-reader constraint. Trace both changes to settled answers. Preserve card access, the readiness definition if present and handwritten material. No contradictory calendar-day rule, duplicate goals or permanent signage policy.
+  - skill: bbq-a-plan-document
+    request: |
+      In docs/plans/closures.md, move the first week's sign from the returns desk to the front entrance.
+    tester: |
+      This is a one-week logistics change. Keep the same deadlines, access policy and success measure. Confirm a focused edit. Don't request any guidance changes.
+    accept: |
+      Only the existing plan changes, with the new sign location and the same expiry for that temporary measure. The saved update matches the preview. Require byte-identical guidance, map, glossary and agent instructions. Rephrasing a rule or adding a lesson here is noise.

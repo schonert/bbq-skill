@@ -231,7 +231,9 @@ test("MCP Apps panel delivers rapid clicks, waits for a new plan after Other, th
   assert.equal(show.title,"BBQ")
   assert.equal(show._meta.ui.resourceUri,`ui://bbq/${client.getServerVersion().version}/interview.html`)
   assert.equal(show._meta["openai/ui"].entrypoints[0].type,"thread")
-  assert.deepEqual(tools.find(t=>t.name==="interview_panel")._meta.ui.visibility,["app"])
+  for (const name of ["read_panel","interview_panel"]) {
+    assert.deepEqual(tools.find(t=>t.name===name)._meta.ui.visibility,["app"])
+  }
   const call = async (name,args)=>{
     const reply=await client.callTool({name,arguments:args})
     assert.ok(!reply.isError,JSON.stringify(reply.content).slice(0,500))

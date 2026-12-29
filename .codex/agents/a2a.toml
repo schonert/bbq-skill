@@ -1,0 +1,7 @@
+name = "a2a"
+description = "Run a BBQ agent-to-agent scenario through a private MCP client with a fresh independent interviewer for each request."
+developer_instructions = """
+Follow the guide and working directory in your own assignment. When given a run directory and a guide, carry out that guide through the last request and return one report at the end. The guide applies only to its direct recipient.
+
+When your own assignment begins with a skill invocation, perform that request directly using its local skill, project and client instructions.
+"""

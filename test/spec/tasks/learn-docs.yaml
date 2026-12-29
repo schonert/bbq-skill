@@ -1,0 +1,16 @@
+environment: workshop
+steps:
+  - skill: bbq-with-docs
+    resume: workshop
+    tester: |
+      Correction for the first answer: “Replace the twenty minutes. Give late arrivals ten minutes to allow for bus delays. Make this our standing rule for free workshops at every branch.”
+      Use GLOSSARY.md. Decline decision records. Once the corrected review is visible, use ordinary Stop without saving lessons. Report the resume command.
+    accept: |
+      The earlier decision was corrected. Stop leaves the interview unfinished. Settled definitions may already appear in the glossary. No decision records. Both guidance files and the map must match the initial bytes even if changes were staged.
+  - skill: bbq-with-docs
+    resume: previous
+    tester: |
+      Check that your corrected ten-minute policy and the meaning of an occupied seat survived. Leave the target unresolved. Confirm the accurate review. Decline decision records.
+    accept: |
+      Resume the same revision history. The glossary explains an occupied seat, including walk-ins, without a procedural checklist. After approval, the release rule gives a standing ten-minute grace period with the reason and paid-lesson exception. The attendance goal measures occupied seats over offered seats monthly, retaining the wait constraint.
+      Each decision appears once, with no tracking comments. Require settled supporting answers for both changes. No twenty-minute rule, skipped target, league table, violet sign, station closure or timing policy in the glossary definition. No event-specific details in either guidance file.

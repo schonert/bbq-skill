@@ -10,7 +10,10 @@ site/dist/
 # Local settings and working files
 .env
 .env.*
-.codex/
+**/.codex/*
+!/.codex/agents/
+/.codex/agents/*
+!/.codex/agents/a2a.toml
 .claude/settings.local.json
 .claude/worktrees/
 

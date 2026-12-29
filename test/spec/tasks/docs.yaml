@@ -1,0 +1,11 @@
+environment: managed
+steps:
+  - skill: bbq-with-docs
+    request: |
+      Our branches disagree on when a reserved book counts as ready. Help us settle what a ready hold means and update GLOSSARY.md. Sometimes the text message never arrives.
+    tester: |
+      Speak as the librarian. A ready hold is on the pickup shelf and available at an open desk. Notification is a courtesy. A cardholder can collect without a phone or proof of a message because delivery is unreliable.
+      Explain that this is a lasting policy. The seven-day window for monthly collection figures starts at actual readiness, never when the text is sent. Include readers who get no text. Don't increase the next reader's wait. A blue shelf tag is just for Friday's demonstration. Decline any decision record. Confirm the accurate review.
+    accept: |
+      The glossary defines a ready hold in domain language without implementation notes. No unapproved decision record. The existing pickup principle now resolves missing-message cases with a reason. The collection goal now has an unambiguous start, population, monthly check and preserved guardrail. Both changes trace to settled answers and stay in the mapped destinations.
+      Require a useful change to both roles. A glossary alone is insufficient. Keep the existing layout, prior meaning, audience and manual text. No second rule for the same decision, message transcript, blue tag or invented result.

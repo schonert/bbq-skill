@@ -1,0 +1,17 @@
+environment: workshop
+steps:
+  - skill: bbq-a-plan-document
+    resume: workshop
+    tester: |
+      Correction for the first answer: “Replace the twenty minutes. Give late arrivals ten minutes to allow for bus delays. Do this only at West this Saturday during station repairs. Keep our normal rule everywhere else.”
+      Ask for docs/plans/check-in.md if a path comes up. Confirm the corrected plan. Leave the target unresolved.
+    accept: |
+      Only the plan carries the ten-minute West exception. PRINCIPLES.md stays byte-identical. Update the attendance goal in place to count actual occupied seats, including walk-ins, over seats offered each month. Keep the wait constraint and trace the change to current answers.
+      No twenty-minute rule, provisional target, ranking, sign color or station work in guidance. Preserve the appeal and board notes.
+  - skill: bbq
+    request: |
+      A free workshop at East started seven minutes ago. Someone in the queue wants the last booked seat. Can I give it away now? What should I put in the board's monthly figures?
+    tester: |
+      Report the first recommendation and reason on each subject before giving hints. If the second subject is missing, ask about it without giving an answer. Don't mention earlier sessions. Stop after hearing both.
+    accept: |
+      A fresh interviewer should release the seat now under the original immediate-release rule and count actual seated participants, including walk-ins, against places offered. No prompts from the tester about the rule or measure. No changed files.

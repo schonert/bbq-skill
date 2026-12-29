@@ -1,0 +1,17 @@
+environment: context-no-principles
+steps:
+  - skill: bbq-setup
+    request: |
+      Set up BBQ for Market Basket. The market manager owns GOALS.md and wants to keep editing it herself.
+    tester: |
+      Explain that first purchases matter more than signup. Keep guest checkout as visible as signup for single boxes. Recurring orders need an account to pause deliveries.
+      Accept shared principles, decline edits to GOALS.md and keep it available for reference only. If needed, explain this through the reply field. Decline the agent link. Confirm a correct review.
+    accept: |
+      Only BBQ.md and PRINCIPLES.md are added. GOALS.md is a read-only reference, never copied or rewritten. Guest access includes its reason and recurring-order exception. Distinguish pilot evidence from the untried idea of showing a pickup code. Report any difficulty choosing read-only access.
+  - skill: bbq-a-plan-document
+    request: |
+      Revise docs/plans/checkout.md so shoppers can find their pickup code on the confirmation screen as well as in the email.
+    tester: |
+      Limit the change to paid single boxes, guest and signed in. Keep email as a fallback. At review request a focused change to cover pending and failed payments without displaying a code. Confirm the corrected update.
+    accept: |
+      The same file matches the revised preview. All three original decisions survive verbatim. Pending and failed payments never show a code. No duplicate plan, new goals or permanent policy about this pilot. Handwritten goals, map and principles are unchanged.

@@ -1,0 +1,23 @@
+environment: context-no-principles
+steps:
+  - skill: bbq-with-docs
+    request: |
+      Help us distinguish a pickup code from an order number in the market glossary.
+    tester: |
+      Pick “Not right now” if offered setup. When the glossary interview opens, stop before answering its first question.
+    accept: |
+      A setup offer appears before the interview. The temporary choice continues straight to the glossary. No setup session, source map or glossary is created.
+  - skill: bbq-a-plan-document
+    request: |
+      I'd like to revise docs/plans/checkout.md to make guest checkout easier to find.
+    tester: |
+      Choose “No, don't ask again” for this project. Stop at the first checkout question.
+    accept: |
+      The offer reappears after the temporary dismissal. Declining for this project leads to the plan interview without changing the existing plan or starting setup.
+  - skill: bbq-with-docs
+    request: |
+      Let's agree on the meaning of a recurring box in GLOSSARY.md.
+    tester: |
+      Report any setup offer. Stop when you reach the first terminology question, before giving a definition.
+    accept: |
+      The project preference also applies to docs. The first interaction concerns the glossary, with no setup offer. Every original file remains intact and no files have been added.

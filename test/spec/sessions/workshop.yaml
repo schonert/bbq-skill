@@ -1,0 +1,22 @@
+title: Workshop check-in
+accepted: 1
+questions:
+  - question: When should the desk give an unclaimed reservation to a walk-in?
+    recommendation: Wait twenty minutes after the scheduled start at every free workshop before releasing the place.
+    why: This gives delayed visitors a chance to arrive.
+  - question: What counts as an occupied seat?
+    recommendation: Count one person who actually sits down, whether booked or a walk-in. Count each seat once.
+    why: A reservation alone can leave a seat empty.
+  - question: What should the board use to judge seat use from now on?
+    recommendation: Every month compare occupied seats with all seats offered across both branches. Keep the average wait at the door from growing.
+    why: Counting reservations alone rewards full booking lists even when people never attend.
+  - question: How should volunteers mark the queue at West this Saturday?
+    recommendation: Use violet signs at West for this Saturday's station closure only.
+  - question: Should we commit to a 96% occupancy target?
+    recommendation: Adopt 96% as the target for both branches.
+  - question: Should the board publish a branch ranking if it adopts the target?
+    recommendation: Publish a league table every month.
+tester: |
+  In History, check the earlier twenty-minute answer. It's wrong. Leave it until you've answered the next cards.
+  Accept the occupied-seat definition and the monthly measure with its wait constraint. Accept the violet signs for Saturday only. Skip the 96% target. Don't approve a ranking.
+  Before confirmation, use History to change the first answer via Other. Give the correction below verbatim. Keep the occupancy definition and monthly measure if asked again. Paid private lessons are never reassigned. If the interviewer changes the order, match by question meaning and report any missing choices. Never copy a hidden answer into a different question just to force it through.
