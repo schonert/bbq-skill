@@ -3,12 +3,16 @@ import { build } from "esbuild"
 import { parse } from "yaml"
 import { z } from "zod"
 import { start, discuss } from "../src/interview.js"
+import { planPath } from "../src/plans.js"
 
 // Validate the script against the same fields used by the real interview.
 const phrase = z.string().trim().min(1)
 const phrases = z.array(phrase).min(1)
 const question = start.shape.questions.element.extend({
   label: phrase.optional(),
+  step: phrase.optional(),
+  alternateStep: phrase.optional(),
+  exclusion: z.boolean().optional(),
   after: z.record(phrase, phrase).optional(),
   tradeoff: phrase.optional(),
   options: discuss.shape.choices.unwrap().refine(labels => labels.length === 2, "Use two directions").optional(),
@@ -19,13 +23,15 @@ const choice = question.pick({ question: true, label: true }).extend({ choices: 
 const card = z.union([question, choice])
 const topic = question.extend({
   match: phrases,
-  adapt: z.enum(["grill", "expiry"]).optional(),
+  adapt: z.enum(["grill", "alert"]).optional(),
+  open: phrase.optional(),
   replaces: phrases.optional()
 })
 const demos = z.array(z.strictObject({
   persona: z.string().trim().min(1),
   title: start.shape.title,
   hint: phrase.optional(),
+  plan: z.strictObject({ path: planPath, intro: phrase, rollout: phrase }).optional(),
   questions: z.array(z.union([question.extend({ otherwise: card.optional(), match: phrases.optional() }), choice])).min(1).max(6),
   more: z.array(topic.partial({ match: true })).min(1).max(3),
   detours: z.array(topic).optional()

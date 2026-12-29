@@ -104,6 +104,172 @@
       recommendation: Have them make a pitcher of lemonade and set out glasses by the ice.
       why: Everyone can get a drink as they arrive without interrupting the cook.
 
+- persona: Developer
+  title: A new payment gateway
+  hint: What if it times out?
+  plan:
+    path: docs/plans/payment-gateway.md
+    intro: |-
+      # Pilot a new payment gateway
+
+      Today `POST /pay` sends every order to `legacy`. Add a second gateway without charging anyone twice.
+
+      Follow the decisions below. If a choice is missing or conflicts with the code, check the facts and ask before starting that step.
+    rollout: |-
+      Run `npm test -- checkout payments` with both gateways stubbed. Make one sandbox purchase and refund it. Check the totals on both sides before enabling `gatewayPilot`.
+
+      Compare order IDs with gateway charges during the pilot. If one order has two charges, turn off the flag for new orders. Keep processing callbacks for payments already in flight.
+  questions:
+    - label: Pilot
+      question: Who should try the new gateway first?
+      context: |-
+        ```ts
+        // checkout.ts
+        await legacy.charge(order)
+        ```
+      recommendation: Start with staff orders on the web.
+      why: Staff can match each charge to a receipt before customers try it.
+      tradeoff: Starting on the web gives us one checkout to watch. The app adds retries when a phone reconnects.
+      options: [Start on the web, Include the app too]
+      agree: [staff on the web, staff web, web only, website only, browser only, just the web, start with web, leave mobile out]
+      disagree: [include mobile, add mobile, mobile too, include the app, both, web and mobile, web and app, web and the app]
+      step: |-
+        Wrap the new gateway as `next` in `payments.ts`. Add `gatewayFor` in `checkout.ts` and call it when creating a payment.
+
+        ```ts
+        // checkout.ts
+        const pilot =
+          gatewayPilot &&
+          user.isStaff &&
+          channel === "web"
+        return pilot ? next : legacy
+        ```
+
+        Check that staff web orders reach `next`. App orders, customer orders and all orders with the flag off should still reach `legacy`.
+      alternateStep: |-
+        Wrap the new gateway as `next` in `payments.ts`. In `checkout.ts`, route staff orders from both the web and the app to the new gateway. Test both clients with the flag on and check that customer orders and all orders with the flag off still use `legacy`.
+
+        ```ts
+        // checkout.ts
+        const pilot =
+          gatewayPilot && user.isStaff
+        return pilot ? next : legacy
+        ```
+      otherwise:
+        label: App retries
+        question: What if the app resends an order when it reconnects?
+        context: Sam taps Pay on order `1042` just before the train enters a tunnel.
+        recommendation: Reuse the original payment attempt when the app resends the order.
+        why: The first request may have reached us before Sam went offline.
+        step: |-
+          Store the gateway and attempt ID against the order in `payments.ts`. On reconnect, look up the attempt by order ID. Replay order `1042` after restarting the app and check for one charge.
+    - label: Double clicks
+      question: What if Sam clicks Pay twice?
+      context: |-
+        ```ts
+        // checkout.test.ts
+        await Promise.all([pay(1042), pay(1042)])
+        ```
+      recommendation: Reuse one payment attempt if a buyer clicks Pay twice.
+      why: Disabling the button won’t stop a second tab.
+      options: [Reuse the attempt, Reject the second request]
+      agree: [same attempt, same payment, reuse it, idempotency key, one attempt, deduplicate]
+      disagree: [reject the second, reject duplicates, block the second]
+      step: |-
+        In `payments.ts`, enforce one active attempt per order with a unique index. Store its gateway and ID before charging. Only the request that creates the attempt calls the gateway. Use the ID as the idempotency key.
+
+        ```ts
+        // checkout.test.ts
+        await Promise.all([
+          pay(1042), pay(1042)
+        ])
+        expect(next.charge)
+          .toHaveBeenCalledTimes(1)
+        ```
+      alternateStep: |-
+        In `payments.ts`, reserve the order before calling the gateway. Race two requests for order `1042` and check for one charge and one `409` response.
+    - label: Timeouts
+      match: [timeout, times out, time out, timed out, no response, no reply, fallback, fall back, switch gateways]
+      question: Should we try the old gateway after a timeout?
+      context: Sam pays $42. Ten seconds later, the new gateway still hasn’t replied.
+      recommendation: No. Don’t retry a timed-out payment on the old gateway.
+      why: The first charge may have gone through.
+      exclusion: true
+      tradeoff: A timeout tells us the reply is late. If both gateways take the payment, Sam pays $84 for a $42 order.
+      options: [Keep the original attempt, Allow a switch after a confirmed failure]
+      agree: [no fallback, no automatic fallback, never switch, never retry, dont retry, dont switch, dont fall back, do not switch, do not retry, same gateway, no failover]
+      disagree: [allow fallback, allow a switch, try the old gateway, switch after failure, retry on the old gateway]
+      step: |-
+        Handle a timeout in `checkout.ts` by checking the original attempt with its gateway. Simulate a lost reply and verify that the old gateway receives zero calls.
+
+        ```ts
+        // checkout.test.ts
+        next.charge
+          .mockRejectedValue(timeout)
+        await pay(1042)
+        expect(legacy.charge)
+          .not.toHaveBeenCalled()
+        ```
+      alternateStep: |-
+        In `checkout.ts`, check the original attempt before offering a switch. Test a late success and a confirmed failure separately. Only the failure can unlock a new attempt.
+      otherwise:
+        label: A second attempt
+        question: Who should start the second attempt after a confirmed failure?
+        recommendation: Let Sam choose “Try again” once the first gateway confirms failure.
+        why: Sam may have decided to pay another way while waiting.
+        step: |-
+          In the checkout view, offer “Try again” after a final failure. Check that it starts one fresh attempt on the old gateway and stays hidden after a late success.
+    - label: Pending orders
+      question: What should Sam see while we wait?
+      context: Sam refreshes the order page before the gateway replies.
+      recommendation: Keep the order pending and show “We’re checking your payment.”
+      why: Sam can leave the page and come back without paying again.
+      step: |-
+        Return `202` with the attempt ID and `pending` status. Have the order page read that status on reload. Check that the message survives a refresh and clears when the result arrives.
+    - label: Receipts
+      match: [duplicate callback, duplicate webhook, two callbacks, webhook twice, callback twice, sends it twice, duplicate events, two receipts]
+      question: What if the gateway tells us twice that Sam paid?
+      context: Two `paid` callbacks arrive for order `1042` a second apart.
+      recommendation: Queue a receipt only when the payment changes from `pending` to `paid`.
+      why: Sam gets one receipt even if the gateway repeats the message.
+      step: |-
+        In `payments.ts`, match the verified callback to the gateway and attempt ID. Update the status and queue the receipt in one transaction. Replay the callback twice and check for one receipt.
+
+        ```ts
+        // payments.ts
+        const changed =
+          await tx.markPaidIfPending(id)
+        if (changed) {
+          await tx.queueReceipt(id)
+        }
+        ```
+  more:
+    - label: Support alerts
+      match: [support alert, alert, alerts, notify support, stuck, how long, minutes, hours, escalate]
+      adapt: alert
+      question: When should support hear about a pending payment?
+      recommendation: Alert support after 15 minutes.
+      why: Support can check the charge before Sam has to chase it.
+      open: Ask support how long a payment can stay pending before setting the alert timer.
+      step: |-
+        Schedule one alert per pending attempt. Advance a fake clock past the agreed cutoff. Check for one alert on a pending order and none on a settled order.
+    - label: Refunds
+      match: [refund, refunds, refunded, refunding, late callback, late webhook, out of order]
+      question: What if a late payment notice arrives after a refund?
+      context: Sam returns the order on Friday. A delayed `paid` event arrives on Monday.
+      recommendation: Keep the payment marked `refunded`.
+      why: A late event shouldn’t put a returned order back in the shipping queue.
+      step: |-
+        In `payments.test.ts`, deliver a `paid` event after `refunded`. Check that the refund stands and no new shipment is queued.
+    - label: Support tools
+      match: [look up, lookup, trace, dashboard, support team, support screen, support view, reference]
+      question: What should support see when Sam calls?
+      recommendation: Show the order number and gateway reference together.
+      why: Support can match Sam’s order to the charge on the gateway’s dashboard.
+      checklist: [Order number, Gateway reference]
+      step: |-
+        Add the agreed fields to the support view. Look up order `1042` and compare the values with the gateway’s test dashboard.
+
 - persona: Storyteller
   title: The last letter
   hint: What if there’s a ghost?
@@ -195,117 +361,6 @@
       recommendation: Stay with Mara. Let us see Ben’s name light up the screen.
       why: We have to wait with her to find out what he wants.
       match: [point of view, pov, narrator, perspective, first person, third person, narration, who tells the story]
-
-- persona: Developer
-  title: Team invitations
-  hint: Expire the link after two days.
-  questions:
-    - label: Invitation links
-      question: Should a new invitation cancel the previous link?
-      context: Sam’s editor invite is pending. The team switches Sam to viewer.
-      after:
-        Link expiry: The editor link hasn’t expired yet. Sam now has a second invitation as a viewer.
-        Forwarded invitations: Only Sam can join with these links. The older one still offers editor access.
-        Other teams: Both invitations are for the same team. Sam’s other teams won’t be affected.
-      recommendation: Cancel the editor link when you send Sam the viewer invitation.
-      why: Sam’s role shouldn’t depend on which email arrives first.
-      tradeoff: Cancelling the old link is simpler. If both work, the app needs to look up Sam’s role whenever either link opens.
-      options: [Cancel the old link, Keep both links active]
-      agree: [revoke the old, invalidate the old, disable the old, cancel the previous, only the latest, only the new]
-      disagree: [keep both, both should work, both links should work, both links work, both links active, both valid, let both, allow both, either link, keep the old, keep all, dont cancel, leave both, still work, old link valid]
-      otherwise:
-        label: Role lookup
-        question: If both links work, where does Sam’s role come from?
-        recommendation: Read the role from Sam’s latest invitation to this team when Sam joins.
-        why: Either link can get Sam in without restoring editor access.
-        options: [Use the latest invitation, Ask an admin to confirm the role]
-        agree: [latest invite, newest invitation, most recent, latest role, current role]
-        disagree: [ask an admin, check with the admin, admin approval, admin confirms]
-    - label: Old link message
-      question: What should Sam see on the old link?
-      recommendation: Show “Your invitation changed. Open the latest email to join as a viewer.”
-      why: A generic error would leave Sam guessing which email to try.
-      options: [Point Sam to the latest email, Offer to resend the invitation]
-      agree: [check the latest email, use the new email, explain the change, show the new role]
-      disagree: [resend it, resend the invite, send another email, send a new one]
-    - label: Lost invitations
-      match: [lost email, deleted the email, resend, resending, send again, another invite, fresh link]
-      question: Can Sam get a fresh link without asking an admin?
-      context: Sam has deleted both emails.
-      recommendation: Let Sam resend the latest invite to the original address.
-      why: The admin still controls the role and the recipient.
-      options: [Let Sam resend the invite, Require an admin to resend it]
-      agree: [self service, let sam, original address, same address, without an admin]
-      disagree: [admin only, admins only, only admins, only an admin, ask an admin, require approval, admin should resend]
-      otherwise:
-        label: Admin controls
-        question: How can an admin tell which invitation they’re resending?
-        recommendation: Put “Resend viewer invitation” beside Sam’s name in the team settings.
-        why: Seeing the role gives the admin a chance to catch a mistake before sending.
-        options: [Name the role on the button, Show a preview before sending]
-        agree: [on the button, in the button, button label, beside sams name]
-        disagree: [show a preview, add a confirmation, confirmation dialog]
-    - label: Regression test
-      question: What test would catch the old link granting extra access?
-      recommendation: Join as a viewer, open the editor link, then check that edits still fail.
-      why: A test that stops at sign-up misses the second click that could change Sam’s role.
-      options: [Try editing after both clicks, Check the role after sign-up]
-      agree: [try to edit, test both links, click both, open both, edits fail]
-      disagree: [check at signup, just check the role, stop at sign up]
-  more:
-    - label: Stale tabs
-      match: [stale tab, open tab, already open, page is open, still open, mid flow, race condition, role changes while]
-      question: What if the role changes while Sam’s join page is open?
-      recommendation: Recheck the role on Join and ask Sam to confirm any change.
-      why: An open tab can still say “editor” long after the admin picked “viewer.”
-      options: [Recheck the role on Join, Ask Sam to reload the page]
-      agree: [recheck, check again, confirm the change, check on join]
-      disagree: [reload the page, refresh the tab, force a refresh]
-    - label: Other teams
-      match: [other team, another team, different team, two teams, multiple teams, per team, other workspace, separate teams]
-      question: What about Sam’s invitation to a different team?
-      recommendation: Track pending invitations by both team and email address.
-      why: Sam can be a viewer on one team and an editor on another.
-      options: [Track invites by team and email, Allow one invite per email]
-      agree: [team and email, email and team, separately for each team]
-      disagree: [one invite per email, email alone, just the email]
-    - label: Existing members
-      match: [already joined, already accepted, already a member, existing member, existing members, already an editor, already has access]
-      question: What if Sam already joined as an editor?
-      recommendation: Change Sam’s membership directly and send a role change notice.
-      why: Replacing an invitation won’t change the access Sam already has.
-      options: [Update Sam’s role and notify Sam, Ask an admin to review access]
-      agree: [update membership, change the membership, notify sam, update sams role]
-      disagree: [admin review, review access, check with an admin]
-  detours:
-    - label: Link expiry
-      adapt: expiry
-      match: [expiry, expiration, expire, expires, expired, expiring, time limit, how long, valid for, ttl, hours, days, minutes, weeks]
-      question: How long should an invitation link work?
-      context: Sam gets the invitation on Friday and returns to work on Monday.
-      recommendation: Give Sam seven days and show the expiry date in the email.
-      why: A link that lasts 24 hours would expire over the weekend.
-      options: [Give Sam a week, Expire the link after 24 hours]
-      agree: [one week, a week, seven days, 7 days]
-      disagree: [24 hours, one day, a day]
-    - label: Forwarded invitations
-      match: [forward, forwarded, forwards, forwarding, shared link, shares the link, wrong person, someone else, wrong account, different account]
-      question: What if a teammate opens Sam’s invitation?
-      context: Sam forwards the email to Lee, who opens the link while signed in.
-      recommendation: Let Lee request a separate invitation from the team admin.
-      why: Lee can ask to join without taking Sam’s place.
-      options: [Let Lee request an invite, Show a wrong-account message]
-      agree: [separate invite, own invitation, request access]
-      disagree: [wrong account message, show an error, block the link]
-    - label: Role history
-      match: [audit, log changes, log the change, keep a record, history, who changed, track changes, activity log]
-      question: What should the team record when a role changes?
-      context: Two admins sent invitations to Sam on the same day.
-      recommendation: Log the admin’s name, the time and Sam’s old and new roles.
-      why: An admin can tell who switched Sam from editor to viewer without searching old emails.
-      options: [Record each role change, Keep only the latest role]
-      agree: [keep a log, both roles, full history, who and when]
-      disagree: [latest role only, current role only, skip the log]
 
 - persona: Lawyer
   title: A mock trial

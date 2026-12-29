@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Made the website demos slightly taller and aligned the rounded corners of the frame and interview card on phones.
+- Moved Developer just after Pitmaster on the website. Try `bbq-a-plan-document` with a new payment gateway and see how your answers shape the plan, code examples and tests.
 - Made plan changes easier to scan with stronger red and green backgrounds, line counts and highlights on changed words. Diff snippets use the same colors.
 - Slightly reduced panel text sizes while keeping buttons and inputs at their previous sizes. Fixed a WebKit scroll jump when a reply grows to several lines.
 - Added `bbq-a-plan-document` to turn a BBQ interview into a Markdown plan. The interview tracks explicit exclusions as you answer. The Decisions section gives each confirmed choice, exclusion and open question its own single-line bullet for easier version review.

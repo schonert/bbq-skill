@@ -1,10 +1,52 @@
 import { adapt, direction, findTopic, isQuestion, optionIndex, words } from "./replies.js"
 
+// Checklist replies and notes share one answer. Keep each decision on one
+// Markdown line, even when the visitor included several lines of their own.
+function bullet(group, text, label) {
+  if (text.startsWith("- ")) text = text.slice(2).replaceAll("\n- ", ", ").replace("\n\n", ". ")
+  const prefix = label ? label + " — " : ""
+  return "- **" + group + ".** " + prefix + text.replace(/[\r\n]+/g, " ")
+}
+
+function implementationPlan(plan, cards, answered, requests) {
+  const confirmed = [], excluded = [], open = [], steps = []
+  // Use implementation order even if someone asked about a later topic first.
+  for (const card of cards) {
+    const answer = answered(card)
+    if (!answer) {
+      if (card.open) open.push(card.open)
+      continue
+    }
+    const { kind, branch, label = card.question, text } = answer
+    if (kind === "skip" || (kind === "other" && isQuestion(text))) {
+      open.push(kind === "skip" ? card.open || card.question : text)
+      continue
+    }
+    if (card.exclusion && branch === "agree") {
+      const rule = kind === "yes" ? [text.replace(/^No\. /, ""), card.why].filter(Boolean).join(" ") : text
+      excluded.push(bullet("Ruled out", rule))
+    } else {
+      confirmed.push(bullet("Confirmed", text, kind === "other" && label))
+    }
+    let step
+    if (branch === "agree" || (card.checklist && text.startsWith("- "))) step = card.step
+    if (branch === "disagree") step = card.alternateStep
+    if (step) steps.push("### " + (steps.length + 1) + ". " + label + "\n\n" + step)
+  }
+  open.push(...requests)
+  if (!confirmed.length) confirmed.push(bullet("Confirmed", "No choices confirmed yet."))
+  if (!open.length) open.push("No open questions.")
+  if (!steps.length) steps.push("Agree on the checkout behavior and its tests before starting work.")
+  const decisions = [...confirmed, ...excluded, ...open.map(text => bullet("Open", text))]
+  return [plan.intro, "## Decisions", decisions.join("\n"), "## Implementation", ...steps,
+    "## Verification and rollout", plan.rollout].join("\n\n")
+}
+
 // A question's unique wording identifies the same decision across edits, even
 // when it changes position. Only the panel IDs change between revisions.
-export function interview({ title, questions, more, detours = [] }) {
+export function interview({ title, questions, more, detours = [], plan: proposal }) {
   const state = {
-    session: crypto.randomUUID(), language: "en", skill: "bbq", title,
+    session: crypto.randomUUID(), language: "en", skill: proposal ? "bbq-a-plan-document" : "bbq", title,
     answers: [], revision: 0, feedback: [], done: false
   }
   const { answers } = state
@@ -18,12 +60,19 @@ export function interview({ title, questions, more, detours = [] }) {
 
   function prompt(card) {
     state.summary = null
+    delete state.planPath
     state.current = { ...card, id: String(state.revision) }
   }
 
   function review() {
     reviewing = true
     state.current = null
+    if (proposal) {
+      const cards = questions.flatMap(q => q.otherwise ? [q, q.otherwise] : [q])
+      state.planPath = proposal.path
+      state.summary = implementationPlan(proposal, [...cards, ...more, ...detours], answered, [...topics, ...state.feedback])
+      return
+    }
     const entries = []
     const open = []
     for (const { kind, label, question, text, request } of answers) {
@@ -134,6 +183,7 @@ export function interview({ title, questions, more, detours = [] }) {
   }
 
   function reply(card, text) {
+    if (card.checklist && text.startsWith("- ")) return save(card, "other", text)
     const normalized = words(text)
     const options = discussion ? state.current.choices : card.choices
     const selected = options?.[optionIndex(normalized, options)]
@@ -143,14 +193,18 @@ export function interview({ title, questions, more, detours = [] }) {
     if (card.choices) return save(card, "other", text)
     if (isQuestion(text)) return discuss(card, text)
     if (/^(skip|pass|later|skip this|leave this open)$/.test(normalized)) return save(card, "skip", "")
-    if (/^(yes|yep|yeah|sure|ok|okay|sounds good|i agree|lets do it|go ahead|do it|agreed|fine)$/.test(normalized)) {
+    // Typing "No" on a negative recommendation should match its No button.
+    const yes = /^(yes|yep|yeah)$/.test(normalized)
+    const no = /^(no|nope|nah|absolutely not)$/.test(normalized)
+    if ((card.exclusion ? no : yes) || /^(sure|ok|okay|sounds good|i agree|lets do it|go ahead|do it|agreed|fine)$/.test(normalized)) {
       return save(card, "yes", card.recommendation, "agree")
     }
-    if (/^(no|nope|nah|absolutely not|i disagree|disagree|i dont think so|lets not|no thanks)$/.test(normalized)) {
+    if ((card.exclusion ? yes : no) || /^(i disagree|disagree|i dont think so|lets not|no thanks)$/.test(normalized)) {
       return save(card, "other", card.options?.[1] ?? text, "disagree")
     }
     const side = direction(normalized, card)
-    if (side || adapt(card, text) !== card) return save(card, "other", text, side)
+    if (side) return save(card, "other", text, side)
+    if (adapt(card, text) !== card) return save(card, "other", text, proposal ? "agree" : "open")
     // A correction can arrive on the next card without a trip to History.
     const prior = answers.find(a => a.otherwise && direction(normalized, a))
     if (prior) return save(prior, "other", text, direction(normalized, prior))

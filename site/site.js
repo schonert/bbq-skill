@@ -49,9 +49,11 @@ gallery.observe(track)
 
 function updateHint() {
   const hint = slides[selected].hint()
+  const plan = DEMOS[selected].plan
+  $("#demo-plan").hidden = !plan
   const note = $("#demo-note")
   if (!hint) {
-    note.textContent = ". Answers stay in this tab."
+    note.textContent = plan ? ". No files are saved." : ". Answers stay in this tab."
     return
   }
   const example = document.createElement("em")

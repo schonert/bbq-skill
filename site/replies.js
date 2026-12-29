@@ -64,19 +64,9 @@ export function adapt(card, text) {
       why: "With the grill alone, each group of six would need " + Math.ceil(6 / count) + " batches."
     }
   }
-  if (card.adapt === "expiry") {
-    const lifetime = digits.match(/\b([1-9]\d{0,3}) (minute|hour|day|week)s?\b/)
-    if (!lifetime) return card
-    const [duration, amount, unit] = lifetime
-    const hours = Number(amount) * { minute: 1 / 60, hour: 1, day: 24, week: 168 }[unit]
-    return {
-      ...card,
-      context: "Sam gets the invitation at noon on Friday and returns at noon on Monday.",
-      recommendation: "Expire the link after " + duration + " and include the exact deadline in Sam’s email.",
-      why: hours <= 72 ? "By Monday the link will have expired. Sam will need a way to request a new one."
-        : "Sam can still join on Monday without asking for another invitation.",
-      options: ["Use " + duration, "Let the admin set the deadline"]
-    }
+  if (card.adapt === "alert") {
+    const duration = digits.match(/\b[1-9]\d{0,3} (?:minute|hour)s?\b/)?.[0]
+    if (duration) return { ...card, recommendation: "Alert support after " + duration + "." }
   }
   return card
 }

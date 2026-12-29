@@ -223,8 +223,7 @@ a[data-preview] { display: inline-flex; align-items: center; gap: 3px }
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   container-type: size;
-  /* Frame the stack without shrinking the panel's 32rem viewport. */
-  height: 36rem;
+  height: 38rem;
   padding: 2.5rem 1.5rem 1.5rem;
   border-radius: 26px;
   overflow: clip;
@@ -270,6 +269,7 @@ a[data-preview] { display: inline-flex; align-items: center; gap: 3px }
 .resume button { padding: .8em 1.4em; font-weight: 500; background: var(--surface) }
 .caption { font-size: .8125rem; letter-spacing: -.012em; padding-inline: 4px; margin-top: 8px; gap: 14px }
 .caption button { flex: none; gap: 6px; min-height: 40px; letter-spacing: inherit }
+#demo-plan code { white-space: nowrap }
 #demo-note em { color: var(--detail); text-wrap: pretty }
 
 .prose { width: var(--prose); margin-inline: auto }
@@ -400,7 +400,13 @@ footer > a { text-decoration: none; min-height: 36px }
   .toolbar { gap: 8px; margin-bottom: 10px }
   .arrows { gap: 0 }
   [role=tab] { padding-inline: 12px }
-  [role=tabpanel] { height: clamp(36rem, 72svh, 38rem); padding: 8px 6px; border-radius: 21px }
+  /* The embedded card has a 20px radius and a 10px inset inside the iframe. */
+  [role=tabpanel] {
+    --frame-padding: 6px;
+    height: clamp(38rem, 76svh, 40rem);
+    padding: var(--frame-padding);
+    border-radius: calc(20px + 10px + var(--frame-padding));
+  }
   .caption { min-height: 4.5em; line-height: 1.45 }
   #install { font-size: 1rem }
   footer { gap: 14px }
@@ -415,7 +421,7 @@ footer > a { text-decoration: none; min-height: 36px }
 @media (max-width: 360px) {
   /* Keep the answer field and Accept button on one row at 320px. */
   #demos { --column: calc(100% - 24px) }
-  [role=tabpanel] { height: 41rem; padding-inline: 0 }
+  [role=tabpanel] { height: 42rem; --frame-padding: 0px }
 }
 @media (pointer: coarse) {
   [role=tab], .arrows button, nav > a, nav button, [data-agent] { min-block-size: 42px }

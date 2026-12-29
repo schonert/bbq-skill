@@ -47,7 +47,13 @@ Edit [demos.yml](demos.yml). Each list entry creates a tab and panel in order. C
 - Use `otherwise` when the second option changes the **next** question. Skipping the first decision leaves both dependent questions out. An edit replaces only the answers that no longer fit.
 - Add `match` phrases to an independent question, a `more` topic or a new entry under `detours`. Mentioning the topic brings it forward once, then the interview resumes. A single reply can also settle a decision and raise a new topic. The [matcher](replies.js) looks for whole phrases and ignores capitalization and punctuation.
 - Use `after` on a question to tailor its context to an earlier decision. Map the earlier question’s label to the new sentence. If several labels match, the latest accepted suggestion wins.
-- For a larger change, list the main question labels under `replaces` on a topic. For example, accepting a new menu drops the burger questions. The optional `adapt` field uses a small calculation in [replies.js](replies.js) for grill capacity (`grill`) or link lifetime (`expiry`).
+- For a larger change, list the main question labels under `replaces` on a topic. For example, accepting a new menu drops the burger questions. The optional `adapt` field uses a quantity in the reply to adjust grill capacity (`grill`) or the wait before a support alert (`alert`).
+
+### Preview a plan
+
+The Developer example uses the panel’s `bbq-a-plan-document` mode. Give a demo a `plan` with a relative Markdown `path`, an `intro` including the title, and a `rollout` with final checks. **Wrap up** shows the proposed file. Confirmation stays in the browser.
+
+Give each question a `label` and a Markdown `step` for the recommended answer. Use `alternateStep` for a second direction and `exclusion: true` for an explicit “No” recommendation. Skips stay open. Set `open` on an extra topic if a plan needs to flag it even before the visitor asks. The demo rebuilds the decisions and steps in script order after every change.
 
 ## Preview and test
 

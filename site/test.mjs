@@ -4,8 +4,10 @@ import { readFileSync } from "node:fs"
 import { chromium, webkit } from "playwright"
 import { parse } from "yaml"
 import { interview } from "./interview.js"
+import { preparePlanReview } from "../src/plans.js"
 
 const demos = parse(readFileSync("site/demos.yml", "utf8"))
+const developer = demos.find(demo => demo.persona === "Developer")
 const browserType = { chromium, webkit }[process.env.BBQ_BROWSER ?? "chromium"]
 
 function session(demo = demos[0]) {
@@ -28,8 +30,14 @@ test("every scenario supports its suggested path, all extra topics and a review"
       assert.equal(state.current.question, card.question)
       send(card.choices ? "choice" : "yes", { index: 0 })
     }
-    for (const card of [...demo.questions, ...demo.more]) {
-      assert.ok(state.summary.includes("## " + (card.label || card.question) + "\n"))
+    if (demo.plan) {
+      preparePlanReview(undefined, state)
+      for (const card of [...demo.questions, ...demo.more]) assert.ok(state.summary.includes(card.step))
+      assert.match(state.summary, /No open questions/)
+    } else {
+      for (const card of [...demo.questions, ...demo.more]) {
+        assert.ok(state.summary.includes("## " + (card.label || card.question) + "\n"))
+      }
     }
     send("confirm")
     assert.ok(state.done)
@@ -50,7 +58,7 @@ test("typing a decision, rejecting a suggestion and skipping take distinct paths
     assert.equal(state.current.question, independent.question)
     while (!state.current.purpose) send("skip")
     send("wrap_up")
-    assert.ok(state.summary.includes("## Open questions\n" + opening.question))
+    assert.ok(state.summary.includes((demo.plan ? "- **Open.** " : "## Open questions\n") + opening.question))
   }
 })
 
@@ -85,18 +93,61 @@ test("each hint and every extra topic is reachable by typing, with no duplicate 
   }
 })
 
-test("one reply can make a decision and raise a concern that changes the next two questions", () => {
-  const { state, type, send } = session(demos.find(demo => demo.persona === "Developer"))
-  type("Keep both links active, but expire them after two days.")
-  assert.equal(state.answers[0].text, "Keep both links active")
-  assert.match(state.current.recommendation, /2 days/)
-  assert.match(state.current.why, /will have expired/)
-  assert.match(state.upcoming[0], /both links work/)
+test("one reply can change the pilot and bring forward a timed support alert", () => {
+  const { state, type, send } = session(developer)
+  type("Include mobile, but alert support after ten minutes.")
+  assert.equal(state.answers[0].text, "Include mobile")
+  assert.match(state.current.recommendation, /10 minutes/)
+  assert.match(state.upcoming[0], /app resends/)
   send("yes")
-  assert.match(state.current.question, /both links work/)
+  assert.match(state.current.question, /app resends/)
+  send("yes")
   type("Why?")
+  assert.match(state.current.question, /\$84/)
   type("The second one")
-  assert.equal(state.answers.at(-1).text, "Ask an admin to confirm the role")
+  assert.match(state.current.question, /second attempt/)
+  send("yes")
+  send("yes")
+  send("wrap_up")
+  assert.match(state.summary, /Alert support after 10 minutes/)
+  assert.match(state.summary, /both the web and the app/)
+  assert.match(state.summary, /confirmed failure/)
+  assert.doesNotMatch(state.summary, /Ruled out|double clicks|not\.toHaveBeenCalled|channel === "web"/i)
+})
+
+test("the plan ties exclusions to accepted answers and revises dependent steps after edits", () => {
+  const { state, type, send } = session(developer)
+  assert.equal(state.skill, "bbq-a-plan-document")
+  type(developer.hint)
+  assert.equal(state.current.label, "Timeouts")
+  type("No")
+  for (let i = 1; i < developer.questions.length; i++) send("yes")
+  assert.equal(state.current.purpose, "closing")
+  assert.equal(state.planPath, undefined)
+  send("wrap_up")
+  const { summary, planPath } = preparePlanReview(undefined, state)
+  assert.equal(planPath, "docs/plans/payment-gateway.md")
+  const [decisions, steps] = summary.split("## Implementation")
+  assert.ok(decisions.includes("## Decisions\n\n- **Confirmed.** Start with staff"))
+  assert.ok(decisions.includes("- **Ruled out.** Don’t retry a timed-out payment on the old gateway."))
+  assert.ok(decisions.includes("- **Open.** Ask support"))
+  assert.match(steps, /1\. Pilot.*3\. Timeouts/s)
+  assert.ok(steps.includes("```ts\n// checkout.test.ts"))
+  assert.match(steps, /expect\(legacy\.charge\)\s+\.not\.toHaveBeenCalled\(\)/)
+  assert.match(steps, /npm test.*turn off the flag/s)
+
+  send("skip", { id: state.answers[0].id })
+  assert.match(state.summary, /- \*\*Open\.\*\* Should we try the old gateway/)
+  assert.doesNotMatch(state.summary, /Ruled out|zero calls|not\.toHaveBeenCalled|We’re checking|Try again/)
+  assert.ok(state.summary.includes(developer.questions.at(-1).step))
+  send("feedback", { text: "Include mobile" })
+  assert.match(state.current.question, /app resends/)
+  assert.equal(state.planPath, undefined)
+  assert.equal(state.summary, null)
+  send("yes")
+  assert.match(state.summary, /on reconnect/i)
+  assert.doesNotMatch(state.summary, /Promise\.all|channel === "web"/)
+  preparePlanReview(undefined, state)
 })
 
 test("bringing a decision forward keeps the rest of the plan and never asks it twice", () => {
@@ -141,14 +192,14 @@ test("specific quantities affect the suggestion and revisions replace earlier co
   const grill = session()
   grill.type("My grill only fits four.")
   assert.match(grill.state.current.recommendation, /Grill 4 .*other 2/)
-  const developer = session(demos.find(demo => demo.persona === "Developer"))
-  developer.type("Can we expire the links after two days?")
-  assert.match(developer.state.current.recommendation, /2 days/)
-  developer.type("Only valid for six hours")
-  for (let i = 0; i < 4; i++) developer.send("yes")
-  developer.send("wrap_up")
-  assert.match(developer.state.summary, /six hours/)
-  assert.doesNotMatch(developer.state.summary, /two days|2 days|seven days/)
+  const { state, type, send } = session(developer)
+  type("Can we alert support after two hours?")
+  assert.match(state.current.recommendation, /2 hours/)
+  type("After six minutes")
+  for (let i = 0; i < developer.questions.length; i++) send("yes")
+  send("wrap_up")
+  assert.match(state.summary, /six minutes/)
+  assert.doesNotMatch(state.summary, /two hours|2 hours|15 minutes|Ask support/)
 })
 
 test("an edit from the review only discards decisions that depended on the old answer", () => {
@@ -446,6 +497,78 @@ test("tabs, keyboard, horizontal scrolling and arrows move the same gallery", as
   await tabs.first().press("End")
   await selected(page, last)
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+})
+
+for (const phone of [false, true]) {
+  test("Developer follows Pitmaster and previews a payment plan on " + (phone ? "a phone" : "desktop"), async t => {
+    const page = await open(t, phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {})
+    await showDemos(page)
+    const personas = ["Pitmaster", "Developer", "Storyteller", "Lawyer", "Designer"]
+    assert.deepEqual(await page.getByRole("tab").allTextContents(), personas)
+    assert.deepEqual(await page.locator(".track iframe").evaluateAll(frames => frames.map(f => f.title)),
+      personas.map(name => name + " interview"))
+    if (phone) await page.getByRole("tab", { name: "Developer" }).tap()
+    else await page.locator("#next").click()
+    await selected(page, 1)
+    assert.match(await page.locator(".caption").innerText(), /\$bbq-a-plan-document/)
+    const frame = page.frameLocator('#demo-1[aria-busy="false"] iframe')
+    const screen = frame.locator("#screen")
+    const button = name => screen.getByRole("button", { name, exact: true })
+    await screen.locator(".context pre .syntax-comment").filter({ hasText: "checkout.ts" }).waitFor()
+    for (const card of developer.questions) {
+      await screen.getByRole("heading", { name: card.question, exact: true }).waitFor()
+      assert.ok(await screen.evaluate(async el => {
+        // A new phone card slides in from just beyond the right edge.
+        await Promise.allSettled(el.getAnimations({ subtree: true }).map(animation => animation.finished))
+        const area = el.parentElement
+        const nav = el.querySelector(".navigation").getBoundingClientRect()
+        return area.scrollWidth <= area.clientWidth && nav.bottom <= area.getBoundingClientRect().bottom + 1
+      }), card.question)
+      await button(card.exclusion ? "No" : "Accept").click()
+    }
+    if (phone) {
+      await button("Keep going").click()
+      await button("What should support see when Sam calls?").click()
+      await screen.getByRole("checkbox", { name: "Order number" }).check()
+      await screen.getByRole("textbox").fill("Also show the amount.")
+      await button("Send answer").click()
+    }
+    await button("Wrap up").click()
+    const review = screen.getByRole("region", { name: "Review your plan" })
+    assert.equal(await review.locator(".plan-path").innerText(), "docs/plans/payment-gateway.md")
+    const bullets = review.getByRole("listitem")
+    await bullets.filter({ hasText: "Ruled out. Don’t retry" }).waitFor()
+    if (phone) await bullets.filter({ hasText: "Order number. Also show the amount." }).waitFor()
+    await review.locator("pre .syntax-property").filter({ hasText: "toHaveBeenCalled" }).last().waitFor()
+    assert.ok(await review.evaluate(el => el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth))
+    assert.match(await page.locator("#demo-note").innerText(), /No files are saved/)
+    await button("Confirm plan").click()
+    await screen.getByRole("heading", { name: "Plan confirmed" }).waitFor()
+    await page.locator("#restart").click()
+    await screen.getByRole("heading", { name: developer.questions[0].question }).waitFor()
+    await page.locator("#next").click()
+    await selected(page, 2)
+    assert.ok(await page.locator("#demo-plan").isHidden())
+  })
+}
+
+test("phone demos keep the frame and interview corners concentric", async t => {
+  const page = await open(t, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  await showDemos(page)
+  const panel = page.locator("#demo-0")
+  const card = page.frameLocator("#demo-0 iframe").locator(".interview")
+  const radius = locator => locator.evaluate(el => parseFloat(getComputedStyle(el).borderTopLeftRadius))
+  for (const width of [390, 320, 576]) {
+    await page.setViewportSize({ width, height: 844 })
+    await selected(page, 0)
+    const outer = await panel.boundingBox()
+    const inner = await card.boundingBox()
+    const inset = await radius(panel) - await radius(card)
+    const left = inner.x - outer.x
+    const top = inner.y - outer.y
+    const gaps = [left, top, outer.width - inner.width - left, outer.height - inner.height - top]
+    assert.ok(gaps.every(gap => Math.abs(gap - inset) <= 1), width + "px gaps " + gaps)
+  }
 })
 
 test("the persona pill follows fractional gallery scroll and the first agent change animates", async t => {
