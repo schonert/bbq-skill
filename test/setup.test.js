@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { dirname, join, resolve } from "node:path"
 import { tmpdir } from "node:os"
 
-const skills = ["bbq", "bbq-a-plan-document", "bbq-with-docs"]
+const skills = ["bbq", "bbq-a-plan-document", "bbq-review", "bbq-setup", "bbq-with-docs"]
 
 function temporaryHome(t) {
   const home = mkdtempSync(join(tmpdir(), "bbq-setup-"))
@@ -37,7 +37,7 @@ test("the panel links to the original skills and their format guides outside ski
   assert.deepEqual(readFileSync("plugin/assets/Matt-Pocock-skills-LICENSE.txt"), readFileSync("node_modules/mattpocock-skills/LICENSE"))
 })
 
-test("Codex and Claude point all three skills at the same BBQ server", () => {
+test("Codex and Claude point all public skills at the same BBQ server", () => {
   const json = file => JSON.parse(readFileSync(file, "utf8"))
   const marketplace = json(".agents/plugins/marketplace.json")
   const plugin = json("plugin/plugin.json")
@@ -52,7 +52,10 @@ test("Codex and Claude point all three skills at the same BBQ server", () => {
   }
   const icon = realpathSync(join("plugin", plugin.extensions["com.openai"].interface.logo))
   for (const skill of skills) {
-    assert.match(readFileSync(join("skills", skill, "SKILL.md"), "utf8"), /^allowed-tools: mcp__bbq__\*$/m)
+    const body = readFileSync(join("skills", skill, "SKILL.md"), "utf8")
+    assert.match(body, /^allowed-tools: mcp__bbq__\*$/m)
+    assert.match(body, new RegExp("^name: " + skill + "$", "m"))
+    assert.match(readFileSync(join("skills", skill, "agents/openai.yaml"), "utf8"), /display_name: "BBQ/)
     assert.equal(realpathSync(join("skills", skill, "assets/bbq.svg")), icon)
   }
 })

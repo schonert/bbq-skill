@@ -61,8 +61,11 @@ test("Bash installs a complete package, validates updates and serves the panel w
   const { bbq } = json(join(root, "mcp.json")).mcpServers
   assert.equal(bbq.command, join(root, "plugin/dist/bbq"))
   assert.equal(readlinkSync(bin), bbq.command)
-  const plan = join(home, ".agents/skills/bbq-a-plan-document")
-  assert.equal(readlinkSync(plan), join(root, "skills/bbq-a-plan-document"))
+  const skills = ["bbq-a-plan-document", "bbq-setup", "bbq-review", "bbq-with-docs"]
+  for (const name of skills) {
+    assert.equal(readlinkSync(join(home, ".agents/skills", name)), join(root, "skills", name))
+    assert.ok(existsSync(join(root, "skills", name, "agents/openai.yaml")))
+  }
   assert.deepEqual(json(join(root, "plugin/mcp.json")).mcpServers.bbq, bbq)
   assert.equal(json(join(root, "plugin/dist/release.json")).command, bbq.command)
   assert.ok(existsSync(join(root, "plugin/skills/interview/product.md")))
@@ -99,7 +102,9 @@ test("Bash installs a complete package, validates updates and serves the panel w
   run(bin, "uninstall")
   assert(existsSync(other))
   assert(!existsSync(bin))
-  assert.throws(() => readlinkSync(plan), { code: "ENOENT" })
+  for (const name of skills) {
+    assert.throws(() => readlinkSync(join(home, ".agents/skills", name)), { code: "ENOENT" })
+  }
   assert(!existsSync(root))
   assert(existsSync(join(env.BBQ_DATA, "sessions.sqlite")))
 })

@@ -334,7 +334,7 @@ test("one agent selector updates both copyable commands in place, npx first", as
   for (const { agent, npx, curl } of installCommands) {
     await section.locator(`[data-agent="${agent}"]`).click()
     const example = await section.locator("blockquote").innerText()
-    assert.equal(example, agent === "codex" ? "$bbq setup" : agent === "claude" ? "/bbq setup" : "Use bbq setup to capture our product decisions.")
+    assert.equal(example, agent === "codex" ? "$bbq-setup" : agent === "claude" ? "/bbq-setup" : "Use bbq-setup to capture our product decisions.")
     const blocks = await section.locator(".command").allInnerTexts()
     assert.deepEqual(blocks.map(text => text.trim()), [npx, curl])
     assert.deepEqual(await section.locator("[role=status]").allTextContents(), ["", ""])

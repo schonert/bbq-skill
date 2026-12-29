@@ -35,7 +35,7 @@ bbq-skill update
 
 GitHub launcher options: --standalone to migrate, --node to use the Node package.
 
-Setup installs BBQ and links bbq, bbq-a-plan-document and bbq-with-docs into ~/.agents/skills by default.
+Setup installs BBQ and links ${skillNames.join(", ")} into ~/.agents/skills by default.
 Each release includes the original grilling and domain-modeling instructions privately.
 Use --skills-dir to choose a harness's skill directory, or --no-links for direct paths.
 The optional Codex and Claude Code installers also register the MCP server.

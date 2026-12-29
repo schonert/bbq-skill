@@ -1,0 +1,5 @@
+interface:
+  display_name: "BBQ Setup"
+  short_description: "Set up product principles and goals for your agents"
+  icon_small: "./assets/bbq.svg"
+  icon_large: "./assets/bbq.svg"

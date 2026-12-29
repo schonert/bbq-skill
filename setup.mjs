@@ -4,7 +4,7 @@ import { homedir } from "node:os"
 import { dirname, isAbsolute, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-export const skillNames = ["bbq", "bbq-a-plan-document", "bbq-with-docs"]
+export const skillNames = ["bbq", "bbq-a-plan-document", "bbq-review", "bbq-setup", "bbq-with-docs"]
 const linkType = process.platform === "win32" ? "junction" : "dir"
 
 export function pointsAt(path, target) {
@@ -116,7 +116,7 @@ export function prepareSetup(root, agent, skills = join(profile(agent), "skills"
 if (import.meta.url && process.argv[1] === fileURLToPath(import.meta.url)) {
   const agent = process.argv[2] || "codex"
   prepareSetup(import.meta.dirname, agent)()
-  console.log(agent === "claude"
-    ? "Open a new Claude Code session and use /bbq, /bbq-a-plan-document or /bbq-with-docs with your topic."
-    : "Open a new Codex thread and use $bbq, $bbq-a-plan-document or $bbq-with-docs with your topic.")
+  const prefix = agent === "claude" ? "/" : "$"
+  console.log(agent === "claude" ? "Open a new Claude Code session." : "Open a new Codex thread.")
+  console.log("Choose from " + skillNames.map(name => prefix + name).join(", ") + ".")
 }

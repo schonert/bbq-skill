@@ -5,6 +5,9 @@ saveLessons: Gem principper og mål
 saveAndStop: Gem og stop
 reviewSetup: Gennemgå produktopsætning
 confirmSetup: Bekræft opsætning
+reviewGuidance: Gennemgå produktets principper og mål
+closeReview: Luk gennemgang
+missingSource: "{path} mangler."
 returnToChat: Fortsæt i chatten.
 setupMap: BBQ.md viser, hvilke retningslinjer der gælder for projektet.
 findings: Det lægger teamet vægt på
@@ -103,5 +106,5 @@ conflict: Dette trin er ændret. Tjek det seneste svar, før du fortsætter.
 failed: Kunne ikke få forbindelse til BBQ. Prøv igen, eller genoptag interviewet i den oprindelige samtale.
 retry: Prøv igen
 paused: "{agent} har ikke været aktiv i et stykke tid. Brug {skill} i den oprindelige samtale for at fortsætte."
-empty: Start med {bbq} og en idé eller et valg, du står over for. Brug {bbqPlan} til en plan i Markdown eller {bbqWithDocs} til en ordliste og beslutningsreferater.
+empty: Start med {bbq} og en idé eller et valg, du står over for. Brug {bbqSetup} til at fastlægge principper og mål for produktet eller {bbqReview} til at gennemgå dem. Brug {bbqPlan} til en plan i Markdown eller {bbqWithDocs} til en ordliste og beslutningsreferater.
 update: Opdater appen for at bruge BBQ-panelet.

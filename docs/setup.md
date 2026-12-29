@@ -1,6 +1,6 @@
 # Set up BBQ
 
-The BBQ package contains three skills, the [panel instructions](../plugin/skills/interview/SKILL.md), Matt Pocock’s [original skill files](#private-skill-dependencies), a local MCP server and the panel. You can use any harness that can read the skill instructions and either call local MCP tools or run shell commands.
+The BBQ package contains five skills, the [panel instructions](../plugin/skills/interview/SKILL.md), Matt Pocock’s [original skill files](#private-skill-dependencies), a local MCP server and the panel. You can use any harness that can read the skill instructions and either call local MCP tools or run shell commands.
 
 ## Install the package
 
@@ -44,9 +44,11 @@ Setup leaves conflicting skill directories and links untouched. If your skills a
 
 ## Product setup in chat
 
-The terminal command `bbq setup` installs BBQ. After installation, open your project and type `$bbq setup` in Codex or `/bbq setup` in Claude Code. Product setup requires the agent to be able to run the bundled local CLI. The interactive panel works with either MCP or the browser fallback.
+The terminal command `bbq setup` installs BBQ. After installation, open your project and choose `$bbq-setup` in Codex or `/bbq-setup` in Claude Code. The original `bbq setup` chat command still works. Product setup requires the agent to be able to run the bundled local CLI. The interactive panel works with either MCP or the browser fallback.
 
-The agent looks for existing instructions, product docs, code, tests and relevant history. It asks about a trade-off only when your answer would change a recommendation. For example, when a pilot needs to launch quickly, what still has to be reliable? Review the findings and file choices, correct them in the panel, then select **Confirm setup**. Your agent saves the approved changes and continues the request that led to setup. If you started setup yourself, the panel asks to close. When nothing has changed, BBQ skips the review.
+The agent looks for existing instructions, product docs, code, tests and relevant history. It asks about a trade-off only when your answer would change a recommendation. For example, when a pilot needs to launch quickly, what still has to be reliable? Review the findings and file choices, correct them in the panel, then select **Confirm setup**. Your agent saves the approved changes and continues the request that led to setup. If you started setup yourself, the panel asks to close. When nothing has changed, rerunning setup skips the review.
+
+To see the current principles, goals, evidence and file choices at any time, choose `$bbq-review` in Codex or `/bbq-review` in Claude Code. You can also use `bbq review` in chat. Choose **Close review** to leave files untouched. Select **Request a change** to propose an edit and review it before saving. If the project has no local `BBQ.md`, the agent offers setup.
 
 Each source has an audience and a separate choice of who maintains it. BBQ proposes `PRINCIPLES.md` and `GOALS.md` beside the local `BBQ.md`. If you want to keep control of an existing file, BBQ can use it as a reference. You can then opt for a shared file under `docs/`, a BBQ-only file under `.bbq/docs/` or no managed file for that subject. Files appear when there’s content to save. A planned path in the map can exist before the file.
 
@@ -74,7 +76,7 @@ New plan and docs requests offer setup when the project has no local `BBQ.md`. *
 
 ## Private skill dependencies
 
-Setup adds `bbq`, `bbq-a-plan-document` and `bbq-with-docs` to your skills directory. All three read Matt Pocock’s `grilling` instructions. The documentation mode also reads `domain-modeling` and its glossary and decision record guides.
+Setup adds `bbq`, `bbq-setup`, `bbq-review`, `bbq-a-plan-document` and `bbq-with-docs` to your skills directory. Each skill reads Matt Pocock’s `grilling` instructions. The documentation mode also reads `domain-modeling` and its glossary and decision record guides.
 
 Each release bundles the four Markdown files from [mattpocock/skills](https://github.com/mattpocock/skills) unchanged. Setup verifies their checksums before activating the installation. The instructions live in `current/plugin/dist/mattpocock/`, the source commit and checksums in `current/plugin/dist/upstream.json` and the MIT license in `current/plugin/assets/`. Any separate installations of Matt’s skills stay independent.
 
@@ -82,7 +84,7 @@ GitHub Actions checks these files daily at noon Copenhagen time. When they chang
 
 ## Manual setup
 
-The general installer prints the absolute paths to all three `SKILL.md` files and the MCP configuration. You choose which settings your agent uses. If your agent needs paths, give it the printed paths or point it at the installed `skills` directory. Keep the skills linked to the installation so they can find the shared workflow and pick up updates.
+The general installer prints the absolute path to each `SKILL.md` file and the MCP configuration. You choose which settings your agent uses. If your agent needs paths, give it the printed paths or point it at the installed `skills` directory. Keep the skills linked to the installation so they can find the shared workflow and pick up updates.
 
 Choose [MCP](#connect-over-mcp) or the [command line](#use-the-command-line). If you set `BBQ_DATA`, use the same directory for the MCP server and shell commands so both see the same [sessions](../README.md#session-data).
 
@@ -101,7 +103,7 @@ If your harness accepts a configuration file, use the installed `mcp.json`. Othe
 }
 ```
 
-Start a new conversation and invoke `bbq`, `bbq-a-plan-document` or `bbq-with-docs` using your agent’s skill syntax. A client with MCP Apps support displays the panel in the conversation. Other clients need shell access for the browser fallback.
+Start a new conversation and invoke any of the five skills using your agent’s skill syntax. A client with MCP Apps support displays the panel in the conversation. Other clients need shell access for the browser fallback.
 
 ### Use the command line
 
@@ -117,39 +119,43 @@ To recover a confirmed plan that was never written, run `bbq save-plan SESSION_I
 
 ## Claude Code
 
-With `claude` on your `PATH`, choose the Claude Code setup above. This links all three skills into `~/.claude/skills` (or `$CLAUDE_CONFIG_DIR/skills`) and registers the `bbq` MCP server for your account. The skills allow Claude to use BBQ tools during the interview. Claude may still ask before running the server.
+With `claude` on your `PATH`, choose the Claude Code setup above. This links the five skills into `~/.claude/skills` (or `$CLAUDE_CONFIG_DIR/skills`) and registers the `bbq` MCP server for your account. The skills allow Claude to use BBQ tools during the interview. Claude may still ask before running the server.
 
-Start a new session and use `/bbq`, `/bbq-a-plan-document` or `/bbq-with-docs` with your topic.
+Start a new session and choose a BBQ skill.
 
 ```text
+/bbq-setup
+/bbq-review
 /bbq I’m writing an essay about remote work. Challenge my argument.
 /bbq-a-plan-document We need to add a new payment gateway.
 /bbq-a-plan-document docs/plans/gateway.md
 /bbq-with-docs Help our cooperative define membership and record the decisions in our handbook.
 ```
 
-To continue a saved interview, use `/bbq resume SESSION_ID`, `/bbq-a-plan-document resume SESSION_ID` or `/bbq-with-docs resume SESSION_ID` with the original skill and ID.
+To continue setup, review or an ordinary interview, use `/bbq resume SESSION_ID`. For plans and docs, use `/bbq-a-plan-document resume SESSION_ID` or `/bbq-with-docs resume SESSION_ID` with the original skill and ID.
 
 ## Codex
 
-With a Codex CLI that supports [local plugins](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli) on your `PATH`, choose the Codex setup above. This registers the installed directory as the local `bbq-skill` marketplace, installs `bbq@bbq-skill` and links all three skills into `$CODEX_HOME/skills` (usually `~/.codex/skills`).
+With a Codex CLI that supports [local plugins](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli) on your `PATH`, choose the Codex setup above. This registers the installed directory as the local `bbq-skill` marketplace, installs `bbq@bbq-skill` and links the five skills into `$CODEX_HOME/skills` (usually `~/.codex/skills`).
 
-Open a new thread and use `$bbq`, `$bbq-a-plan-document` or `$bbq-with-docs` with your topic.
+Open a new thread and choose a BBQ skill.
 
 ```text
+$bbq-setup
+$bbq-review
 $bbq Should I start selling my pottery to local shops?
 $bbq-a-plan-document We need to add a new payment gateway.
 $bbq-a-plan-document docs/plans/gateway.md
 $bbq-with-docs Help our cooperative define membership and record the decisions in our handbook.
 ```
 
-To continue a saved interview, use `$bbq resume SESSION_ID`, `$bbq-a-plan-document resume SESSION_ID` or `$bbq-with-docs resume SESSION_ID` with the original skill and ID.
+To continue setup, review or an ordinary interview, use `$bbq resume SESSION_ID`. For plans and docs, use `$bbq-a-plan-document resume SESSION_ID` or `$bbq-with-docs resume SESSION_ID` with the original skill and ID.
 
 ## Update or remove
 
 Ask your agent for `bbq update`, or run `bbq update` in a terminal on the machine running the standalone package. For either package you can run `npx github:schonert/bbq-skill update`. If you saved the installer, you can rerun it with `bash install.sh update`. For an offline Node update use `npx --offline ./bbq-skill-0.19.0.tgz update` with the new archive’s filename.
 
-The updater stages a complete release, verifies the private skills and checks a new standalone executable before switching. All three skills, the workflow, the server and the panel move together. BBQ refreshes enabled Codex plugins registered by this installation. Restart running BBQ servers and open a fresh conversation. Saved interviews stay in the [session directory](../README.md#session-data).
+The updater stages a complete release, verifies the private skills and checks a new standalone executable before switching. All five skills, the workflow, the server and the panel move together. BBQ refreshes enabled Codex plugins registered by this installation. Restart running BBQ servers and open a fresh conversation. Saved interviews stay in the [session directory](../README.md#session-data).
 
 ### Standalone update preferences
 

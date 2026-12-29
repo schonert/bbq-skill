@@ -7,7 +7,7 @@ description: Present Matt Pocock’s grilling interviews in the BBQ panel. Use d
 
 ## Session startup
 
-Read and follow the [product guidance workflow](./product.md) alongside these instructions. After the release check and before a new project plan or docs interview, apply its setup offer rules. On start and resume use its decision checks and read the declared sources. A bare `bbq setup` in chat uses its setup review and delivery rules. Ordinary `bbq` stays read-only and never prompts for setup.
+Read and follow the [product guidance workflow](./product.md) alongside these instructions. After the release check and before a new project plan or docs interview, apply its setup offer rules. On start and resume use its decision checks and read the declared sources. Use `skill: "bbq"` for both `bbq-setup` and `bbq-review`, including the chat forms `bbq setup` and `bbq review`. Ordinary `bbq` stays read-only and never prompts for setup.
 
 For a **new interview** in any mode, call `get_release_check` with `{}` before preparing questions or calling `start_interview`. An accepted setup offer and the original request share one check. Use the [CLI fallback](#local-fallback) for a shell-only harness. Ignore `releaseCheck` on the later `start_interview` result. Skip checks when disabled, unavailable or offline.
 
@@ -102,7 +102,7 @@ On phones, the panel shows only the current card. On desktop, the panel also sho
 - Once the [startup check](#session-startup) is settled, start promptly. Include a short prepared path if ready, then fill it while the user reads.
 - On an explicit resume request, recover the session ID from the request or the current conversation. Read it with `wait_for_answer` using just `session`. If the saved `skill` differs from the invocation, leave the session alone and give the correct resume command. If stopped, call `resume_interview` with `skill`, `session` and the saved `revision`. Continue from the current question, pending answer or review.
 - Omit `language` on resume to keep the saved choice unless the user asks for a different available panel language.
-- For a new or resumed interview, call `show_interview` once with the returned `session`. For setup with no questions, run the [setup review](./product.md#set-up-the-project) first and skip opening a panel if nothing changed. Go straight to the [local fallback](#local-fallback) if the host lacks MCP Apps support or the user requests a browser link. Also use it if the panel doesn't connect. Never answer through a browser automation tool.
+- For a new or resumed interview, call `show_interview` once with the returned `session`. For a new guidance review, [prepare the current guidance](./product.md#review-current-guidance) first and always show it. For setup with no questions, run the [setup review](./product.md#set-up-the-project) first and skip opening a panel if nothing changed. Go straight to the [local fallback](#local-fallback) if the host lacks MCP Apps support or the user requests a browser link. Also use it if the panel doesn't connect. Never answer through a browser automation tool.
 
 ## Work with your harness
 
@@ -159,7 +159,7 @@ If the user is exploring an idea, challenges the premise or asks to talk it thro
 
 ## Write the review
 
-For `bbq setup` only, use the product workflow’s local `review-setup` in place of the usual closing card, topics and summary. After ordinary plan or docs confirmation, deliver the primary work before any staged lessons.
+For product setup and guidance review, use the product workflow’s local `review-setup` in place of the usual closing card, topics and summary. After ordinary plan or docs confirmation, deliver the primary work before any staged lessons.
 
 For `bbq-a-plan-document`, review the complete proposed plan.
 

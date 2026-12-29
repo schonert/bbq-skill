@@ -1,0 +1,5 @@
+interface:
+  display_name: "BBQ Review"
+  short_description: "Review the principles and goals that guide your agents"
+  icon_small: "./assets/bbq.svg"
+  icon_large: "./assets/bbq.svg"

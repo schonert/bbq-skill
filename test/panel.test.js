@@ -113,7 +113,7 @@ async function appHost(page, client, shown) {
   return {frame:page.frameLocator("iframe"),calls,show}
 }
 
-test("the empty panel offers all three skills and a paused panel names only its own skill", async t => {
+test("the empty panel offers all five skills and a paused panel names only its own skill", async t => {
   for (const [locale,skill] of [["en-US","bbq"],["en-US","bbq-a-plan-document"],["da-DK","bbq-with-docs"]]) {
     const {page} = await setup(t,locale)
     const client = {
@@ -123,6 +123,8 @@ test("the empty panel offers all three skills and a paused panel names only its 
     const {frame,show} = await appHost(page,client,{structuredContent:{empty:true,host:identify({name:"codex"})}})
     await frame.getByText("$bbq-with-docs").waitFor()
     assert.ok(await frame.getByText("$bbq-a-plan-document").isVisible())
+    assert.ok(await frame.getByText("$bbq-setup").isVisible())
+    assert.ok(await frame.getByText("$bbq-review").isVisible())
     assert.ok(await frame.getByText(/\$bbq\s/).isVisible())
     assert.equal(await frame.locator("html").getAttribute("lang"),locale.slice(0,2))
     await show({structuredContent:{session:"paused"}})
@@ -2500,6 +2502,29 @@ test("product setup reviews findings and access in plain language with one confi
   await frame.getByRole("button",{name:"Confirm setup"}).click()
   await page.locator("iframe[data-close-requested]").waitFor()
   assert.equal(await frame.getByRole("heading").count(),0)
+  assert.equal((await client.callTool({name:"wait_for_answer",arguments:{session}})).structuredContent.done,true)
+})
+
+test("BBQ Review opens directly on the current guidance and closes without a setup prompt", async t => {
+  const {page,dir} = await setup(t)
+  const client = await connectClient(t,dir,"codex")
+  const run = (name,input) => JSON.parse(execFileSync(process.execPath,[join(dist,"bbq.cjs"),name], {
+    cwd:dir,env:{BBQ_DATA:dir},input:JSON.stringify(input)
+  }))
+  writeFileSync(join(dir,"BBQ.md"),"<!-- bbq:sources -->\n## All agents\n- BBQ only reads goals in `GOALS.md`.\n<!-- /bbq:sources -->\n")
+  const {project} = run("project")
+  const {session,revision} = (await client.callTool({name:"start_interview",arguments:{
+    project,setup:{},skill:"bbq",title:"Product guidance",questions:[]
+  }})).structuredContent
+  run("review-setup",{session,revision,current:true,findings:["Keep guest checkout visible."]})
+  const {frame} = await appHost(page,client,await client.callTool({name:"show_interview",arguments:{session}}))
+  const region = frame.getByRole("region",{name:"Review product guidance"})
+  await region.getByText("Keep guest checkout visible.").waitFor()
+  assert.ok(await region.getByText("GOALS.md is missing.").isVisible())
+  assert.ok(await frame.getByPlaceholder("Request a change…").isVisible())
+  assert.equal(await frame.getByRole("button",{name:"Confirm setup"}).count(),0)
+  await frame.getByRole("button",{name:"Close review"}).click()
+  await page.locator("iframe[data-close-requested]").waitFor()
   assert.equal((await client.callTool({name:"wait_for_answer",arguments:{session}})).structuredContent.done,true)
 })
 

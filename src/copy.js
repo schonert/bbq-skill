@@ -30,6 +30,8 @@ export function localize(locale, host, language) {
   const values = {
     agent: host?.name ?? copy.theAgent,
     bbq: command("bbq", host),
+    bbqSetup: command("bbq-setup", host),
+    bbqReview: command("bbq-review", host),
     bbqPlan: command("bbq-a-plan-document", host),
     bbqWithDocs: command("bbq-with-docs", host)
   }
@@ -38,6 +40,7 @@ export function localize(locale, host, language) {
     ...copy,
     agent: host?.name ?? copy.agent,
     source(item) {
+      if (item.status === "missing") return copy.missingSource.replace("{path}", () => item.path)
       const action = item.access === "reference" ? "reference" : item.pending ? "planned" : "managed"
       const key = action + (item.role === "principles" ? "Principles" : "Goals")
       const audience = item.audience === "bbq" ? copy.bbqOnly : copy.allAgents

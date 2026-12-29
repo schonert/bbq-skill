@@ -8,7 +8,7 @@
       "interface": {
         "displayName": "BBQ",
         "shortDescription": "Teach your agents how you make decisions",
-        "longDescription": "Use BBQ setup in chat to capture product principles and goals in your project. Talk through an idea, review a Markdown plan or maintain a glossary and decision records. Plan and docs interviews can update the guidance you choose.",
+        "longDescription": "Use BBQ Setup to capture product principles and goals. Open BBQ Review to see what guides your agents or request changes. Talk through an idea, review a Markdown plan or maintain a glossary and decision records. Plan and docs interviews can update the guidance you choose.",
         "category": "Productivity",
         "capabilities": ["Interactive", "Read", "Write"],
         "defaultPrompt": "Use $bbq:interview to help me think through an idea, one question at a time.",

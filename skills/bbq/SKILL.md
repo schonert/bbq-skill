@@ -1,6 +1,6 @@
 ---
 name: bbq
-description: Stress-test an idea or decision in BBQ. Use bbq setup in chat to teach agents the project's product principles and goals, bbq update to update the package, or ordinary bbq for a read-only interview.
+description: Stress-test an idea or decision in BBQ. Use bbq setup in chat to teach agents the project's product principles and goals, bbq review to see current guidance, or bbq update to update the package.
 allowed-tools: mcp__bbq__*
 ---
 
@@ -10,7 +10,7 @@ Follow the [panel instructions](../../plugin/skills/interview/SKILL.md) with `sk
 
 On start and resume, load BBQ’s private `grilling` skill and [check both `BBQ.md` locations](../../plugin/skills/interview/SKILL.md#custom-interview-instructions). **Follow the applicable instructions when choosing questions and recommending answers.**
 
-Only a bare `setup` argument starts [product setup](../../plugin/skills/interview/product.md). Follow that workflow through discovery, the plain-language setup review and confirmed local delivery. On resume use it when the session has `setup`. Never run the terminal installer for a product setup request.
+A bare `setup` argument starts [product setup](../../plugin/skills/interview/product.md). A bare `review` argument opens its current guidance review. Follow the same workflow on resume when the session has `setup`. Never run the terminal installer for a product setup request.
 
 For every ordinary interview leave the user's files untouched throughout the interview, corrections and review. Do not prompt for setup, offer to write documentation or carry out the plan.
 

@@ -770,7 +770,8 @@ function setupSummary(recap) {
 
 function review() {
   const update = state.planPath && state.planEdits
-  const [title, confirm] = state.setup ? [t.reviewSetup, t.confirmSetup]
+  const [title, confirm] = state.setupReview?.current ? [t.reviewGuidance, t.closeReview]
+    : state.setup ? [t.reviewSetup, t.confirmSetup]
     : update ? [state.done ? t.updateConfirmed : t.reviewUpdate, t.confirmUpdate]
     : state.planPath ? [state.done ? t.planConfirmed : t.reviewPlan, t.confirmPlan]
     : [state.done ? t.completed : t.review, t.confirm]

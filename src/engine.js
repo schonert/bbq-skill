@@ -25,7 +25,7 @@ const question = z.object({
 const session = z.string().uuid()
 const revision = z.number().int().nonnegative()
 const skill = z.enum(["bbq", "bbq-a-plan-document", "bbq-with-docs"]).describe(
-  "The invoked skill. Ordinary bbq is read-only. Use setup only for product setup. Plan and docs can also retain lessons in opted-in files."
+  "Use bbq with setup for bbq-setup and bbq-review. Ordinary bbq is read-only. Plan and docs can also retain lessons in opted-in files."
 )
 const language = z.enum(languages).optional().describe(
   "Panel language. Choose the user's language when available. Omit to use the host or browser on start, or keep the saved choice on resume."
@@ -37,12 +37,12 @@ const choices = minimum => z.array(text.max(100)).min(minimum).max(3).refine(dis
 
 export const start = z.object({
   skill: skill.optional(), language, questions: branch, existingPlan: existingPlan.optional(),
-  title: text.max(160).describe("One short title in the user's language, without decorative symbols or separators. Use Product setup for setup."),
+  title: text.max(160).describe("One short title in the user's language, without decorative symbols or separators. Use Product setup for setup or Product guidance for review."),
   project: z.object({ directory: text, cwd: text.optional(), version: text }).strict().optional()
     .describe("Copy project from the local project command for setup or a managed plan/docs interview."),
   setup: z.object({
     pending: z.object({ skill: z.enum(["bbq-a-plan-document", "bbq-with-docs"]), request: text.max(8000), planPath: planPath.optional() }).strict().optional()
-  }).strict().optional().describe("Product setup under bbq only. Include pending for a request paused by the setup offer.")
+  }).strict().optional().describe("Product setup and guidance review under bbq only. Include pending for a request paused by the setup offer.")
 }).strict().refine(input => input.questions.length || input.setup, "Start with a question")
   .refine(input => !input.setup || (input.project && (input.skill ?? "bbq") === "bbq"), "Setup requires bbq and a local project")
 export const setupOffer = z.object({
@@ -353,7 +353,7 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
       // The local save consumes the pending request before a panel may see completion.
       if (state.setup.pending) state.continueAfterSetup = true
       showReview(state, { summary: input.summary })
-      if (!input.setupBatch) state.unchangedSetup = state.done = true
+      if (!input.setupBatch && !input.setupReview.current) state.unchangedSetup = state.done = true
     } else if (input.decision) {
       recordAgreement(state, input)
     } else if (input.message || input.question) {

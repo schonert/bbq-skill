@@ -7,13 +7,13 @@
 
 Your team values completed purchases more than new accounts. When you ask an agent to simplify checkout next week, you want it to keep guest checkout visible and explain why.
 
-BBQ turns decisions like that into product guidance in your project. After [installing BBQ](#install), type `$bbq setup` in Codex or `/bbq setup` in Claude Code. Your agent reads the project, asks about trade-offs that matter and shows a short summary for confirmation.
+BBQ turns decisions like that into product guidance in your project. After [installing BBQ](#install), choose `$bbq-setup` in Codex or `/bbq-setup` in Claude Code. Your agent reads the project, asks about trade-offs that matter and shows a short summary for confirmation.
 
 - **Principles** say what wins when priorities compete, why and where exceptions apply.
 - **Goals** describe an outcome, how to check it and what to protect. More signups could still mean fewer purchases.
 - **Evidence** stays beside the principle or goal it informs. If the team is relying on an assumption, BBQ can suggest the smallest check that would change the advice.
 
-Choose which files BBQ may maintain. Plan and docs interviews can update them as decisions settle. An optional sentence in your agent instructions points other agents to the shared guidance. [See how product setup works](docs/setup.md#product-setup-in-chat).
+Choose which files BBQ may maintain. Use `$bbq-review` or `/bbq-review` anytime to see the current guidance and request changes. Plan and docs interviews can update them as decisions settle. An optional sentence in your agent instructions points other agents to the shared guidance. [See how product setup works](docs/setup.md#product-setup-in-chat).
 
 [Try a scripted interview in your browser](https://schonert.github.io/bbq-skill/#demos) without installing BBQ.
 
@@ -60,7 +60,7 @@ Both installers use the latest stable [GitHub release](https://github.com/schone
 
 For one offline download that works on both Apple Silicon and Intel Macs running macOS 12 or later, use the [universal Mac ZIP](docs/setup.md#offline-or-pinned-versions). Setup installs only the matching executable. The regular installers and updates download just the build for your machine.
 
-Setup links `bbq`, `bbq-a-plan-document` and `bbq-with-docs` into `~/.agents/skills` and prints the local MCP configuration. Each release includes Matt’s original [`grilling`][grilling] and [`domain-modeling`][domain-modeling] instructions privately inside BBQ. Your other skills stay untouched. A downloaded release archive works offline.
+Setup links `bbq`, `bbq-setup`, `bbq-review`, `bbq-a-plan-document` and `bbq-with-docs` into `~/.agents/skills` and prints the local MCP configuration. Each release includes Matt’s original [`grilling`][grilling] and [`domain-modeling`][domain-modeling] instructions privately inside BBQ. Your other skills stay untouched. A downloaded release archive works offline.
 
 Use `--skills-dir PATH` for another skill directory or `--no-links` to get the file paths without creating links.
 
@@ -75,6 +75,8 @@ Choose a skill using your agent’s usual syntax and tell it what you’re think
 | Skill | What you get |
 | --- | --- |
 | [`bbq`](skills/bbq/SKILL.md) | Talk through an idea and get a summary of decisions and trade-offs. Your agent leaves your files untouched. |
+| [`bbq-setup`](skills/bbq-setup/SKILL.md) | Set up product guidance and choose which files BBQ may maintain. The original `bbq setup` chat command still works. |
+| [`bbq-review`](skills/bbq-review/SKILL.md) | See current principles, goals and file choices. Request changes and review them before saving. |
 | [`bbq-a-plan-document`](skills/bbq-a-plan-document/SKILL.md) | Create a Markdown plan or review changes to an existing one. |
 | [`bbq-with-docs`](skills/bbq-with-docs/SKILL.md) | Get the same interview and summary. Your agent also updates a glossary and asks before writing each decision record. |
 
@@ -129,7 +131,7 @@ You can also write free-form instructions in `BBQ.md`. Here’s one for the supp
 
 Your agent might recommend trying one dinner and waiting until a second host volunteers before setting a monthly schedule.
 
-All three skills look in two places when you start or resume an interview.
+Every skill looks in two places when you start or resume an interview.
 
 - Use `~/.config/bbq/BBQ.md` for personal defaults across interviews.
 - For local preferences, put `BBQ.md` in your project root or a subfolder. The agent uses the nearest one on the path from your working directory to the project root. Outside a project, it checks just the working directory.
@@ -204,13 +206,13 @@ Use **Request a change** to correct the summary or **Confirm decisions** to fini
 
 If a plan or docs interview has settled guidance ready to save, press **Stop** twice in the same spot to leave project files untouched. To save that guidance, press **Stop**, check **Save principles and goals**, then press **Save and stop**. Neither choice approves an unfinished plan or decision record.
 
-To resume, use the same skill and the same [session data](#session-data). Invoke `bbq resume SESSION_ID`, `bbq-a-plan-document resume SESSION_ID` or `bbq-with-docs resume SESSION_ID` using your agent’s skill syntax and the saved ID.
+Use `bbq resume SESSION_ID` for setup and guidance reviews. For other interviews, use the original skill and the same [session data](#session-data). Invoke `bbq resume SESSION_ID`, `bbq-a-plan-document resume SESSION_ID` or `bbq-with-docs resume SESSION_ID` using your agent’s skill syntax and the saved ID.
 
 ## Session data
 
 If your browser allows tab storage, unsent drafts survive a reload in the same tab. Stopping the interview or confirming your decisions clears those drafts.
 
-All three skills save questions, answers, discussion transcripts and reviews in `~/.local/state/bbq/sessions.sqlite` by default. When you revise a plan, the session also stores the original Markdown and proposed edits. Product setup and managed interviews can store project paths, a pending request, file versions, proposed file contents and saved lessons locally. Setup dismissals are local to the same user data directory. Set `BBQ_DATA` to choose another directory. Your agent’s filesystem permissions stay unchanged.
+BBQ saves questions, answers, discussion transcripts and reviews in `~/.local/state/bbq/sessions.sqlite` by default. When you revise a plan, the session also stores the original Markdown and proposed edits. Product setup and managed interviews can store project paths, a pending request, file versions, proposed file contents and saved lessons locally. Setup dismissals are local to the same user data directory. Set `BBQ_DATA` to choose another directory. Your agent’s filesystem permissions stay unchanged.
 
 If you already have `~/.local/state/grill/sessions.sqlite` and no database in the new location, BBQ keeps using the existing file so you can resume interviews. If you set `GRILL_DATA` previously, you can rename it to `BBQ_DATA` and keep the same path. `BBQ_DATA` takes precedence.
 
@@ -218,7 +220,7 @@ BBQ’s local server passes your answers to your agent. You don’t need a separ
 
 ## Update or remove
 
-Ask your agent to run `bbq update`. In a terminal, run `bbq update` for the standalone package or `npx github:schonert/bbq-skill update` for either installation. One update covers all three skills, the server and panel for your linked clients. Restart the server and start a fresh conversation. Your [saved interviews](#session-data) stay on disk.
+Ask your agent to run `bbq update`. In a terminal, run `bbq update` for the standalone package or `npx github:schonert/bbq-skill update` for either installation. One update covers all BBQ skills, the server and panel for your linked clients. Restart the server and start a fresh conversation. Your [saved interviews](#session-data) stay on disk.
 
 Standalone installs default to a brief update notice. Use `bbq updates manual` to skip checks, `bbq updates automatic` to opt in to installation before new interviews, or `bbq updates notify` to restore the default. Run `bbq doctor` to check your install and `bbq rollback` to return to the last standalone release.
 

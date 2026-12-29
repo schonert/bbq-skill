@@ -61,11 +61,14 @@ function assertWorkspace(state, directory) {
 const session = z.string().uuid()
 const stamp = { session, revision: z.number().int().nonnegative(), recheckedVersion: z.string().optional() }
 const finding = z.string().trim().min(1).max(500).regex(/^(?!#{1,6}\s|[-*] |<!--)[^\n\r`]+$/, "Summarize in plain language.")
-export const setupDraft = z.object({
-  ...stamp, findings: z.array(finding).max(16), sources: z.array(source).max(32),
+const findings = z.array(finding).max(16)
+const proposal = z.object({
+  ...stamp, findings, sources: z.array(source).max(32),
   excluded: z.array(planPath).max(32).default([]), lessons: z.array(lesson).max(32).default([]),
   linkAnswer: session.optional(), retain: z.array(session).optional()
 }).strict()
+// A review of the current guidance cannot propose files, links or lessons.
+export const setupDraft = z.union([proposal, z.object({ ...stamp, findings, current: z.literal(true) }).strict()])
 export const lessonDraft = z.object({
   ...stamp, lessons: z.array(z.object({ answerIds: z.array(session).min(1), entry: lesson }).strict()).max(32)
 }).strict()
@@ -123,6 +126,15 @@ function sameSource(a, b) {
 }
 
 function prepareSetup(state, input, context) {
+  if (input.current) {
+    if (!context.hasLocalMap) throw new Error("No local BBQ.md to review. Use bbq-setup to set up this project.")
+    return {
+      current: true, findings: input.findings,
+      managed: context.sources.filter(item => item.access === "managed"),
+      references: context.sources.filter(item => item.access === "reference"),
+      excluded: []
+    }
+  }
   const { open } = context
   const { findings, excluded, linkAnswer, lessons } = input
   const sources = checkSources(input.sources)

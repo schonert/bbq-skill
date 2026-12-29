@@ -6,6 +6,9 @@
   "saveAndStop": "Save and stop",
   "reviewSetup": "Review product setup",
   "confirmSetup": "Confirm setup",
+  "reviewGuidance": "Review product guidance",
+  "closeReview": "Close review",
+  "missingSource": "{path} is missing.",
   "returnToChat": "Continue in chat.",
   "setupMap": "BBQ.md lists the guidance for this project.",
   "findings": "What matters to the team",
@@ -104,6 +107,6 @@
   "failed": "Couldn’t reach BBQ. Reconnect or resume this interview in the original conversation.",
   "retry": "Retry",
   "paused": "{agent} hasn’t checked in recently. Resume with {skill} in the original conversation.",
-  "empty": "Start with {bbq} and an idea or decision. Use {bbqPlan} for a Markdown plan or {bbqWithDocs} for a glossary and decision records.",
+  "empty": "Start with {bbq} and an idea or decision. Use {bbqSetup} to set up product guidance or {bbqReview} to review it. Use {bbqPlan} for a Markdown plan or {bbqWithDocs} for a glossary and decision records.",
   "update": "Update the desktop app to use the BBQ panel."
 }

@@ -89,6 +89,46 @@ test("setup keeps source bodies and the pending task out of the panel, and deliv
   assert.deepEqual(run("save-setup "+unchanged.session),{saved:[]})
 })
 
+test("BBQ Review opens unchanged guidance without staging files and accepts a requested correction", t => {
+  const {run,begin,act,review,read,write,file} = setup(t)
+  const current = ({session,revision}, extra) => run("review-setup", {
+    session, revision, current:true, findings:[rule.rule], ...extra
+  })
+  assert.throws(() => current(begin()), /No local BBQ.md/)
+  assert.ok(!existsSync(file("BBQ.md")))
+  const sources = [principles,{...goals,access:"reference"}]
+  const map = writeMap("Manual instructions.\n",sources)
+  const original = writeLesson("",rule)
+  write("BBQ.md",map)
+  write("PRINCIPLES.md",original)
+  write("GOALS.md","Private source text.\n")
+  const start = begin()
+  assert.throws(() => current(start, {lessons:[rule]}))
+  const snapshot = current(start)
+  const panel = act(snapshot,"read")
+  assert.equal(panel.done,false)
+  assert.deepEqual(panel.setupReview.findings,[rule.rule])
+  assert.deepEqual(panel.setupReview.managed.map(item => item.path),["PRINCIPLES.md"])
+  assert.deepEqual(panel.setupReview.references.map(item => item.path),["GOALS.md"])
+  assert.doesNotMatch(JSON.stringify(panel),/Private source text|Manual instructions/)
+  assert.ok(act(panel,"confirm").done)
+  assert.deepEqual(run("save-setup " + start.session),{saved:[]})
+  assert.equal(read("BBQ.md"),map)
+  assert.equal(read("PRINCIPLES.md"),original)
+
+  const next = current(begin())
+  const feedback = act(next,"feedback",{text:"Change the exception to wholesale orders."})
+  const revised = review(feedback,{sources,lessons:[{...rule,exception:"Wholesale orders."}]})
+  assert.equal(revised.done,false)
+  assert.throws(() => run("save-setup " + next.session), /not been approved/)
+  assert.equal(read("PRINCIPLES.md"),original)
+  assert.ok(act(revised,"confirm").done)
+  assert.deepEqual(run("save-setup " + next.session),{saved:["PRINCIPLES.md"]})
+  assert.match(read("PRINCIPLES.md"),/Wholesale orders/)
+  assert.equal(read("GOALS.md"),"Private source text.\n")
+  assert.equal(read("BBQ.md"),map)
+})
+
 test("explicit instruction approval is separate, bound to the displayed filename and never duplicated", t => {
   const {run,begin,act,review,read,file} = setup(t)
   const ask = () => begin({questions:[{...question,agentFile:"CLAUDE.md"}]})
