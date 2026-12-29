@@ -445,6 +445,42 @@ test("a resumed correction replaces the saved passage and answer while keeping t
   assert.deepEqual(store.read(session).savedLessons,[first,{answerIds,entry:{role:"principles",after:correction.after}}])
 })
 
+test("a History correction can retain later decisions and stage guidance directly before review", t => {
+  const {store,run,begin,act,write,read} = setup(t)
+  write("BBQ.md",writeMap("",[principles]))
+  write("PRINCIPLES.md",ruleFile)
+  const start = begin({skill:"bbq-a-plan-document",setup:undefined,questions:[
+    question, {question:"Who needs an account?",recommendation:correction.after},
+    {question:"Should we set a target?",recommendation:"Set a 90% target."}
+  ]})
+  const {session,revision,answers} = act(act(act(start,"yes"),"yes"),"skip")
+  const draft = run("review_interview",{session,revision,summary,planPath:"orders.md",topics})
+  const revised = act(act(draft,"wrap_up"),"other",{id:answers[0].id,text:"Keep guest checkout visible."})
+  const answerIds = [revised.answers[0].id,answers[1].id]
+  const entry = {role:"principles",before:"Offer guest checkout to shorten payment. "+correction.before,
+    after:"Keep guest checkout visible to shorten payment. "+correction.after}
+  const stage = (retain,ids=answerIds,edit=entry) => run("stage-lessons",{
+    session,revision:revised.revision,retain,lessons:[{answerIds:ids,entry:edit}]
+  })
+  const retain = [answers[1].id]
+  assert.throws(() => stage(),/settled/)
+  assert.throws(() => stage([...retain,answers[0].id]),/Unknown answer to retain/)
+  assert.throws(() => stage([...retain,answers[2].id],[answers[2].id]),/settled/)
+  assert.throws(() => stage(retain,answerIds,{...entry,before:"Missing."}),/match once/)
+  assert.equal(store.read(session).reconsider.length,2)
+  const staged = stage(retain)
+  assert.deepEqual(staged.answers.map(answer => answer.id),answerIds)
+  assert.equal(staged.reconsider,undefined)
+  assert.equal(staged.current,null)
+  const review = run("review_interview",{session,revision:staged.revision,summary,planPath:"orders.md",topics})
+  assert.equal(review.summary,summary)
+  assert.equal(read("PRINCIPLES.md"),ruleFile)
+  act(review,"confirm")
+  assert.deepEqual(run("save-lessons "+session).saved,["PRINCIPLES.md"])
+  assert.equal(read("PRINCIPLES.md"),ruleFile.replace(entry.before,entry.after))
+  assert.deepEqual(store.read(session).savedLessons[0].answerIds,answerIds)
+})
+
 test("a teammate's change blocks only guidance, preserving a confirmed plan", t => {
   const {store,run,act,stage,begin,read,write} = setup(t)
   write("BBQ.md",writeMap("",[principles]))

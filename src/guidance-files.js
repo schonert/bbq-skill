@@ -70,7 +70,8 @@ const proposal = z.object({
 // A review of the current guidance cannot propose files, links or lessons.
 export const setupDraft = z.union([proposal, z.object({ ...stamp, findings, current: z.literal(true) }).strict()])
 export const lessonDraft = z.object({
-  ...stamp, lessons: z.array(z.object({ answerIds: z.array(session).min(1), entry: lesson }).strict()).max(32)
+  ...stamp, retain: z.array(session).optional(),
+  lessons: z.array(z.object({ answerIds: z.array(session).min(1), entry: lesson }).strict()).max(32)
 }).strict()
 
 // Keep only file versions and the proposed changes in the private session.
@@ -127,6 +128,12 @@ function sameSource(a, b) {
   return ["path", "role", "access", "audience"].every(key => a[key] === b[key])
 }
 
+// The engine settles these same answers when it publishes the draft. A
+// rejected edit must leave the interview and its pending corrections intact.
+function draftAnswers(state, retain) {
+  return [...state.answers, ...(state.reconsider ?? []).filter(answer => retain?.includes(answer.id))]
+}
+
 function prepareSetup(state, input, context) {
   if (input.current) {
     if (!context.hasLocalMap) throw new Error("No local BBQ.md to review. Use bbq-setup to set up this project.")
@@ -165,8 +172,7 @@ function prepareSetup(state, input, context) {
     if (!sources.some(item => item.path === old.path) && !excluded.includes(old.path)) review.excluded.push(old.path)
   }
   if (linkAnswer) {
-    const answers = [...state.answers, ...(state.reconsider ?? []).filter(a => input.retain?.includes(a.id))]
-    const approved = answers.filter(a => a.agentFile).at(-1)
+    const approved = draftAnswers(state, input.retain).filter(a => a.agentFile).at(-1)
     if (approved?.id !== linkAnswer || approved.kind !== "yes") throw new Error("Accept the separate agent instruction before adding it.")
     if (ignored.has(approved.agentFile.toLowerCase())) throw new Error("The approved instruction targets an excluded file.")
     const file = open(approved.agentFile)
@@ -215,13 +221,14 @@ export function prepareGuidance(store, input, setup) {
     return store.publish({ ...stamp, setupReview, setupBatch: context.finish(), retain: input.retain,
       summary: input.findings.join("\n") || "BBQ.md" })
   }
+  const answers = draftAnswers(state, input.retain)
   for (const { answerIds } of input.lessons) {
-    if (answerIds.some(id => !state.answers.some(a => a.id === id && a.kind !== "skip"))) {
+    if (answerIds.some(id => !answers.some(a => a.id === id && a.kind !== "skip"))) {
       throw new Error("Use settled, current answer IDs for each lesson.")
     }
   }
   const stagedLessons = input.lessons.length ? prepareLessons(context, input.lessons) : null
-  return store.publish({ ...stamp, stagedLessons })
+  return store.publish({ ...stamp, stagedLessons, retain: input.retain })
 }
 
 // A session may have staged the complete file with an older build. Apply the

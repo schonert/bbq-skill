@@ -70,7 +70,9 @@ Example input for `review-setup` after the team kept control of its goals file. 
 
 Only for project plan and docs interviews with an existing managed destination. Keep the primary work unchanged. The glossary holds domain language. Decision records still require individual approval.
 
-As answers settle, use local `stage-lessons` to replace the entire pending batch. Include the current session and revision, the exact settled answer IDs supporting each entry and meaningful content only. Stage while the next card is available and before publishing the final review. Follow the returned revision on all later calls. On a conflict, read the intervening answers and reconsider the batch. Never stage during discussion or while reconciling corrections. An edit or review feedback clears the pending batch. Restage only what still applies after settling the change. Send `lessons: []` to clear obsolete lessons. Skips, one-off choices, speculation, raw transcripts and secrets stay out. Don't copy a BBQ-only finding into a shared destination.
+As answers settle, use local `stage-lessons` to replace the entire pending batch. Include the current session and revision, the exact settled answer IDs supporting each entry and meaningful content only. Stage while the next card is available and before publishing the final review. Follow the returned revision on all later calls. On a conflict, read the intervening answers and reconsider the batch. Never stage during discussion. An edit or review feedback clears the pending batch. Send `lessons: []` to clear obsolete lessons. Skips, one-off choices, speculation, raw transcripts and secrets stay out. Don't copy a BBQ-only finding into a shared destination.
+
+After a correction, recheck each answer in `reconsider`. If no more questions are needed, pass the IDs that still apply in a top-level `retain` array with `stage-lessons`. You can use those IDs in `answerIds` in the same call. Then send the review at the returned revision without repeating those IDs in `retain`. Never ask an extra question to restore answers.
 
 Example input for `stage-lessons` when revising an existing goal.
 

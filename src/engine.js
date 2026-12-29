@@ -343,6 +343,7 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
     if (input.stagedLessons !== undefined) {
       if (!state.project || !["bbq-a-plan-document", "bbq-with-docs"].includes(state.skill)) throw new Error("Only project plan and docs interviews can save lessons.")
       if (state.current?.purpose || state.current?.discussion || state.discussion) throw new Error("Settle discussion before saving lessons.")
+      if (input.retain) settle(state, input.retain)
       if (input.stagedLessons) state.lessons = input.stagedLessons
       else delete state.lessons
     } else if (input.setupReview) {
