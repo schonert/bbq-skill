@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.18.0
+
+- Added a universal macOS download for Apple Silicon and Intel Macs. Setup installs the matching native executable, and curl, npx and updates keep using smaller downloads.
+- Mac builds now run on Ubuntu so releases can publish without waiting for a Mac runner. Native Mac tests are available separately in GitHub Actions.
+
 ## 0.17.0
 
 - Added `bbq-a-plan-document` to turn a BBQ interview into a Markdown plan. The interview tracks explicit exclusions as you answer. The Decisions section gives each confirmed choice, exclusion and open question its own single-line bullet for easier version review.

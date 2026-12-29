@@ -46,6 +46,8 @@ curl -fsSL https://schonert.github.io/bbq-skill/install.sh | bash
 
 Both installers use the latest stable [GitHub release](https://github.com/schonert/bbq-skill/releases). The curl command needs a release with standalone executables and `SHA256SUMS`. On supported platforms, a fresh npx install selects the standalone executable when available. Elsewhere it uses the Node package.
 
+For one offline download that works on both Apple Silicon and Intel Macs running macOS 12 or later, use the [universal Mac ZIP](docs/setup.md#offline-or-pinned-versions). Setup installs only the matching executable. The regular installers and updates download just the build for your machine.
+
 Setup links `bbq`, `bbq-a-plan-document` and `bbq-with-docs` into `~/.agents/skills` and prints the local MCP configuration. Each release includes Matt’s original [`grilling`][grilling] and [`domain-modeling`][domain-modeling] instructions privately inside BBQ. Your other skills stay untouched. A downloaded release archive works offline.
 
 Use `--skills-dir PATH` for another skill directory or `--no-links` to get the file paths without creating links.
@@ -216,6 +218,8 @@ The tests rebuild the plugin and exercise the session store, MCP tools, panel, b
 
 Use `npm run pack:standalone` on a supported platform, then `npm run test:standalone`. The build verifies the pinned [Thinpack](https://github.com/thinpack-js/thinpack.js) compiler and packs the local MCP server, panel, installer and skill files into `release/bbq`. Set `THINPACK_ARCHIVE` to the matching compiler archive to reuse a local copy. The standalone tests use a temporary home and simulated GitHub downloads.
 
+On Ubuntu x64 with Go 1.26, `llvm-lipo`, `zip` and `unzip` on PATH, run `npm run pack:standalone -- --with-macos` to also build both Mac executables and the universal ZIP. The build verifies the Mac link kits against the pinned checksums. Thinpack reads its own file at startup, so each half of the universal launcher carries an intact native executable. Run `npm run test:macos` to check the contents of both halves and exercise the launcher with the Linux executable.
+
 Run `npm run site` to build the GitHub Pages site with the current panel. The [site guide](site/README.md) explains how to add a persona, preview the site and test the demos.
 
 To add a panel language, copy [`en.json`](src/locales/en.json) or [`da.yml`](src/locales/da.yml) into [`src/locales`](src/locales) under a new language code, such as `fr.yml`. Use one `.json`, `.yml` or `.yaml` file per language. Translate the values, keep all keys and placeholders, then run `npm run bundle`. The build validates the translations and supplies the available `language` choices for `start_interview` and `resume_interview`. To list them over MCP or the CLI, call `list_languages` with `{}`.
@@ -239,7 +243,7 @@ If Playwright reports missing system libraries on Linux, `npx playwright install
 
 ### Publish a release
 
-Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.17.0`.
+Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.18.0`.
 
 ```sh
 tag="v$(node -p "require('./package.json').version")"
@@ -247,7 +251,9 @@ git tag "$tag"
 git push origin "$tag"
 ```
 
-The [test workflow](.github/workflows/test.yml) and [skill update workflow](.github/workflows/skills.yml) both call the [release workflow](.github/workflows/release.yml). It builds and tests the standalone executable on four native runners and publishes the compressed executables, `install.sh`, `SHA256SUMS` and `bbq-skill-VERSION.tgz` together. The release starts as a draft. The workflow adds the matching changelog section to GitHub’s generated notes. Verify the published notes against the changelog.
+The [test workflow](.github/workflows/test.yml) and [skill update workflow](.github/workflows/skills.yml) both call the [release workflow](.github/workflows/release.yml). Two Ubuntu runners test the Linux executables. The x64 runner also builds and checks the Mac packages. The release starts as a draft and publishes the four compressed executables, universal Mac ZIP, `install.sh`, `SHA256SUMS` and `bbq-skill-VERSION.tgz` together. The workflow adds the matching changelog section to GitHub’s generated notes. Verify the published notes against the changelog.
+
+To test a published tag on Apple Silicon and Intel Macs, run `gh workflow run macos.yml -f tag="$tag"`. This [manual workflow](.github/workflows/macos.yml) verifies the checksums and runs the standalone and universal launcher tests on the downloaded release. Publishing never waits for a Mac runner.
 
 ## Credits and licenses
 

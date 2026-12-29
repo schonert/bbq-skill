@@ -1,0 +1,48 @@
+name: Verify macOS release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published BBQ tag, such as v0.18.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run bundle
+      - name: Verify the published archives and unpack the native executable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          [[ "$TAG" == "v$version" && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          arch=$(node -p "process.arch")
+          gh release download "$TAG" --dir release
+          cd release
+          shasum -a 256 -c SHA256SUMS
+          gzip -dc "bbq-$version-darwin-$arch.gz" > bbq
+          chmod +x bbq
+      - run: npm run test:standalone
+      - run: npm run test:macos
