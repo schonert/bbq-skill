@@ -14,8 +14,15 @@ site/dist/
 .claude/settings.local.json
 .claude/worktrees/
 
+# Private mobile test deployments and local Worker state
+**/.openai/hosting.json
+.dev.vars
+.dev.vars.*
+.wrangler/
+*-site.tar.gz
+
 # Keep local screenshots out of Git. Published images live in docs/.
 /*.png
 
-# Standalone release binaries
+# Standalone release binaries and browser artifacts
 /release/

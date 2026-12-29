@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { gzipSync } from "node:zlib"
@@ -70,6 +70,7 @@ try {
     { cwd: staging, stdio: "inherit" })
   const asset = `release/bbq-${pkg.version}-${target}.gz`
   writeFileSync(asset, gzipSync(readFileSync(executable), { level: 9 }))
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `asset=${asset}\n`)
   console.log(asset)
 } finally {
   rmSync(temp, { recursive: true, force: true })

@@ -3,6 +3,7 @@
   "stopHint": "Stop and save your place",
   "stopped": "Interview stopped",
   "saved": "Your place is saved. Use {skill} in this conversation to resume.",
+  "memorySaved": "You can resume while this panel stays open. Closing it clears your interview.",
   "loading": "Opening your interview…",
   "history": "History",
   "decisions": "Your answers",

@@ -2,6 +2,7 @@ stop: Stop
 stopHint: Stop og gem din plads
 stopped: Interviewet er stoppet
 saved: Du kan fortsætte, hvor du slap, med {skill} i denne samtale.
+memorySaved: Du kan fortsætte, mens panelet er åbent. Lukker du det, slettes interviewet.
 loading: Åbner dit interview…
 history: Historik
 decisions: Dine svar

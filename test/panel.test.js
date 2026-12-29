@@ -218,6 +218,16 @@ test("late reads and answers from a previous interview cannot replace the active
 
 test("MCP Apps panel delivers rapid clicks, waits for a new plan after Other, then reviews and confirms", async t => {
   const {page,dir}=await setup(t)
+  // The embedded local panel only talks to its host over the app bridge.
+  const network = []
+  await page.route("**/*", route => {
+    network.push(route.request().resourceType())
+    return route.abort()
+  })
+  await page.routeWebSocket("**/*", socket => {
+    network.push("websocket")
+    return socket.close()
+  })
   const client = await connectClient(t, dir)
   assert.equal(client.getServerVersion().name,"bbq")
   const {tools}=await client.listTools()
@@ -300,6 +310,7 @@ test("MCP Apps panel delivers rapid clicks, waits for a new plan after Other, th
   assert.equal(await stop.count(),0)
   assert.equal((await call("wait_for_answer",{session,after:resumed.revision})).done,true)
   assert.deepEqual([...new Set(calls)].sort(),["interview_panel","read_panel"])
+  assert.deepEqual(network, [])
 })
 
 test("the embedded stack browses past and conditional titles without submitting or losing a draft", async t => {

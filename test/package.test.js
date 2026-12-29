@@ -10,7 +10,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import pkg from "../package.json" with { type: "json" }
 import { openStore } from "../src/interview.js"
 import { languages } from "../src/locales.js"
-import { originals } from "./release-fixture.js"
+import { checkLocalInterview, originals } from "./release-fixture.js"
 
 const json = path => JSON.parse(readFileSync(path,"utf8"))
 const sample = {title:"Test", questions:[{question:"Continue?",recommendation:"Continue."}]}
@@ -48,7 +48,8 @@ test("the archive installs private skills offline and updates after npx cache re
     "plugin/skills/interview/SKILL.md","skills/bbq/SKILL.md","skills/bbq-with-docs/SKILL.md"]) {
     assert.ok(files.includes(file),file)
   }
-  assert.ok(!files.some(path=>/^(node_modules|src|test|\.codex)\/|\.sqlite$/.test(path)))
+  assert.deepEqual(files.filter(path => /^(node_modules|src|test|scripts|release)\//.test(path)), [])
+  assert.deepEqual(files.filter(path => /(^|\/)(\.codex|\.openai|\.wrangler|\.env|\.dev\.vars)([./]|$)|\.sqlite($|-)|-site\.tar\.gz$/.test(path)), [])
   for (const path of Object.keys(originals)) assert.ok(files.includes("plugin/" + path),path)
   assert.deepEqual(files.filter(path=>path.endsWith("SKILL.md")).sort(),[
     "plugin/skills/interview/SKILL.md","skills/bbq-with-docs/SKILL.md","skills/bbq/SKILL.md"
@@ -135,7 +136,7 @@ test("the archive installs private skills offline and updates after npx cache re
   try {
     assert.deepEqual(client.getServerVersion(),{name:"bbq",version:pkg.version})
     assert.ok(client.getInstructions().includes("BBQ.md"))
-    const {tools} = await client.listTools()
+    const tools = await checkLocalInterview(client, pkg.version)
     const check = tools.find(tool=>tool.name==="get_release_check")
     assert.ok(check.annotations.readOnlyHint)
     assert.deepEqual(check._meta.ui.visibility,["model"])

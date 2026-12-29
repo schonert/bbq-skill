@@ -11,6 +11,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import pkg from "../package.json" with { type: "json" }
 import { standaloneTarget } from "../release.mjs"
+import { checkLocalInterview } from "./release-fixture.js"
 
 const binary = resolve("release/bbq")
 const name = `bbq-${pkg.version}-${standaloneTarget()}.gz`
@@ -69,10 +70,7 @@ test("Bash installs a complete package, validates updates and serves the panel w
   const client = new Client({ name: "standalone", version: "1.0" })
   await client.connect(new StdioClientTransport({ ...bbq, cwd: home, env: { ...env, PATH: "" } }))
   try {
-    const { tools } = await client.listTools()
-    const uri = tools.find(t => t.name === "show_interview")._meta.ui.resourceUri
-    assert.equal(uri, `ui://bbq/${pkg.version}/interview.html`)
-    assert.equal((await client.readResource({ uri })).contents[0].text, readFileSync("plugin/dist/panel.html", "utf8"))
+    await checkLocalInterview(client, pkg.version)
   } finally { await client.close() }
   const skill = join(root, "plugin/dist/mattpocock/grilling.md")
   writeFileSync(skill, "damaged")

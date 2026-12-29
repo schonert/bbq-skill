@@ -40,12 +40,13 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run pack:standalone
+      - id: build
+        run: npm run pack:standalone
       - run: npm run test:standalone
       - uses: actions/upload-artifact@v7
         with:
           name: standalone-${{ matrix.runner }}
-          path: release/bbq-*.gz
+          path: ${{ steps.build.outputs.asset }}
           if-no-files-found: error
           compression-level: 0
 
@@ -85,7 +86,7 @@ jobs:
           cp "bbq-skill-$version.tgz" install.sh release/
           cd release
           sha256sum "bbq-$version-"{darwin,linux}-{arm64,x64}.gz \
-            "bbq-skill-$version.tgz" install.sh > SHA256SUMS
+            "bbq-panel-$version.html" "bbq-skill-$version.tgz" install.sh > SHA256SUMS
           awk -v heading="## $version" '/^## / { includeSection = ($0 == heading); next } includeSection' ../CHANGELOG.md > ../release-notes.md
           grep -q '[^[:space:]]' ../release-notes.md
       - name: Publish only after all assets have been uploaded

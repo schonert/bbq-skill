@@ -1,6 +1,8 @@
 import { start, resume, plan, discuss, agreement, review } from "./engine.js"
 
-export function interviewTools(getStore, startDescription, opened) {
+// The same six interviewer commands run in the local process or in the open view.
+// Opening the panel and notifying the agent depend on the host.
+export function interviewTools(getStore, startDescription, opened = state => state) {
   return {
     start_interview: {
       description: startDescription,
