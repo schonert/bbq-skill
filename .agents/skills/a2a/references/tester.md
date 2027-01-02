@@ -24,6 +24,7 @@ Enter one command per line and read its response before acting again. Only use a
 
 | Intent | Command |
 | --- | --- |
+| Start setup or leave it for later | `start_setup` or `setup_later` |
 | Accept the recommendation verbatim, even if it starts with No | `yes` |
 | Decline a direct permission | `no` |
 | Type an answer or start a discussion | `{"kind":"other","text":"Could we use a card?"}` |
@@ -34,6 +35,7 @@ Enter one command per line and read its response before acting again. Only use a
 | See earlier decisions | `history` |
 | Correct the first answer | `{"kind":"other","answer":1,"text":"Make that ten minutes."}` |
 | Approve the current review | `confirm` |
+| Choose which guidance changes to save | `{"kind":"select_guidance","selected":[1,3]}` uses the listed numbers. Include every pending change you want to save. Use `[]` for none. Saved entries stay checked. |
 | Continue later or Save guidance and stop | `stop` or `save_and_stop` |
 
 Choice indexes start at zero. History answers start at one. For a checklist, send the selected labels as Markdown list items in `other`, followed by a blank line and any note. Use JSON escapes for line breaks.

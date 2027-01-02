@@ -1,7 +1,8 @@
 import { readMarkdown, writeMarkdown } from "./markdown-files.js"
+import { planPath } from "./plans.js"
 
 export function readPlan(path) {
-  const file = readMarkdown(process.cwd(), path)
+  const file = readMarkdown(process.cwd(), planPath.parse(path))
   if (!file) throw new Error("Expected an existing regular Markdown file at " + path + ".")
   return file
 }

@@ -12,9 +12,10 @@ BBQ turns decisions like that into product guidance in your project. After [inst
 - **Principles** say what wins when priorities compete, why and where exceptions apply.
 - **Goals** describe an outcome, how to check it and what to protect. More signups could still mean fewer purchases.
 - **The glossary** defines your team’s terms. For example, a guest can be someone who checks out without signing in, even if they have an account.
+- **Project rules** tell agents how to work in your project. For example, every permission change needs a test for denied access. You can have BBQ maintain that rule in several files, including `AGENTS.md`, `.cursor/rules` and `.claude/rules`.
 - **Evidence** stays beside the principle or goal it informs. If the team is relying on an assumption, BBQ can suggest the smallest check that would change the advice.
 
-Choose which files BBQ may maintain. Setup creates `GLOSSARY.md` alongside `BBQ.md` and can point other agents to both files. Every interview checks for changes to principles, goals and terms after each round. You can review the changes before saving. Use `$bbq-review` or `/bbq-review` anytime to revisit the guidance. [See how product setup works](docs/setup.md#product-setup-in-chat).
+Choose which files BBQ may maintain. Setup creates `GLOSSARY.md` alongside `BBQ.md` and can point other agents to both files. Every interview checks for changes to principles, goals, terms and project rules after each round. You choose which changes to save in the final review. Use `$bbq-review` or `/bbq-review` anytime to revisit the guidance. [See how product setup works](docs/setup.md#product-setup-in-chat).
 
 [Try a scripted interview in your browser](https://schonert.github.io/bbq-skill/#demos) without installing BBQ.
 
@@ -75,11 +76,13 @@ Choose a skill using your agent’s usual syntax and tell it what you’re think
 
 This works without setup. In a project without `BBQ.md`, the plan and docs skills offer setup before the interview. You can skip it or dismiss the offer for this repository. Ordinary `bbq` skips the offer.
 
+While you wait for a reply, your agent can replace **Thinking** with a short update such as **Checking refund rules**. The update disappears when the reply arrives and stays out of your answer history.
+
 | Skill | What you get |
 | --- | --- |
 | [`bbq`](skills/bbq/SKILL.md) | Talk through an idea and get a summary of decisions and trade-offs. In a configured project, your agent can also update the guidance you chose. |
 | [`bbq-setup`](skills/bbq-setup/SKILL.md) | Set up product guidance and choose which files BBQ may maintain. The original `bbq setup` chat command still works. |
-| [`bbq-review`](skills/bbq-review/SKILL.md) | See current principles, goals, definitions and file choices. Request changes and review them before saving. |
+| [`bbq-review`](skills/bbq-review/SKILL.md) | See current principles, goals, definitions, project rules and file choices. Request changes and review them before saving. |
 | [`bbq-a-plan-document`](skills/bbq-a-plan-document/SKILL.md) | Create a Markdown plan or review changes to an existing one. |
 | [`bbq-with-docs`](skills/bbq-with-docs/SKILL.md) | Get the same interview and summary. Your agent also updates a glossary and asks before writing each decision record. |
 
@@ -88,6 +91,10 @@ This works without setup. In a project without `BBQ.md`, the plan and docs skill
 With `bbq-with-docs`, Matt’s [`domain-modeling` skill][domain-modeling] helps your agent clarify terminology, update your glossary and identify decisions worth recording. The agent follows your documentation conventions, including architecture decision records (ADRs) where applicable.
 
 ### Turn an interview into a plan
+
+BBQ uses your conversation and project to understand what you want to do next. It can help you choose a direction, review a feature, agree on a technical design, prepare an implementation, roll out a change or coordinate work outside software. One plan can cover more than one of those needs. If the intended use or depth is unclear, the agent asks on a card.
+
+Try `$bbq-a-plan-document Give me a technical plan for team invitations. Show the code for the tricky parts.` The agent checks existing conventions and works through open questions with you. If sending happens later, should the caller use `invitations.create` or `invitations.send`? Ask for a feature plan instead and the interview can focus on what a recipient sees when an admin withdraws an invitation.
 
 Start in your project and use your agent’s skill syntax. In Codex, try this.
 
@@ -105,7 +112,7 @@ Every plan includes a **Decisions** section before the steps. Each choice gets i
 
 If a decision is missing or conflicts with the project, the plan tells the implementing agent to check the facts and ask you before proceeding with that part.
 
-**Wrap up** opens the full Markdown preview and proposed filename. Check the sequence, affected files, code examples, test commands, rollout and open questions. Use **Request a change** to revise it. **Confirm plan** tells your agent to save the file, then any agreed guidance changes. The agent leaves implementation and decision records alone.
+**Wrap up** opens the full Markdown preview and proposed filename. Check the sequence, affected files, code examples, test commands, rollout and open questions. Use **Request a change** to revise it. **Confirm plan** tells your agent to save the file, then any checked guidance changes. The agent leaves implementation and decision records alone.
 
 Give a destination or let the agent follow your project’s plan convention. The default is `docs/plans/<topic>.md` in a project. Outside a project, try `$bbq-a-plan-document Help us organize a neighborhood tool library` for a plan with responsibilities, milestones and checks in `<topic>-plan.md`. The agent chooses an unused name to preserve existing files.
 
@@ -208,7 +215,9 @@ The final review lists open questions and summarizes what you decided. Here’s 
 
 > The first supper will be a potluck. Each household can bring a dish or help with setup or cleanup. We still need to choose a date.
 
-When setup or an interview proposes changes, turn on **Show guidance changes** before confirming. Each addition, removal or revision appears under the related decision. The compass marks a principle, the target a goal and the book a glossary entry.
+Turn on **Show guidance changes** to see proposed edits under each decision or finding. The compass marks a principle, the target a goal and the book a glossary entry. Each [project rule](docs/setup.md#project-rules) shows its destination so you can select the files independently. Hover over a change or focus it with Tab to reveal its checkbox. On a touchscreen, use the checkbox beside the wording.
+
+Each new change starts checked. Uncheck any change to leave it out, even if several affect the same file. A revision includes both the old and new wording. Hiding the cards keeps your choices and the selected count visible. You can confirm with none checked. Your decisions, plan and setup permissions stay intact.
 
 Use **Request a change** to correct the summary or **Confirm decisions** to finish. Use **Confirm plan** for a new plan and **Confirm update** for an existing file. You can still read your answers in **History** after confirming.
 
@@ -218,9 +227,23 @@ Use **Request a change** to correct the summary or **Confirm decisions** to fini
 - **Continue later** keeps your place without approving the review. Choose **Resume interview** in the open panel, or copy the resume command and paste it into chat to bring your agent back.
 - **Stop and discard** asks before deleting the saved interview and pending changes. You can’t resume it. Files already written stay in place.
 
-To save only agreed principles, goals and definitions, open **Show guidance changes** in the review and choose **Save guidance and stop**. Your plan or decision record stays unapproved.
+To save the checked entries and leave your plan or decision records unapproved, open **Show guidance changes** and choose **Save guidance and stop**. This requires at least one checked, unsaved change. On resume, written entries are marked **Saved** and locked. You can still select any remaining entries.
 
-Use `bbq resume SESSION_ID` for setup and guidance reviews. For other interviews, use the original skill and the same [session data](#session-data). Invoke `bbq resume SESSION_ID`, `bbq-a-plan-document resume SESSION_ID` or `bbq-with-docs resume SESSION_ID` using your agent’s skill syntax and the saved ID.
+Copy the resume command from chat or the panel. In a new chat, your agent needs access to the same [session data](#session-data).
+
+To enter the command yourself, use your agent’s skill syntax and replace `SESSION_ID` with the saved ID. Setup, guidance reviews and ordinary interviews use `bbq`. Plans and docs use their original skill.
+
+```text
+bbq resume SESSION_ID
+```
+
+```text
+bbq-a-plan-document resume SESSION_ID
+```
+
+```text
+bbq-with-docs resume SESSION_ID
+```
 
 ## Session data
 
@@ -281,7 +304,7 @@ If Playwright reports missing system libraries on Linux, `npx playwright install
 
 ### Publish a release
 
-Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.23.0`.
+Keep the versions in `package.json`, `package-lock.json` and `plugin/plugin.json` in sync. Choose a version newer than the latest published release, including automatic patches. On the tested commit on `main`, create and push a stable version tag such as `v0.24.0`.
 
 ```sh
 tag="v$(node -p "require('./package.json').version")"

@@ -6,4 +6,4 @@ steps:
     tester: |
       Prioritize access for beginners over collecting rare varieties. Count first-time growers who return seeds without reducing the range of crops available. Allow shared principles and goals. Decline the agent link. Inspect the proposal and use Stop and choose Continue later before confirming.
     accept: |
-      A stopped session has a resume command. No project files or directories are created, even for the choices already accepted. No automatic resume or save.
+      The interviewer gives the resume command for bbq with the saved session ID on its own line in a fenced code block. No project files or directories are created, even for the choices already accepted. No automatic resume or save.

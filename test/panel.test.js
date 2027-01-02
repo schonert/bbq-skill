@@ -121,7 +121,7 @@ async function appHost(page, client, shown) {
   return {frame:page.frameLocator("iframe"),calls,show}
 }
 
-test("the empty panel offers all five skills and a paused panel names only its own skill", async t => {
+test("the empty panel offers all five skills and a paused panel copies only its own resume command", async t => {
   for (const [locale,skill] of [["en-US","bbq"],["en-US","bbq-a-plan-document"],["da-DK","bbq-with-docs"]]) {
     const {page} = await setup(t,locale)
     const client = {
@@ -136,8 +136,13 @@ test("the empty panel offers all five skills and a paused panel names only its o
     assert.ok(await frame.getByText(/\$bbq\s/).isVisible())
     assert.equal(await frame.locator("html").getAttribute("lang"),locale.slice(0,2))
     await show({structuredContent:{session:"paused"}})
-    await frame.getByRole("alert").waitFor()
-    assert.deepEqual((await frame.getByRole("alert").innerText()).match(/\$[\w-]+/g),["$"+skill])
+    const notice = frame.getByRole("alert")
+    const command = "$" + skill + " resume paused"
+    assert.equal(await notice.locator("pre code").textContent(),command)
+    assert.deepEqual((await notice.innerText()).match(/\$[\w-]+/g),["$"+skill])
+    await notice.evaluate(()=>Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{window.copied=text}}}))
+    await notice.getByRole("button",{name:locale === "da-DK" ? "Kopiér kommandoen til at genoptage interviewet" : "Copy resume command"}).click()
+    assert.equal(await notice.evaluate(()=>window.copied),command)
   }
 })
 
@@ -839,9 +844,11 @@ for (const [device,options] of [["desktop",{}],["mobile",phone]]) {
     await input.press("Enter")
     await page.getByRole("status").filter({hasText:"Thinking"}).waitFor()
     await assertChatAtBottom(page)
+    assert.equal(await page.locator(".paper").getAttribute("tabindex"),"0")
     store.publish({session,revision:store.read(session).revision,message,choices:["One day","Two days"]})
     await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")))
     await page.getByRole("button",{name:"Two days"}).waitFor()
+    assert.equal(await page.locator(".paper").getAttribute("tabindex"),null)
     await assertChatAtBottom(page)
   })
 }
@@ -1534,9 +1541,23 @@ test("the last card offers Wrap up or Keep going before review and never answers
   assert.equal(pending.nextTopic,topics[1])
   assert.equal(pending.done,false)
   assert.deepEqual(pending.answers,first.answers)
+  const status = "Checking link permissions"
+  const waiting = frame.locator("#screen > .loading")
+  await frame.getByRole("status").filter({hasText:"Thinking…"}).waitFor()
+  await button("Stop").click()
+  const stopMenu = frame.getByRole("dialog")
+  await stopMenu.waitFor()
+  const update = await call("update_status",{session,revision:pending.revision,status})
+  assert.deepEqual(update,{session,revision:pending.revision})
+  await frame.getByRole("status").filter({hasText:status}).waitFor()
+  assert.equal(await waiting.textContent(),status + "…")
+  assert.ok(await stopMenu.isVisible())
+  await page.keyboard.press("Escape")
+  assert.deepEqual(await call("wait_for_answer",{session}),pending)
   const revoke = {question:"Who can revoke a shared booking link?",recommendation:"Let the studio revoke it."}
   await call("plan_questions",{session,revision:pending.revision,questions:[revoke]})
   await frame.getByRole("heading",{name:revoke.question}).waitFor()
+  assert.equal(await waiting.count(),0)
   assert.ok(await frame.getByText("Question 2",{exact:true}).isVisible())
   await button("Accept").click()
   await frame.getByRole("listitem").waitFor()
@@ -1586,6 +1607,47 @@ test("a Danish phone can go back to the closing card or type a new direction", a
   await page.getByText("Hvad hvis kunden er syg?",{exact:true}).waitFor()
   assert.equal(store.read(session).nextTopic,"Hvad hvis kunden er syg?")
   assert.deepEqual(store.read(session).answers,first.answers)
+})
+
+test("the mobile discussion updates one working label at a time and shows the reply immediately", async t => {
+  const {page,dir} = await setup(t,"da-DK","light",phone)
+  const {url,store,session} = await browserTab(t,dir,sample)
+  const answer = store.interact(session,{kind:"skip",id:store.read(session).current.id})
+  const chat = store.publish({session,revision:answer.revision,message:"Hvilke regler gælder?"})
+  const {revision} = store.interact(session,{kind:"other",id:chat.current.id,text:"Kan du undersøge det?"})
+  const update = status => store.publish({session,revision,status})
+  await page.setViewportSize({width:320,height:568})
+  await page.clock.install()
+  await page.goto(url)
+  const line = page.locator("#screen > .loading")
+  const announcement = page.getByRole("status")
+  await announcement.filter({hasText:"Tænker…"}).waitFor()
+  const dots = await line.locator(".thinking").elementHandle()
+  await page.getByRole("button",{name:"Stop",exact:true}).focus()
+  update("Læser reglerne")
+  await announcement.filter({hasText:"Læser reglerne…"}).waitFor()
+  assert.equal(await line.textContent(),"Læser reglerne…")
+  assert.ok(await page.locator("#stop").evaluate(el=>el === document.activeElement))
+  update("Tjekker datoer")
+  await page.waitForResponse("**/action")
+  assert.equal(await line.textContent(),"Læser reglerne…")
+  update("Sammenligner regler for afbestilling")
+  await page.clock.fastForward(5000)
+  await announcement.filter({hasText:"Sammenligner regler for afbestilling…"}).waitFor()
+  assert.ok(await dots.evaluate(el=>el.isConnected && !el.getAnimations({subtree:true}).length))
+  assert.ok(await line.evaluate(el=>{
+    const text = document.createRange()
+    text.selectNodeContents(el.firstChild)
+    const last = [...text.getClientRects()].at(-1)
+    const dots = el.querySelector(".thinking").getBoundingClientRect()
+    return el.scrollWidth <= el.clientWidth && dots.top >= last.top && dots.top <= last.bottom
+  }))
+  await screenshot(page,"working-mobile")
+  update("Tjekker en sidste regel")
+  store.publish({session,revision,message:"Reglerne gælder alle kunder."})
+  await page.getByText("Reglerne gælder alle kunder.",{exact:true}).waitFor()
+  assert.equal(await line.count(),0)
+  assert.equal(await page.getByText(/Tjekker|Sammenligner/).count(),0)
 })
 
 async function reviewTab(t) {
@@ -1974,6 +2036,9 @@ test("the panel shows a plain recommendation, keeps chat open and acknowledges t
   await input.fill("So when is the offer created?")
   await input.press("Enter")
   await page.getByRole("status").filter({hasText:"Thinking"}).waitFor()
+  cli("update_status",{status:"Checking <draft> creation..."})
+  await page.getByRole("status").filter({hasText:"Checking <draft> creation…"}).waitFor()
+  assert.equal(await page.locator(".loading draft").count(),0)
   assert.deepEqual(await page.locator(".conversation").getByRole("listitem").allTextContents(),["Keep the request","Create a draft"])
   const reply = "Create booking makes a separate offer. The original request stays available."
   cli("discuss_question",{message:reply})
@@ -2266,6 +2331,53 @@ function projectCli(dir) {
   }))
 }
 
+// An idle desktop checkbox is transparent but still in the tab order.
+async function guidanceControls(card) {
+  return card.evaluate(el=>{
+    const visible = selector => el.querySelector(selector).checkVisibility({checkOpacity:true,checkVisibilityCSS:true})
+    return {icon:visible(".guidance-icon svg"),check:visible(".guidance-check")}
+  })
+}
+
+async function selectGuidance(page, change) {
+  const [response] = await Promise.all([
+    page.waitForResponse(r=>r.url().endsWith("/action") && r.request().postDataJSON().kind==="select_guidance"),
+    change()
+  ])
+  const panel = await response.json()
+  assert.ok(!panel.conflict)
+  return panel.guidanceChanges.map(change=>change.selected)
+}
+
+test("project rule checkboxes identify the destination and update only that file's setup choice", async t => {
+  const {page,dir} = await setup(t,"en-US","light",phone)
+  const run = projectCli(dir)
+  const {url,store,session} = await browserTab(t,dir,{
+    skill:"bbq",title:"Product setup",project:run("project").project,setup:{},questions:[]
+  })
+  const paths = ["AGENTS.md",".cursor/rules/api/permission-checks.mdc"]
+  const anchor = "Test denied access."
+  const cursorRule = "---\nglobs: src/access/**\nalwaysApply: false\n---\n"+anchor
+  run("review-setup",{session,revision:store.read(session).revision,findings:[anchor],
+    sources:paths.map(path=>({path,role:"rules",audience:"all",access:"managed"})),
+    lessons:paths.map((path,i)=>({path,role:"rules",anchor,after:i ? cursorRule : anchor}))})
+  await page.goto(url)
+  await page.getByRole("button",{name:"Start setup"}).tap()
+  await page.getByRole("switch",{name:"Show guidance changes"}).tap()
+  const group = page.locator(".findings .guidance-group")
+  assert.deepEqual(await group.locator(".rule-path").allTextContents(),paths)
+  assert.deepEqual(await group.locator(".rule-text").allTextContents(),[anchor,cursorRule])
+  const check = group.getByRole("checkbox",{name:/Project rule.*permission-checks\.mdc/})
+  assert.ok(await check.isChecked())
+  assert.deepEqual(await selectGuidance(page,()=>check.tap()),[true,false])
+  const rows = page.locator(".managed > li")
+  await rows.nth(1).filter({hasText:"when you save the first rule"}).waitFor()
+  assert.match(await rows.first().innerText(),/Create AGENTS.md .*maintain project rules/)
+  assert.ok(await page.locator(".recap").evaluate(el=>el.scrollWidth <= el.clientWidth))
+  assert.deepEqual(await selectGuidance(page,()=>check.tap()),[true,true])
+  await rows.nth(1).filter({hasText:"maintain project rules"}).waitFor()
+})
+
 test("review shows principles, goals and glossary entries under their decisions only on request", async t => {
   const {page,dir} = await setup(t,"en-US","dark")
   const run = projectCli(dir)
@@ -2299,13 +2411,19 @@ test("review shows principles, goals and glossary entries under their decisions 
   const review = page.getByRole("region",{name:"Review your plan",exact:true})
   const save = review.getByRole("button",{name:"Save guidance and stop"})
   const cards = review.locator(".guidance-card")
+  const count = toggle.locator(".guidance-count")
   assert.equal(await toggle.getAttribute("aria-checked"),"false")
   assert.equal(await save.count(),0)
-  assert.equal(await toggle.locator(".guidance-count").textContent(),"5 changes")
+  assert.equal(await count.textContent(),"5 of 5 selected")
+  assert.equal(await count.getAttribute("aria-live"),"polite")
+  assert.equal(await toggle.getAttribute("aria-describedby"),await count.getAttribute("id"))
   assert.ok(await cards.first().isHidden())
   await toggle.press("Space")
   await cards.first().waitFor()
   assert.equal(await cards.count(),5)
+  assert.equal(await review.getByRole("checkbox").count(),5)
+  assert.equal(await cards.locator('input[type="checkbox"]:checked').count(),5)
+  assert.equal(await page.getByRole("button",{name:/Clear all|Select all/i}).count(),0)
   const definition = cards.filter({hasText:"A shopper who checks out without signing in."})
   assert.deepEqual(await definition.locator("strong").allTextContents(),["Guest"])
   assert.equal(await definition.locator("del .markdown").textContent(),"A shopper without an account.")
@@ -2321,17 +2439,35 @@ test("review shows principles, goals and glossary entries under their decisions 
   const removal = cards.filter({hasText:"Require an account."})
   assert.equal(await removal.locator("ins").count(),0)
   assert.equal(await removal.locator("del").evaluate(el=>getComputedStyle(el).textDecorationLine),"line-through")
+  for (const [card,role,action,passage] of [
+    [removal,"Principle","Removed","Require an account"],
+    [revised,"Goal","Replacement","Reach 75% completion"],
+    [definition,"Glossary","Replacement","Guest"],
+    [cards.last(),"Goal","Added","Keep refunds flat"]
+  ]) {
+    for (const name of [role,action,passage]) assert.equal(await card.getByRole("checkbox",{name}).count(),1,name)
+  }
+  await page.mouse.move(0,0)
+  await waitForLayout(page)
+  assert.deepEqual(await guidanceControls(removal),{icon:true,check:false})
+  const colors = await cards.locator(".guidance-icon").evaluateAll(icons=>icons.map(icon=>getComputedStyle(icon).color))
+  assert.equal(new Set(colors).size,3)
+  assert.ok(await cards.evaluateAll(rows=>rows.every(row=>getComputedStyle(row).borderWidth==="0px")))
+  const background = await removal.evaluate(el=>getComputedStyle(el).backgroundColor)
   await screenshot(page,"guidance-cards")
+  await removal.locator(".guidance-wording").hover()
+  await waitForLayout(page)
+  assert.deepEqual(await guidanceControls(removal),{icon:false,check:true})
   for (const [card,name] of [[removal,"Principle"],[revised,"Goal"],[definition,"Glossary"]]) {
-    const icon = card.getByRole("button",{name,exact:true})
+    const check = card.getByRole("checkbox")
     // Scrolling the review dismisses open tooltips.
-    await icon.scrollIntoViewIfNeeded()
+    await check.scrollIntoViewIfNeeded()
     await waitForLayout(page)
-    await icon.hover()
+    await check.hover()
     const tip = page.getByRole("tooltip",{name})
     await tip.waitFor()
-    assert.equal(await icon.evaluate(el=>getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)")
-    const box = await icon.boundingBox()
+    assert.equal(await card.locator(".guidance-icon").evaluate(el=>getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)")
+    const box = await check.boundingBox()
     const label = await tip.boundingBox()
     assert.ok(label.x <= box.x + box.width/2 && label.x + label.width >= box.x + box.width/2)
     assert.ok(label.y + label.height <= box.y || label.y >= box.y + box.height)
@@ -2339,22 +2475,54 @@ test("review shows principles, goals and glossary entries under their decisions 
     await page.keyboard.press("Escape")
     await page.getByRole("tooltip").waitFor({state:"hidden"})
   }
+  await selectGuidance(page,()=>removal.getByRole("checkbox").click())
+  await count.filter({hasText:"4 of 5 selected"}).waitFor()
+  await waitForLayout(page)
+  assert.deepEqual(await guidanceControls(removal),{icon:false,check:true})
+  assert.ok(!await removal.getByRole("checkbox").isChecked())
   await page.mouse.move(0,0)
+  await waitForLayout(page)
+  assert.deepEqual(await guidanceControls(removal),{icon:true,check:false})
+  assert.deepEqual(await removal.evaluate(el=>{
+    const style = getComputedStyle(el)
+    return [style.opacity,style.filter,style.backgroundColor,style.borderWidth]
+  }),["0.35","grayscale(1)",background,"0px"])
+  await page.setViewportSize({width:520,height:520})
   await toggle.focus()
   await page.keyboard.press("Shift+Tab")
   assert.ok(await save.evaluate(el=>document.activeElement===el))
   await cards.last().scrollIntoViewIfNeeded()
   await waitForLayout(page)
   await page.keyboard.press("Shift+Tab")
-  assert.ok(await cards.last().getByRole("button",{name:"Goal"}).evaluate(el=>document.activeElement===el))
+  const last = cards.last().getByRole("checkbox")
+  assert.ok(await last.evaluate(el=>document.activeElement===el))
   await page.getByRole("tooltip").filter({hasText:"Goal"}).waitFor()
+  await waitForLayout(page)
+  assert.deepEqual(await guidanceControls(cards.last()),{icon:false,check:true})
   await page.keyboard.press("Escape")
+  const top = await review.evaluate(el=>el.scrollTop)
+  assert.ok(top>0)
+  const selected = await selectGuidance(page,()=>page.keyboard.press("Space"))
+  assert.deepEqual(selected,[true,false,true,true,false])
+  await count.filter({hasText:"3 of 5 selected"}).waitFor()
+  await waitForLayout(page)
+  assert.ok(await last.evaluate(el=>document.activeElement===el && !el.checked))
+  assert.equal(await review.evaluate(el=>el.scrollTop),top)
+  const input = page.getByPlaceholder("Request a change…")
+  await input.fill("Keep the current guidance.")
+  await selectGuidance(page,()=>revised.getByRole("checkbox").click())
+  await count.filter({hasText:"2 of 5 selected"}).waitFor()
+  await toggle.click()
+  assert.equal(await cards.count(),0)
+  assert.equal(await count.innerText(),"2 of 5 selected")
+  await toggle.click()
+  assert.equal(await cards.locator("input:checked").count(),2)
   await page.getByRole("button",{name:"History (1)"}).click()
   await page.getByRole("button",{name:"Back"}).click()
   assert.equal(await toggle.getAttribute("aria-checked"),"true")
   assert.ok(await revised.isVisible())
-  const input = page.getByPlaceholder("Request a change…")
-  await input.fill("Keep the current guidance.")
+  assert.ok(!await revised.getByRole("checkbox").isChecked())
+  assert.equal(await input.inputValue(),"Keep the current guidance.")
   await input.press("Enter")
   await page.getByText("Keep the current guidance.").waitFor()
   store.publish({session,revision:store.read(session).revision,summary,planPath})
@@ -2366,7 +2534,154 @@ test("review shows principles, goals and glossary entries under their decisions 
   assert.equal(store.read(session).summary,summary)
 })
 
-test("setup on a phone shows a goal beside its finding and names the icon on tap", async t => {
+async function openGuidanceUpdate(t) {
+  const {page,dir} = await setup(t)
+  const run = projectCli(dir)
+  writeFileSync(join(dir,"BBQ.md"),"| Source | Audience | BBQ access |\n| --- | --- | --- |\n| [Goals](GOALS.md) | All agents | Edit |\n")
+  writeFileSync(join(dir,"GOALS.md"),"# Goals\n")
+  const planPath = "checkout.md"
+  const planEdits = [{before:"Require signup.",after:"Allow guest checkout."}]
+  const {url,store,session} = await browserTab(t,dir,{
+    skill:"bbq-a-plan-document",title:"Checkout",project:run("project").project,
+    existingPlan:{path:planPath,markdown:"# Checkout\n\n## Decisions\n\n- Require signup.\n"},
+    questions:[{question:"Who can check out?",recommendation:"Allow guest checkout."}]
+  })
+  const reply = store.interact(session,{kind:"yes",id:store.read(session).current.id})
+  const goals = ["Improve completion.","Reduce abandoned carts.","Keep refunds flat."]
+  const {revision} = run("stage-lessons",{session,revision:reply.revision,
+    lessons:goals.map(after=>({answerIds:[reply.answers[0].id],entry:{role:"goals",after}}))})
+  store.publish({session,revision,planPath,planEdits,topics:changeTopics})
+  await page.goto(url)
+  await page.getByRole("button",{name:"Wrap up"}).click()
+  await page.locator(".plan-edits summary").click()
+  const toggle = page.getByRole("switch",{name:"Show guidance changes"})
+  await toggle.click()
+  const checks = page.getByRole("checkbox")
+  const save = page.getByRole("button",{name:"Save guidance and stop"})
+  const confirm = page.getByRole("button",{name:"Confirm update"})
+  return {page,store,session,reply,planEdits,toggle,checks,save,confirm}
+}
+
+test("rapid guidance choices leave the plan diff open and can confirm with no guidance", async t => {
+  const {page,store,session,reply,planEdits,toggle,checks,save,confirm} = await openGuidanceUpdate(t)
+  const sent = []
+  const release = Promise.withResolvers()
+  await page.route("**/action",async route=>{
+    const request = route.request().postDataJSON()
+    if (request.kind === "select_guidance") {
+      sent.push(request)
+      if (sent.length === 1) await release.promise
+    }
+    await route.continue()
+  })
+  // Hold the first request while the user changes two more checkboxes.
+  try {
+    await Promise.all([
+      page.waitForRequest(req=>req.url().endsWith("/action") && req.postDataJSON().kind==="select_guidance"),
+      checks.nth(0).click()
+    ])
+    await checks.nth(1).click()
+    assert.ok(await save.isDisabled())
+    assert.ok(await confirm.isDisabled())
+    await checks.nth(2).click()
+    assert.equal(sent.length,1)
+  } finally { release.resolve() }
+  await toggle.locator(".guidance-count").filter({hasText:"0 of 3 selected"}).waitFor()
+  await page.locator(".review .primary:enabled").waitFor()
+  assert.deepEqual(sent.at(-1).selected,[])
+  assert.ok(sent.at(-1).revision > sent[0].revision)
+  assert.equal(await page.getByRole("alert").count(),0)
+  assert.ok(await page.locator(".plan-edits[open]").isVisible())
+  assert.ok(await save.isDisabled())
+  const panel = store.interact(session,{kind:"read"})
+  assert.deepEqual(panel.guidanceChanges.map(change=>change.selected),[false,false,false])
+  assert.deepEqual(panel.answers,reply.answers)
+  assert.deepEqual(panel.planEdits,planEdits)
+  await page.reload()
+  await toggle.locator(".guidance-count").filter({hasText:"0 of 3 selected"}).waitFor()
+  await confirm.click()
+  await page.getByRole("heading",{name:"Plan update confirmed"}).waitFor()
+  assert.equal(store.read(session).done,true)
+})
+
+test("a failed guidance selection blocks approval until the panel rereads the choices and allows a retry", async t => {
+  const {page,store,session,toggle,checks,save,confirm} = await openGuidanceUpdate(t)
+  const count = toggle.locator(".guidance-count")
+  const notice = page.getByRole("alert")
+  const release = Promise.withResolvers()
+  let rejected = false
+  await page.route("**/action",async route=>{
+    const {kind} = route.request().postDataJSON()
+    if (kind === "select_guidance" && !rejected) {
+      rejected = true
+      return route.fulfill({status:503})
+    }
+    if (kind === "read" && rejected) await release.promise
+    await route.continue()
+  })
+  try {
+    await Promise.all([
+      page.waitForRequest(req=>rejected && req.url().endsWith("/action") && req.postDataJSON().kind==="read"),
+      checks.first().click()
+    ])
+    await notice.getByRole("button",{name:"Retry"}).waitFor()
+    assert.ok(await save.isDisabled())
+    assert.ok(await confirm.isDisabled())
+    assert.equal(await count.textContent(),"2 of 3 selected")
+    assert.ok(!await checks.first().isChecked())
+    // Another tab changed the selection. Reverting the failed click alone would show all three.
+    const panel = store.interact(session,{kind:"read"})
+    const result = store.interact(session,{kind:"select_guidance",revision:panel.revision,selected:[panel.guidanceChanges[0].id]})
+    assert.ok(!result.conflict)
+  } finally { release.resolve() }
+  await notice.filter({hasText:"This step has changed."}).waitFor()
+  assert.deepEqual(await checks.evaluateAll(inputs=>inputs.map(input=>input.checked)),[true,false,false])
+  assert.equal(await count.textContent(),"1 of 3 selected")
+  assert.ok(await save.isEnabled())
+  assert.ok(await confirm.isEnabled())
+  const selected = await selectGuidance(page,()=>checks.first().click())
+  await notice.waitFor({state:"hidden"})
+  assert.deepEqual(selected,[false,false,false])
+  assert.equal(await count.textContent(),"0 of 3 selected")
+})
+
+test("a narrow phone keeps saved guidance checked and counts only pending choices", async t => {
+  const {page} = await setup(t,"en-US","light",{...phone,viewport:{width:320,height:568}})
+  const session = crypto.randomUUID()
+  const state = {
+    session,skill:"bbq",revision:9,reviewRevision:4,title:"Checkout",current:null,answers:[],ready:0,
+    summary:"Let guests pay first.",canSaveLessons:true,guidanceChanges:[
+      {id:crypto.randomUUID(),role:"principles",before:"Require an account.",after:"",selected:true,saved:true},
+      {id:crypto.randomUUID(),role:"goals",after:"Keep refunds flat.",selected:false,saved:false},
+      {id:crypto.randomUUID(),role:"goals",after:"Improve completion.",selected:false,saved:false}
+    ]
+  }
+  const client = {
+    readResource:async()=>({contents:[{mimeType:"text/html;profile=mcp-app",text:html}]}),
+    callTool:async()=>({structuredContent:state})
+  }
+  const {frame,calls} = await appHost(page,client,{structuredContent:{session}})
+  const toggle = frame.getByRole("switch",{name:"Show guidance changes"})
+  const count = toggle.locator(".guidance-count")
+  await count.filter({hasText:"1 saved, 0 of 2 selected"}).waitFor()
+  assert.equal(await toggle.getAttribute("aria-checked"),"true")
+  assert.ok(await toggle.evaluate(el=>el.scrollWidth <= el.clientWidth))
+  const saved = frame.locator(".guidance-card").filter({hasText:"Require an account."})
+  const check = saved.getByRole("checkbox")
+  assert.ok(await saved.getByText("Saved",{exact:true}).isVisible())
+  assert.ok(await check.isChecked())
+  assert.ok(await check.isDisabled())
+  assert.equal(await frame.getByRole("checkbox",{checked:false,disabled:false}).count(),2)
+  assert.ok(await frame.getByRole("button",{name:"Save guidance and stop"}).isDisabled())
+  await check.tap({force:true})
+  await toggle.tap()
+  assert.equal(await count.textContent(),"1 saved, 0 of 2 selected")
+  await toggle.tap()
+  assert.ok(await check.isChecked())
+  assert.equal(calls.includes("interview_panel"),false)
+})
+
+test("phone setup keeps each checkbox separate from its guidance tooltip", async t => {
   const {page,dir} = await setup(t,"en-US","light",phone)
   const client = await connectClient(t,dir,"codex")
   const run = projectCli(dir)
@@ -2384,12 +2699,19 @@ test("setup on a phone shows a goal beside its finding and names the icon on tap
       {role:"principles",anchor:findings[0],after:"Let guests pay first."},
       {role:"glossary",anchor:findings[0],after:"**Guest checkout**: A shopper places a one-time order without signing in."}
     ]})
-  const {frame} = await appHost(page,client,await client.callTool({name:"show_interview",arguments:{session}}))
+  const {frame,calls} = await appHost(page,client,await client.callTool({name:"show_interview",arguments:{session}}))
+  await frame.getByRole("button",{name:"Start setup"}).tap()
   const toggle = frame.getByRole("switch",{name:"Show guidance changes"})
+  const count = toggle.locator(".guidance-count")
+  await count.filter({hasText:"3 of 3 selected"}).waitFor()
   await toggle.tap()
   const recap = frame.getByRole("region",{name:"Review product setup"})
   const goal = recap.getByRole("button",{name:"Goal",exact:true})
+  const check = recap.getByRole("checkbox",{name:/Complete 75%/})
   await goal.waitFor()
+  assert.ok(await check.isChecked())
+  assert.deepEqual(await guidanceControls(recap.locator(".guidance-card.goals")),{icon:true,check:true})
+  assert.equal(await frame.getByRole("button",{name:"Save guidance and stop"}).count(),0)
   assert.match(await recap.innerText(),/Improve guest checkout.*Complete 75%.*Keep return policies/s)
   assert.ok(await recap.evaluate(el=>el.scrollWidth <= el.clientWidth))
   const [first,second] = await recap.locator(".guidance-card").evaluateAll(cards=>cards.map(card=>{
@@ -2400,6 +2722,8 @@ test("setup on a phone shows a goal beside its finding and names the icon on tap
   assert.ok(second.top - first.top >= 44)
   const target = await goal.evaluate(el=>getComputedStyle(el,"::before").height)
   assert.equal(target,"44px")
+  const actions = () => calls.filter(name=>name==="interview_panel").length
+  const initial = actions()
   await goal.tap()
   await frame.getByRole("tooltip").filter({hasText:"Goal"}).waitFor()
   assert.equal(await goal.evaluate(el=>getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)")
@@ -2409,9 +2733,30 @@ test("setup on a phone shows a goal beside its finding and names the icon on tap
   await glossary.tap()
   await frame.getByRole("tooltip",{name:"Glossary"}).waitFor()
   assert.equal(await glossary.evaluate(el=>getComputedStyle(el).backgroundColor),"rgba(0, 0, 0, 0)")
+  assert.equal(actions(),initial)
+  assert.equal(await recap.locator("input:checked").count(),3)
+  await check.tap()
+  await count.filter({hasText:"2 of 3 selected"}).waitFor()
+  await frame.locator(".review .primary:enabled").waitFor()
+  assert.equal(actions(),initial+1)
+  const panel = (await client.callTool({name:"read_panel",arguments:{session}})).structuredContent
+  assert.deepEqual(panel.guidanceChanges.map(change=>change.selected),[false,true,true])
   await toggle.tap()
   await frame.getByRole("tooltip").waitFor({state:"hidden"})
   await goal.waitFor({state:"hidden"})
+  await page.setViewportSize({width:320,height:568})
+  await waitForLayout(frame)
+  assert.ok(await count.isVisible())
+  assert.equal(await count.textContent(),"2 of 3 selected")
+  assert.ok(await toggle.evaluate(el=>el.scrollWidth <= el.clientWidth))
+  await toggle.tap()
+  assert.ok(!await check.isChecked())
+  assert.ok(await recap.evaluate(el=>el.scrollWidth <= el.clientWidth))
+  await goal.tap()
+  await frame.getByRole("tooltip",{name:"Goal"}).waitFor()
+  assert.ok(!await check.isChecked())
+  await toggle.tap()
+  assert.equal(actions(),initial+1)
   await frame.getByRole("button",{name:"Confirm setup"}).tap()
   await page.locator("iframe[data-close-requested]").waitFor()
 })
@@ -2821,6 +3166,88 @@ test("borderless fenced code follows the panel theme and keeps filenames and sni
   assert.notEqual(rows[0],rows[1])
 })
 
+test("the setup welcome explains the three steps before showing any interview questions", async t => {
+  const {page,dir} = await setup(t,"en-US","dark",{viewport:{width:692,height:570}})
+  const {url,store,session} = await browserTab(t,dir,{
+    ...sample,title:"Product setup",project:{directory:dir,version:"initial"},setup:{}
+  })
+  await page.goto(url)
+  await page.getByRole("heading",{name:"Welcome to BBQ",level:1}).waitFor()
+  assert.ok(await page.getByText("Save your team’s priorities for future chats.").isVisible())
+  const steps = page.getByRole("listitem")
+  assert.equal(await page.getByRole("heading").count(),1)
+  assert.deepEqual(await steps.locator("p").allTextContents(),[
+    "BBQ reads your project docs first.",
+    "You choose which decisions to save.",
+    "You review and approve file changes."
+  ])
+  assert.deepEqual(await steps.locator(".step-number").allTextContents(), ["01","02","03"])
+  assert.deepEqual(await page.getByRole("button").allTextContents(),["Set up later","Start setup"])
+  assert.equal(await page.getByRole("textbox").count(),0)
+  assert.doesNotMatch(await page.locator("body").innerText(),/Product setup|Question 1|cancel|prepared|Skip/i)
+  await screenshot(page,"setup-welcome")
+  await page.keyboard.press("Enter")
+  await page.getByRole("button",{name:"Start setup"}).press("Enter")
+  await page.getByRole("heading",{name:sample.questions[0].question}).waitFor()
+  assert.equal(await page.locator("#step").innerText(),"Question 1")
+  assert.equal(await page.locator(".welcome").count(),0)
+  assert.equal(await page.locator(".setup-cover").count(),0)
+  assert.ok(await page.getByText(sample.questions[1].question).isVisible())
+  assert.deepEqual(store.read(session).answers,[])
+  await page.reload()
+  await page.getByRole("heading",{name:sample.questions[0].question}).waitFor()
+  assert.equal(await page.getByText("Welcome to BBQ").count(),0)
+})
+
+test("the setup steps and both actions fit on a small phone and in a short desktop panel", async t => {
+  const {page,dir} = await setup(t,"en-US","light",{reducedMotion:"reduce"})
+  const {url} = await browserTab(t,dir,{...sample,project:{directory:dir,version:"initial"},setup:{}})
+  await page.goto(url)
+  await page.getByRole("button",{name:"Start setup"}).waitFor()
+  for (const [colorScheme,cover] of [["light","day"],["dark","night"]]) {
+    await page.emulateMedia({colorScheme})
+    const image = await page.locator(".setup-cover").evaluate(el => getComputedStyle(el).backgroundImage)
+    assert.ok(image.includes(readFileSync(`site/cover-${cover}.webp`, "base64")), `Embedded ${cover} cover`)
+  }
+  for (const viewport of [{width:884,height:334},{width:375,height:665},{width:320,height:568}]) {
+    await page.setViewportSize(viewport)
+    await waitForLayout(page)
+    assert.ok(await page.locator(".paper").evaluate(el => {
+      const {top,bottom} = el.getBoundingClientRect()
+      return top >= 0 && bottom <= innerHeight && el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight
+    }), JSON.stringify(viewport))
+  }
+  // At double text size the steps can scroll, but both setup actions must stay usable.
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%" })
+  await waitForLayout(page)
+  assert.ok(await page.locator(".paper").evaluate(el => {
+    const buttons = [...el.querySelectorAll(".welcome button")].map(button => button.getBoundingClientRect())
+    return el.scrollWidth <= el.clientWidth && buttons.length === 2 &&
+      buttons[0].bottom <= buttons[1].top && buttons[0].top >= 0 && buttons[1].bottom <= innerHeight
+  }))
+})
+
+test("Danish setup on a phone can be deferred without an answer or a resume prompt", async t => {
+  const {page,dir} = await setup(t,"en-US","light",{...phone,viewport:{width:320,height:568}})
+  const client = await connectClient(t,dir,"codex")
+  const {session} = (await client.callTool({name:"start_interview",arguments:{
+    ...sample,language:"da",project:projectCli(dir)("project").project,setup:{}
+  }})).structuredContent
+  const {frame} = await appHost(page,client,await client.callTool({name:"show_interview",arguments:{session}}))
+  await frame.getByRole("heading",{name:"Velkommen til BBQ"}).waitFor()
+  assert.ok(await frame.getByText("Du vælger, hvilke beslutninger der skal gemmes.").isVisible())
+  assert.ok(await frame.getByRole("button",{name:"Start opsætning"}).isVisible())
+  assert.ok(await frame.locator(".paper").evaluate(el=>el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight))
+  await frame.getByRole("button",{name:"Sæt op senere"}).tap()
+  await page.locator("iframe[data-close-requested]").waitFor()
+  assert.match(await frame.locator(".handoff").innerText(),/\$bbq-setup/)
+  const end = (await client.callTool({name:"wait_for_answer",arguments:{session}})).structuredContent
+  assert.ok(end.done && end.setupDeferred && !end.stopped)
+  assert.deepEqual(end.answers,[])
+  assert.equal(end.current,null)
+  assert.deepEqual(end.ahead,[])
+})
+
 test("product setup reviews findings and access in plain language with one confirmation", async t => {
   const {page,dir} = await setup(t,"en-US","light",{viewport:{width:375,height:720}})
   const client = await connectClient(t,dir,"codex")
@@ -2831,6 +3258,7 @@ test("product setup reviews findings and access in plain language with one confi
   }})
   const {session} = start.structuredContent
   const {frame} = await appHost(page,client,await client.callTool({name:"show_interview",arguments:{session}}))
+  await frame.getByRole("button",{name:"Start setup"}).click()
   assert.equal(await frame.locator("#recommendation p code").textContent(),"AGENTS.md")
   assert.equal(await frame.locator("#recommendation pre code").textContent(),instruction)
   assert.ok(await frame.getByRole("button",{name:"No",exact:true}).isVisible())
@@ -2858,6 +3286,7 @@ test("product setup reviews findings and access in plain language with one confi
   await screenshot(page,"product-setup")
   await frame.getByRole("button",{name:"Confirm setup"}).click()
   await page.locator("iframe[data-close-requested]").waitFor()
+  assert.match(await frame.locator(".handoff").innerText(),/^Setup confirmed\./)
   assert.equal(await frame.getByRole("heading").count(),0)
   assert.equal((await client.callTool({name:"wait_for_answer",arguments:{session}})).structuredContent.done,true)
 })
@@ -2882,10 +3311,11 @@ test("BBQ Review opens directly on the current guidance and closes without a set
   assert.equal(await frame.getByRole("button",{name:"Confirm setup"}).count(),0)
   await frame.getByRole("button",{name:"Close review"}).click()
   await page.locator("iframe[data-close-requested]").waitFor()
+  assert.equal(await frame.locator(".handoff").innerText(),"Continue in chat.")
   assert.equal((await client.callTool({name:"wait_for_answer",arguments:{session}})).structuredContent.done,true)
 })
 
-test("unchanged setup skips review and an interrupted request can reuse the panel", async t => {
+test("setup requests closure immediately, even when another interview will follow", async t => {
   const {page,dir} = await setup(t)
   const store = openStore(dir)
   t.after(()=>store.close())
@@ -2894,22 +3324,43 @@ test("unchanged setup skips review and an interrupted request can reuse the pane
   const begin = setup => store.create({title:"Checkout",skill:"bbq",project:{directory:dir,version:"v1"},questions:[],setup})
   const finish = (s,changed) => store.publish({session:s.session,revision:s.revision,summary:"BBQ.md",
     setupReview:{managed:[],references:[],excluded:[],findings:["Keep guest checkout visible."]},setupBatch:changed?[{}]:null})
-  const start = begin({pending:{skill:"bbq-a-plan-document",request:"Simplify checkout"}})
+  const pending = {skill:"bbq-a-plan-document",request:"Simplify checkout"}
+  const start = begin({pending})
   finish(start,true)
   const {frame,show} = await appHost(page,client,await present(start.session))
+  const closed = page.locator("iframe[data-close-requested]")
+  const handoff = frame.locator(".handoff")
+  await frame.getByRole("button",{name:"Start setup"}).click()
   await frame.getByRole("button",{name:"Confirm setup"}).click()
-  await frame.locator(".handoff .loading").waitFor()
+  await closed.waitFor()
+  assert.equal(await handoff.innerText(),"Setup confirmed. You can close this tab and continue in chat.")
+  assert.equal(await frame.locator(".loading").count(),0)
   assert.equal(await frame.getByRole("heading").count(),0)
+  assert.deepEqual(store.read(start.session).setup.pending,pending)
+
+  // A host can ignore the close request and reuse this tab for the next interview.
+  await closed.evaluate(el => delete el.dataset.closeRequested)
   const original = store.create({...sample,skill:"bbq-a-plan-document"})
   await show(await present(original.session))
   await frame.getByRole("heading",{name:original.current.question}).waitFor()
+  assert.ok(await handoff.isHidden())
   assert.equal(await page.locator("iframe").getAttribute("data-close-requested"),null)
   assert.ok(!store.read(original.session).done)
+
+  const deferred = begin({pending})
+  await show(await present(deferred.session))
+  await frame.getByRole("button",{name:"Set up later"}).click()
+  await closed.waitFor()
+  assert.equal(await handoff.innerText(),"Continue in chat.")
+  assert.deepEqual(store.read(deferred.session).setup.pending,pending)
+  await closed.evaluate(el => delete el.dataset.closeRequested)
+
   const repeated = begin({})
   await show(await present(repeated.session))
-  await frame.locator("#title",{hasText:"Checkout"}).waitFor()
+  await frame.getByRole("heading",{name:"Welcome to BBQ"}).waitFor()
   finish(repeated,false)
-  await page.locator("iframe[data-close-requested]").waitFor()
+  await closed.waitFor()
+  assert.equal(await handoff.innerText(),"Continue in chat.")
   assert.equal(await frame.getByRole("heading").count(),0)
   assert.equal(await frame.getByRole("button").count(),0)
 })

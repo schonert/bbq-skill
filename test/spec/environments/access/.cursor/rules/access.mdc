@@ -1,0 +1,6 @@
+---
+globs: src/access/**
+alwaysApply: false
+---
+
+Keep the permission checks on the server.

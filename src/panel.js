@@ -5,9 +5,10 @@ import {
 } from "lucide"
 import "@openai/mcp-extensions/app/styles.css"
 import "./panel.css"
+import "./setup-welcome.css"
 import { renderStack, updatePreview } from "./stack.js"
 import { localize } from "./copy.js"
-import { command } from "./host.js"
+import { resumeCommand } from "./host.js"
 import { codeBlock, inline, insideFence, markdown } from "./markdown.js"
 import { changedLines, changedWords } from "./plan-diff.js"
 import { stopMenu } from "./stop.js"
@@ -36,6 +37,8 @@ let drafts = new Map(), draftStorage, fieldSize
 let previewOffset = 0
 let historyQuery = "", historyTop = 0, reviewTop = 0, editsOpen = false
 let guidanceOpen = false
+let guidance, selecting = false, reconcileSelection = false
+let updateWorkingStatus
 
 function icon(shape, size = 16) {
   return createElement(shape, { width: size, height: size, "aria-hidden": true })
@@ -68,17 +71,43 @@ function loading(text) {
   line.append(element("span", "…", "sr"), dots)
   return line
 }
+function working(fallback) {
+  const line = loading(fallback)
+  const label = line.firstChild
+  const original = label.data
+  let nextChange = 0
+  // Show the latest label from each burst of updates. Leave the dots,
+  // transcript and keyboard focus in place. Replies never have to wait.
+  updateWorkingStatus = () => {
+    const status = !state.idle && state.status
+    const text = status || original
+    if (label.data === text || (status && performance.now() < nextChange)) return
+    label.data = text
+    nextChange = status ? performance.now() + 5000 : 0
+    if (line.isConnected) announcement.textContent = line.textContent
+  }
+  updateWorkingStatus()
+  return line
+}
 function message() {
   const paused = state?.idle && !state.done && !state.stopped
   notice.hidden = !error && !paused
-  notice.textContent = error || (paused ? t.paused(state.skill, state.session) : "")
+  if (paused && !error) {
+    const command = resumeCommand(state, host)
+    // Keep focus and manual text selection intact across background reads.
+    if (notice.firstChild?.textContent === t.paused && notice.querySelector("code")?.textContent === command) return
+    notice.replaceChildren(element("p", t.paused))
+    appendResumeCommand(notice, command)
+    return
+  }
+  notice.textContent = error
   if (error === t.failed) notice.append(button(t.retry, () => request ? refresh() : location.reload(), "retry"))
 }
 
 function schedule() {
   clearTimeout(timer)
   if (document.hidden || state?.done || (state?.stopped && !state.savingGuidance)) return
-  const delay = error ? 4000 : state?.current || state?.summary ? 3000 : 550
+  const delay = error ? 4000 : state?.current || state?.summary || state?.setupWelcome ? 3000 : 550
   timer = setTimeout(refresh, delay)
 }
 
@@ -113,16 +142,22 @@ function accept(next) {
   if (state && next.revision < state.revision) return
   if (!state || next.session !== state.session) drafts = loadDrafts(next.session)
   usePanelSettings(next)
-  const pathChanged = state?.revision !== next.revision
+  // A checkbox changes the session revision, not the document being read.
+  // Patch the live controls so focus, scroll, diff expansion and drafts survive.
+  const sameReview = next.guidanceChanges && state?.guidanceChanges && !next.stopped && !next.done &&
+    next.session === state.session && next.language === state.language &&
+    (next.reviewRevision ?? next.revision) === (state.reviewRevision ?? state.revision)
+  const pathChanged = !sameReview && state?.revision !== next.revision
   if (pathChanged) {
     stopOptions.close()
     reviewTop = 0
     editsOpen = false
-    guidanceOpen = Boolean(next.canReturn && next.summary && !state?.summary)
+    guidanceOpen = Boolean((next.canReturn && next.summary && !state?.summary) || next.guidanceChanges?.some(item => item.saved))
   }
   const reading = !atEnd && state?.discussion && next.current?.discussion && !inHistory
   // Feedback targets one review revision, even if the new summary reads the same.
   const changed = !state || next.language !== state.language || next.current?.id !== state.current?.id || next.summary !== state.summary ||
+    next.setupWelcome !== state.setupWelcome ||
     (pathChanged && (previewOffset || next.summary)) ||
     next.discussion?.length !== state.discussion?.length || next.stopped !== state.stopped ||
     next.wrapRequested !== state.wrapRequested || next.canReturn !== state.canReturn ||
@@ -159,12 +194,15 @@ function accept(next) {
     stack.hidden = true
     screen.replaceChildren()
     handoff.hidden = false
-    const continuing = state.continueAfterSetup && window.parent !== window
-    handoff.replaceChildren(continuing ? loading(t.preparing) : t.returnToChat)
-    if (!continuing) closePanel()
+    // The original request gets its own session. The host may leave this tab open.
+    handoff.textContent = state.setupConfirmed ? t.setupConfirmed
+      : state.setupDeferred && !state.continueAfterSetup ? t.setupDeferred : t.returnToChat
+    closePanel()
   } else if (changed) render(reading ? paper.scrollTop : undefined)
   // A queue refill must leave the current draft and focus intact.
   else {
+    updateWorkingStatus?.()
+    if (sameReview) updateGuidance()
     if (!editing && !inHistory) {
       updateReady()
       if (pathChanged) updatePreview(state, t, selectQuestion)
@@ -178,7 +216,7 @@ function refresh() {
 }
 
 function submit(input) {
-  if (pending) return
+  if (pending || reconcileSelection) return
   const previous = editing && state.answers.find(answer => answer.id === input.id)
   const sameChoice = input.kind !== "choice" || previous?.choices?.[input.index] === previous?.text
   if (previous && input.kind !== "other" && input.kind === previous.kind && sameChoice) {
@@ -191,9 +229,47 @@ function submit(input) {
 }
 
 function setPending(value) {
-  pending = stopButton.disabled = value
+  pending = value
+  // Stop first appears on the question after setup starts. Show it enabled.
+  stopButton.disabled = value && !stopButton.hidden
   if (value) screen.setAttribute("aria-busy", "true")
   else screen.removeAttribute("aria-busy")
+  updateGuidance()
+}
+
+function updateGuidance() {
+  if (!guidance || !state?.guidanceChanges) return
+  const changes = state.guidanceChanges
+  guidance.update(changes)
+  if (state.setupReview) {
+    for (const item of state.setupReview.managed) {
+      const row = screen.querySelector('[data-source="' + CSS.escape(item.role === "rules" ? item.path : item.role) + '"]')
+      if (row) row.firstChild.data = t.source(item)
+    }
+    const advisory = screen.querySelector(".advisory")
+    if (advisory) advisory.hidden = !state.setupReview.advisory
+    else if (state.setupReview.advisory) {
+      screen.querySelector(".recap > p").after(element("p", t.advisory(state.setupReview.advisory), "advisory"))
+    }
+  }
+  const locked = pending || reconcileSelection
+  const save = screen.querySelector(".save-guidance")
+  if (save) save.disabled = locked || !changes.some(change => !change.saved && change.selected !== false)
+  const confirm = screen.querySelector(".review .primary")
+  if (confirm) confirm.disabled = locked || Boolean(screen.querySelector(".review textarea").value.trim())
+}
+
+function selection(revision) {
+  const selected = state.guidanceChanges.filter(change => change.selected && !change.saved).map(change => change.id)
+  return { kind: "select_guidance", revision, selected }
+}
+
+function selectChange(id, checked) {
+  const change = state.guidanceChanges.find(item => item.id === id)
+  if (!change || change.saved || reconcileSelection || (pending && !selecting)) return updateGuidance()
+  change.selected = checked
+  if (selecting) updateGuidance()
+  else interact(selection(state.revision))
 }
 
 // An answer supersedes an unfinished read. Changing interviews retires both.
@@ -201,27 +277,45 @@ async function interact(input) {
   if (pending || !request) return
   const read = input.kind === "read"
   clearTimeout(timer)
+  selecting = input.kind === "select_guidance"
   if (!read) setPending(true)
-  const call = request(input)
-  latestRequest = call
+  let call
   try {
-    const next = await call
-    if (latestRequest !== call) return
+    // Keep at most one selection in flight. If the user made more choices,
+    // send their latest snapshot using the acknowledged revision.
+    let next
+    for (;;) {
+      latestRequest = call = request(input)
+      next = await call
+      if (latestRequest !== call) return
+      if (!selecting || next.conflict) break
+      const desired = selection(next.revision)
+      if (desired.selected.every((id, i) => input.selected[i] === id) &&
+          input.selected.length === desired.selected.length) break
+      input = desired
+    }
     if (!read) {
       editing = null
       inHistory = false
     }
     if (!read || error === t.failed) error = ""
+    if (reconcileSelection) {
+      reconcileSelection = false
+      error = t.conflict
+    }
     accept(next)
   } catch {
     if (latestRequest !== call) return
+    if (selecting) reconcileSelection = true
     error = t.failed
     message()
   } finally {
     if (latestRequest === call) {
       latestRequest = null
+      selecting = false
       if (!read) setPending(false)
-      schedule()
+      if (!read && reconcileSelection) refresh()
+      else schedule()
     }
   }
 }
@@ -435,7 +529,7 @@ function answerForm(card, primary) {
     input.setAttribute("enterkeyhint", example ? "enter" : "send")
     fitText()
     const ready = !list?.invalid && Boolean(answer().trim())
-    if (!card) primary.disabled = ready
+    if (!card) primary.disabled = ready || reconcileSelection || (pending && Boolean(guidance))
     send.disabled = Boolean(list?.invalid) || (!card && !ready)
     send.tabIndex = ready ? 0 : -1
     send.classList.toggle("ready", ready)
@@ -557,7 +651,7 @@ function transcript(turns) {
 
 function discussion(turns, card) {
   if (turns.length) screen.append(transcript(turns))
-  if (!card) return screen.append(loading(t.replying))
+  if (!card) return screen.append(working(t.replying))
   if (card.choices) {
     const topics = card.purpose === "topic"
     const prompt = element("div", "", "decision")
@@ -600,6 +694,33 @@ function closingQuestion({ id }) {
   actions.append(more, wrapUp)
   response.append(actions)
   screen.append(response)
+}
+
+function setupWelcome() {
+  const welcome = element("div", "", "welcome")
+  const intro = element("div", "", "setup-intro")
+  heading(t.setupWelcome, intro)
+  intro.append(element("p", t.setupIntro))
+
+  const steps = element("ol", "", "setup-steps")
+  steps.setAttribute("role", "list")
+  for (const key of ["setupProject", "setupDecisions", "setupReview"]) {
+    const item = element("li")
+    const number = element("span", String(steps.childElementCount + 1).padStart(2, "0"), "step-number")
+    number.setAttribute("aria-hidden", "true")
+    item.append(number, element("p", t[key]))
+    steps.append(item)
+  }
+
+  const actions = element("div", "", "actions")
+  const start = button(t.startSetup, () => submit({ kind: "start_setup", revision: state.revision }), "primary")
+  start.append(icon(ArrowRight, 17))
+  actions.append(
+    button(t.setupLater, () => submit({ kind: "setup_later", revision: state.revision }), "quiet"),
+    start
+  )
+  welcome.append(intro, steps, actions)
+  screen.append(element("div", "", "setup-cover"), welcome)
 }
 
 function answerText(text, agentFile, className) {
@@ -783,7 +904,7 @@ function planChanges(recap, edits) {
 
 function updateStop() {
   stopOptions.close()
-  stopButton.hidden = Boolean(state.done || state.interviewDiscarded || state.savingGuidance)
+  stopButton.hidden = Boolean(state.setupWelcome || state.done || state.interviewDiscarded || state.savingGuidance)
   const back = state.stopped || state.canReturn
   stopButton.classList.toggle("return", Boolean(back))
   if (back || stopButton.hidden) {
@@ -816,9 +937,13 @@ function stopped() {
   const question = state.current && !state.current.purpose && !state.current.discussion
   const hintText = question ? t.resumeQuestion.replace("{count}", state.answers.length + 1) : t.saved
   screen.append(element("p", hintText, "summary"))
+  appendResumeCommand(screen, resumeCommand(state, host))
+}
+
+function appendResumeCommand(parent, command) {
   const block = element("div", "", "resume-command")
   const pre = element("pre", "", "code-block")
-  const code = element("code", command(state.skill, host) + " resume " + state.session)
+  const code = element("code", command)
   pre.append(code)
   const copy = button("", async () => {
     try {
@@ -851,19 +976,19 @@ function stopped() {
   hint.hidden = true
   hint.setAttribute("role", "status")
   block.append(pre, copy)
-  screen.append(block, hint)
+  parent.append(block, hint)
 }
 
 function setupSummary(recap) {
   const review = state.setupReview
   recap.append(element("p", t.setupMap))
   if (review.advisory) recap.append(element("p", t.advisory(review.advisory), "advisory"))
-  for (const key of ["findings", "managed", "references", "excluded"]) {
-    if (!review[key].length) continue
+  for (const key of ["findings", "managed", "references", "discoveredRules", "excluded"]) {
+    if (!review[key]?.length) continue
     const list = element("ul", "", key)
     for (const item of review[key]) {
       const row = element("li", typeof item === "string" ? item : t.source(item))
-      if (key === "managed") row.dataset.source = item.role
+      if (key === "managed") row.dataset.source = item.role === "rules" ? item.path : item.role
       list.append(row)
     }
     recap.append(element("h2", t[key]), list)
@@ -898,17 +1023,20 @@ function review() {
     const save = state.canSaveLessons && button(t.saveAndStop,
       () => submit({ kind: "save_and_stop", revision: state.revision }), "secondary save-guidance")
     if (state.guidanceChanges?.length) {
-      screen.append(guidanceReview(recap, state, t, guidanceOpen, open => {
+      guidance = guidanceReview(recap, state, t, guidanceOpen, open => {
         guidanceOpen = open
         if (save) {
           if (open) recap.append(save)
           else save.remove()
         }
+        updateGuidance()
         showEdges(recap)
-      }))
+      }, selectChange)
+      screen.append(guidance.toggle)
     }
     if (save && (guidanceOpen || !state.guidanceChanges?.length)) recap.append(save)
     answerForm(null, button(confirm, () => submit({ kind: "confirm", revision: state.revision }), "primary"))
+    updateGuidance()
   }
 }
 
@@ -931,6 +1059,9 @@ function render(readingPosition) {
 }
 
 function renderPanel(readingPosition, { fade = true } = {}) {
+  guidance = null
+  updateWorkingStatus = null
+  paper.removeAttribute("tabindex")
   if (document.activeElement === history) history.blur()
   fieldSize?.disconnect()
   contentSize.disconnect()
@@ -963,8 +1094,9 @@ function renderPanel(readingPosition, { fade = true } = {}) {
     else inHistory = !inHistory
     render()
   }
-  if (state.stopped) stopped()
-  else if (state.wrapRequested) screen.append(loading(t.preparingReview))
+  if (state.setupWelcome) setupWelcome()
+  else if (state.stopped) stopped()
+  else if (state.wrapRequested) screen.append(working(t.preparingReview))
   else if (previewOffset) {
     heading(state.upcoming[previewOffset - 1])
     screen.append(element("p", t.conditional, "context"))
@@ -984,9 +1116,9 @@ function renderPanel(readingPosition, { fade = true } = {}) {
   else {
     const last = state.answers.at(-1)
     if (last?.kind === "agreed" && !state.pendingFeedback) {
-      screen.append(transcript(last.discussion), agreementNote(last), loading(t.preparing))
+      screen.append(transcript(last.discussion), agreementNote(last), working(t.preparing))
     } else {
-      screen.append(loading(last?.kind === "yes" && !state.pendingFeedback ? t.preparing : t.checking))
+      screen.append(working(last?.kind === "yes" && !state.pendingFeedback ? t.preparing : t.checking))
       if (last && !state.pendingFeedback) decisions([last], state.answers.length - 1)
     }
     if (state.pendingFeedback) screen.append(markdown(state.feedback.at(-1), t, "note"))
@@ -1023,6 +1155,11 @@ function scrollChatToBottom() {
 }
 function trackReading(resized = false) {
   const bottom = paper.scrollHeight - paper.clientHeight
+  // While waiting there is no reply field to focus for keyboard scrolling.
+  if (resized && chatOpen && updateWorkingStatus) {
+    if (bottom > 1) paper.tabIndex = 0
+    else paper.removeAttribute("tabindex")
+  }
   // WebKit can restore the old scroll position between the input event and
   // ResizeObserver. Recheck after layout unless the reader moved away.
   if (chatOpen && atEnd && (resized || bottom !== lastBottom) && !paper.querySelector(".choices:focus-within")) {
@@ -1151,6 +1288,10 @@ function resetInterview(content) {
   stack.hidden = false
   clearTimeout(timer)
   latestRequest = request = null
+  updateWorkingStatus = null
+  paper.removeAttribute("tabindex")
+  guidance = null
+  selecting = reconcileSelection = false
   setPending(false)
   editing = null
   inHistory = false

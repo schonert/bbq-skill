@@ -3,7 +3,7 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { setTimeout as sleep } from "node:timers/promises"
-import { createEngine, panelTitle } from "./engine.js"
+import { agentIdleMs, createEngine, panelTitle } from "./engine.js"
 export * from "./engine.js"
 
 export function sessionDirectory() {
@@ -72,18 +72,10 @@ export function openStore(directory = sessionDirectory()) {
 
   const engine = createEngine({ insert, read, replace, markActive })
 
-  // Serialize delivery with resume and other CLI processes. A file may already
-  // have been saved if the previous process exited before committing the receipt.
-  function deliver(id, save) {
+  function transaction(fn) {
     db.exec("BEGIN IMMEDIATE")
     try {
-      const state = read(id)
-      const pending = state.setupBatch || state.setup?.pending || state.lessons
-      const result = save(state)
-      if (pending) {
-        const expected = state.revision++
-        if (!replace(state, expected)) throw new Error("The interview changed during delivery.")
-      }
+      const result = fn()
       db.exec("COMMIT")
       return result
     } catch (error) {
@@ -92,12 +84,34 @@ export function openStore(directory = sessionDirectory()) {
     }
   }
 
+  // Commit a rebuilt draft before the first write. Resume and other CLI
+  // processes must not change its approval while files are being delivered.
+  function deliver(id, save, prepare) {
+    function commit(state) {
+      const expected = state.revision++
+      if (!replace(state, expected)) throw new Error("The interview changed during delivery.")
+    }
+    const revision = transaction(() => {
+      const state = read(id)
+      if (prepare?.(state)) commit(state)
+      return state.revision
+    })
+    return transaction(() => {
+      const state = read(id)
+      if (state.revision !== revision) throw new Error("The interview changed during delivery.")
+      const pending = state.setupBatch || state.setup?.pending || (state.lessons && (state.done || state.saveLessonsOnStop))
+      const result = save(state)
+      if (pending) commit(state)
+      return result
+    })
+  }
+
   function interact(id, input) {
     const now = Date.now()
     const row = db.prepare("SELECT seen, agent FROM interviews WHERE id = ?").get(id)
     if (!row) throw new Error("Interview unavailable")
     if (!row.seen || now - row.seen > 30000) db.prepare("UPDATE interviews SET seen = ? WHERE id = ?").run(now, id)
-    return { ...engine.interact(id, input), idle: row.agent === null || now - row.agent > 120000 }
+    return { ...engine.interact(id, input), idle: row.agent === null || now - row.agent > agentIdleMs }
   }
 
   async function wait({ session: id, after }, signal, timeout = 40000) {

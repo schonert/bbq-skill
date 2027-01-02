@@ -1,5 +1,5 @@
 interface:
   display_name: "BBQ Review"
-  short_description: "Review your team's principles, goals and glossary"
+  short_description: "Review team principles, goals, glossary and project rules"
   icon_small: "./assets/bbq.svg"
   icon_large: "./assets/bbq.svg"

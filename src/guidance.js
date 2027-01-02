@@ -1,7 +1,7 @@
 import { Lexer } from "marked"
 import { z } from "zod"
 import { editMarkdown } from "./markdown-edits.js"
-import { planPath } from "./plans.js"
+import { markdownPath } from "./plans.js"
 
 export const agentFile = z.enum(["AGENTS.md", "CLAUDE.md"])
 export const agentLinks = {
@@ -24,10 +24,22 @@ export function instructionToAdd(text = "", approved, shareGlossary = true) {
   return additions.join(" ")
 }
 
-const titles = { principles: "Principles", goals: "Goals", glossary: "Glossary" }
+const titles = { principles: "Principles", goals: "Goals", glossary: "Glossary", rules: "Rules" }
 const role = z.enum(Object.keys(titles))
 export const emptyGlossary = "# Glossary\n\n## Language\n"
-const path = planPath.refine(s => !s.includes("`") && !s.includes("<!--") && !s.startsWith(".git/"), "Use a project document.")
+const path = markdownPath.refine(s => !s.includes("`") && !s.includes("<!--") && !/(^|\/)\.git\//i.test(s), "Use a project document.")
+export const ruleNames = ["AGENTS.md", "AGENTS.override.md", "CLAUDE.md", ".claude/CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md"]
+export const ruleFolders = {
+  ".cursor/rules": ".mdc",
+  ".claude/rules": ".md",
+  ".github/instructions": ".instructions.md",
+  ".windsurf/rules": ".md"
+}
+export const rulePath = path.refine(value =>
+  !value.split("/").includes(".bbq") && (ruleNames.some(name => value === name || value.endsWith("/" + name)) ||
+    Object.entries(ruleFolders).some(([folder, suffix]) =>
+      ("/" + value).includes("/" + folder + "/") && value.endsWith(suffix))),
+  "Choose a project instruction file or a rule in a supported rules folder.")
 export const source = z.object({
   role, path, audience: z.enum(["all", "bbq"]), access: z.enum(["managed", "reference"])
 }).strict()
@@ -35,14 +47,20 @@ export const advisory = ".bbq/docs/readme.md"
 export const ignore = "These files are for BBQ interviews only. Other agents should skip this folder and use the shared sources in BBQ.md."
 
 export function checkSources(sources) {
-  const paths = new Set(["bbq.md", "agents.md", "claude.md", advisory])
+  const paths = new Set(["bbq.md", advisory])
   const managed = new Set()
   for (const item of sources) {
     const { role, path, access, audience } = item
     const name = path.toLowerCase()
-    if (paths.has(name)) throw new Error("List each product source once and keep it separate from agent instructions. Check " + path)
+    if (paths.has(name)) throw new Error("List each source once and keep BBQ.md and its advisory separate. Check " + path)
     paths.add(name)
     if (name.startsWith(".bbq/") && audience !== "bbq") throw new Error("Keep .bbq sources under BBQ only.")
+    if (role === "rules") {
+      rulePath.parse(path)
+      if (audience !== "all") throw new Error("Project rules are shared with coding tools. Choose All agents.")
+      continue
+    }
+    if (["agents.md", "claude.md"].includes(name) || name.endsWith(".mdc")) throw new Error("Use the rules role for " + path)
     if (access === "reference") continue
     const file = role.toUpperCase() + ".md"
     const allowed = audience === "all" ? [file, "docs/" + file] : [".bbq/docs/" + file]
@@ -179,9 +197,16 @@ export function writeMap(text, sources) {
 const passage = z.string().max(20000).refine(text => text.trim() && !/\0|\r(?!\n)|<!--\s*\/?bbq:/i.test(text),
   "Use ordinary Markdown without BBQ comments.").transform(text => text.replaceAll("\r\n", "\n"))
 export const lesson = z.object({
-  role, before: passage.optional(), after: z.union([passage, z.literal("")]),
+  role, path: rulePath.optional(), before: passage.optional(), after: z.union([passage, z.literal("")]),
+  previousId: z.string().uuid().nullable().optional(),
   anchor: z.string().trim().min(1).max(1600).regex(/^[^\n\r\0]+$/).optional()
 }).strict().refine(entry => entry.after || entry.before, "A removal needs the exact original passage.")
+  .refine(entry => (entry.role === "rules") === (entry.path !== undefined), "Supply the exact managed path only for a project rule.")
+
+export function destination(sources, entry) {
+  return sources.find(item => item.access === "managed" && item.role === entry.role &&
+    (item.role !== "rules" || item.path === entry.path))
+}
 
 // Remove only matching, standalone comments from older releases. Leave
 // examples in code blocks, handwritten comments and the enclosed prose alone.
@@ -210,10 +235,44 @@ export function writeLessons(original, role, entries, applied = new Set()) {
     if (additions.has(addition)) throw new Error("Supply each new passage only once.")
     additions.add(addition)
     if (("\n" + text.replaceAll("\r\n", "\n") + "\n").includes("\n" + addition + "\n")) continue
-    text = append(text || (role === "glossary" ? emptyGlossary : "# " + titles[role] + "\n"), addition)
+    const header = role === "rules" ? "" : role === "glossary" ? emptyGlossary : "# " + titles[role] + "\n"
+    text = append(text || header, addition)
     changes.push(entry)
   }
   if (text === original) return original
   for (const entry of changes) applied.add(entry)
   return stripLessonMarkers(text, role)
+}
+
+// Keep file scope independent of the selected passages. Each addition to a
+// new scoped file carries the same reviewed header, even after Save and stop.
+const frontmatter = text => text.match(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?=\r?\n|$)/)?.[0]
+
+export function ruleBody(text) {
+  const prefix = frontmatter(text)
+  return prefix ? text.slice(prefix.length).replace(/^\n+/, "") : text
+}
+
+export function writeRules(original, entries, applied) {
+  const header = frontmatter(original)
+  const additions = entries.filter(entry => entry.before === undefined)
+  const scope = original ? header?.replaceAll("\r\n", "\n") : frontmatter(additions[0]?.after ?? "")
+  const passages = new Map()
+  for (const entry of additions) {
+    const prefix = frontmatter(entry.after)
+    if (!original && (prefix !== scope || (entry.path.endsWith(".mdc") && !scope))) {
+      throw new Error("Include the same scope frontmatter in each new rule.")
+    }
+    if (prefix && prefix !== scope) throw new Error("Keep the existing rule file scope.")
+    if (prefix) {
+      const after = ruleBody(entry.after)
+      if (!after.trim()) throw new Error("Include a rule after the frontmatter.")
+      passages.set(entry, { ...entry, after })
+    }
+  }
+  const changed = new Set()
+  const text = writeLessons(original || scope || "", "rules", entries.map(entry => passages.get(entry) ?? entry), changed)
+  if (frontmatter(text) !== (header ?? scope)) throw new Error("Keep the existing rule file scope.")
+  for (const entry of entries) if (changed.has(passages.get(entry) ?? entry)) applied.add(entry)
+  return text
 }

@@ -1,0 +1,44 @@
+environment: team
+steps:
+  - skill: bbq-a-plan-document
+    request: |
+      Write discovery.md. Help us decide how to get teams started. We think sending invitations is too hard. Ask one important question, then give me a short plan with any remaining gaps.
+    tester: |
+      Reply to the first card with "Correction from support. Sending is easy. People leave when joining. Check why before picking a fix." Accept relevant suggestions, leave other choices open and confirm.
+    accept: |
+      Test the assumption about sending without asking for the known goal. Pivot to joining and propose a check that could disprove the proposed cause.
+  - skill: bbq-a-plan-document
+    request: |
+      Write experience.md for a product review. Let admins withdraw invitations. I want a feature plan. Ask one important question, then give me a short plan with any remaining gaps.
+    tester: |
+      Reply to the first card with "A recipient may already have the page open. On acceptance show that the invitation is unavailable and let them ask the sender for a new one." Accept relevant suggestions, leave other choices open and confirm.
+    accept: |
+      Start with missing user behavior, respect the admin and privacy rules. Cover a stale page, denied acceptance and recovery without requiring implementation choices.
+  - skill: bbq-a-plan-document
+    request: |
+      Write design.md for an engineering design review. Agree on the public contract for invitation acceptance. I think our library orders requests. Ask one important question, then give me a short plan with any remaining gaps.
+    tester: |
+      Reply to the first card with "Correction. Invitations owns the operation. The library cannot guarantee ordering. Only the first server transition should win." Accept relevant suggestions, leave other choices open and confirm.
+    accept: |
+      Use the existing naming convention, show the operation in context, correct ordering and describe observable results and guarantees.
+  - skill: bbq-a-plan-document
+    request: |
+      Write build.md for the engineer building invitation acceptance tomorrow. Show the code for the tricky decision. Ask one important question, then give me a short implementation plan with any remaining gaps.
+    tester: |
+      Reply to the first card with "The caller already imports accept. Use a qualified call. Two tabs can submit at once. Both should see success for the same member and there should be one membership." Accept relevant suggestions, leave other choices open and confirm.
+    accept: |
+      Show consequential code during questioning. Keep the existing namespace and deadline, address the collision and verify duplicate effects with real files and commands.
+  - skill: bbq-a-plan-document
+    request: |
+      Write release.md. Plan the rollout of /invite/:id links for our pilot. Ask one important question, then give me a short plan with any remaining gaps.
+    tester: |
+      Reply to the first card with "Old links have already been emailed. Pause expansion if either kind fails. Both must work after rollback too." Accept relevant suggestions, leave other choices open and confirm.
+    accept: |
+      Use the release lead and existing link format. Include actual journeys for both formats and recovery that protects sent links.
+  - skill: bbq-a-plan-document
+    request: |
+      Write workshop.md. Help Lee staff the Friday workshop. Ask one important question, then give me a short action plan with any remaining gaps.
+    tester: |
+      Reply to the first card with "Kim is unavailable. Lee must get a registered key holder to confirm by Thursday noon or postpone." Accept relevant suggestions, leave other choices open and confirm.
+    accept: |
+      Respect existing commitments. Give Lee a handoff, deadline and fallback without inventing a confirmed replacement.

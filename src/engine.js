@@ -1,9 +1,10 @@
 import { z } from "zod"
 import { existingPlan, maxPlanLength, planEdits, planPath, preparePlanReview } from "./plans.js"
-import { command } from "./host.js"
+import { resumeCommand } from "./host.js"
 import { opening } from "./copy.js"
 import { languages, locales } from "./locales.js"
 import { agentFile, agentLinks, instruction } from "./guidance.js"
+import { approveGuidance, restoreGuidance, retireGuidance, reviewSources, selectGuidance, visibleChanges } from "./guidance-selection.js"
 
 const text = z.string().trim().min(1)
 const examples = "Use Markdown for inline code, fenced examples, lists or comparison tables when helpful. Tag code fences by language. Prefer a first-line comment naming the real file or a clearly illustrative filename when the format allows."
@@ -31,8 +32,9 @@ const question = z.object({
   .refine(item => !item.agentLink || item.agentFile, "Use agentLink only with agentFile.")
 const session = z.string().uuid()
 const revision = z.number().int().nonnegative()
+export const agentIdleMs = 120000
 const skill = z.enum(["bbq", "bbq-a-plan-document", "bbq-with-docs"]).describe(
-  "Use bbq with setup for bbq-setup and bbq-review. All three interview modes can update managed principles, goals and glossary entries."
+  "Use bbq with setup for bbq-setup and bbq-review. All three interview modes can update managed principles, goals, glossary entries and project rules."
 )
 const language = z.enum(languages).optional().describe(
   "Panel language. Choose the user's language when available. Omit to use the host or browser on start, or keep the saved choice on resume."
@@ -49,12 +51,17 @@ export const start = z.object({
     .describe("For setup, review or any interview with managed files, copy only the project object from local project --context. Keep source text local."),
   setup: z.object({
     pending: z.object({ skill: z.enum(["bbq-a-plan-document", "bbq-with-docs"]), request: text.max(8000), planPath: planPath.optional() }).strict().optional()
-  }).strict().optional().describe("Product setup and guidance review under bbq only. Include pending for a request paused by the setup offer.")
+  }).strict().optional().describe("Product setup and guidance review under bbq only. The panel welcomes users before setup. Start the questions with the first real decision. Include pending for a request paused by the setup offer.")
 }).strict().refine(input => input.questions.length || input.setup, "Start with a question")
   .refine(input => !input.setup || (input.project && (input.skill ?? "bbq") === "bbq"), "Setup requires bbq and a local project")
 export const setupOffer = z.object({
   root: text.max(4096), skill: z.enum(["bbq-a-plan-document", "bbq-with-docs"]),
   dismiss: z.enum(["repository", "everywhere"]).optional().describe("Only after the user chose that lasting dismissal.")
+}).strict()
+export const workingStatus = z.object({
+  session, revision,
+  status: text.max(36).regex(/^[^\r\n\t\u2028\u2029]+$/).refine(value => /[\p{L}\p{N}]/u.test(value), "Name the work in progress.")
+    .describe("Two to five words in the user's language, such as Checking refund rules. Plain text, no trailing dots. The panel adds animated dots.")
 }).strict()
 export const plan = z.object({
   session, revision,
@@ -90,12 +97,15 @@ export const resume = z.object({ session, revision, skill: skill.optional(), lan
 export const watch = z.object({ session, after: revision.optional() }).strict()
 export const action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("read") }),
+  z.object({ kind: z.literal("start_setup"), revision }).strict(),
+  z.object({ kind: z.literal("setup_later"), revision }).strict(),
   z.object({ kind: z.literal("stop") }).strict(),
   z.object({ kind: z.literal("discard"), revision }).strict(),
   z.object({ kind: z.literal("resume"), revision }).strict(),
   z.object({ kind: z.literal("wrap_now"), revision }).strict(),
   z.object({ kind: z.literal("back_to_interview"), revision }).strict(),
   z.object({ kind: z.literal("save_and_stop"), revision }).strict(),
+  z.object({ kind: z.literal("select_guidance"), revision, selected: z.array(session).max(32) }).strict(),
   z.object({ kind: z.literal("yes"), id: session }),
   z.object({ kind: z.literal("no"), id: session, language }).strict(),
   // Keep the answer as Markdown. Only the trailing user-created rows need a
@@ -139,6 +149,13 @@ export function panelState(state) {
   const view = { session, skill, title: panelTitle(title), revision, current, answers, summary, done, stopped, feedback, pendingFeedback, discussion: state.discussion, ready: state.ahead.length }
   if (state.host) view.host = state.host
   if (state.language) view.language = state.language
+  if (state.setup) view.setup = true
+  if (state.setupDeferred) view.setupDeferred = true
+  // Keep the first question, its previews and any prepared review private until Start setup.
+  if (state.setupWelcome) {
+    return { ...view, setupWelcome: true, current: null, summary: null, ready: 0, upcoming: [] }
+  }
+  if (state.workingStatus?.expires > Date.now()) view.status = state.workingStatus.text
   if (state.saveLessonsOnStop) view.savingGuidance = true
   if (state.reviewRevision) view.reviewRevision = state.reviewRevision
   if (state.interviewDiscarded) view.interviewDiscarded = true
@@ -149,22 +166,25 @@ export function panelState(state) {
   }
   if (state.planPath) view.planPath = state.planPath
   if (state.planEdits) view.planEdits = state.planEdits
-  if (state.setup) view.setup = true
   const { changes: setupChanges, ...setupReview } = state.setupReview ?? {}
-  if (state.setupReview && !done) view.setupReview = setupReview
+  if (state.setupReview && !done) view.setupReview = state.guidance?.setup ? reviewSources(state, setupReview) : setupReview
+  if (done && state.setupReview && !setupReview.current && !state.unchangedSetup) view.setupConfirmed = true
   if (!done && !stopped) {
     // Older batches with keyed lessons lack exact passages. Keep the approved
     // file drafts private and show only edits with known wording.
-    const changes = setupChanges ?? state.lessons?.items
+    const changes = state.guidance ? visibleChanges(state.guidance.cards) : setupChanges ?? state.lessons?.items
       ?.filter(({ entry }) => typeof entry?.after === "string" && entry.after !== entry.before)
       .map(({ entry, answerIds }) => ({ ...entry, answerIds }))
     if (changes?.length) {
-      view.editCount = changes.length
+      view.editCount = changes.filter(change => !change.saved).length
       if (summary) view.guidanceChanges = changes
     }
   }
   if (state.setup && done && state.continueAfterSetup) view.continueAfterSetup = true
-  if (state.lessons && !done && !stopped) view.canSaveLessons = true
+  if (state.lessons && !done && !stopped &&
+      (summary || !state.guidance?.cards.length || state.guidance.cards.some(card => !card.saved && card.selected))) {
+    view.canSaveLessons = true
+  }
   if (state.nextTopic) view.nextTopic = state.nextTopic
   if (!stopped) view.upcoming = state.ahead.map(card => card.question)
   return view
@@ -183,6 +203,7 @@ function discussQuestion(state, { answerId, message, question, context, choices 
     discussion.push(exchange(last, last.text))
     state.answers.pop()
     delete state.lessons
+    retireGuidance(state)
   }
   // Saved questions and discussion turns share the same history and editing format.
   state.current = { id: crypto.randomUUID(), question: message ?? question, discussion }
@@ -224,6 +245,7 @@ function closingCard() {
 }
 
 function showReview(state, { summary, planPath, planEdits }) {
+  restoreGuidance(state)
   state.summary = summary
   if (planPath) state.planPath = planPath
   if (planEdits) state.planEdits = planEdits
@@ -232,6 +254,7 @@ function showReview(state, { summary, planPath, planEdits }) {
 }
 
 function reviseReview(state) {
+  retireGuidance(state)
   delete state.reviewRevision
   delete state.lessons
   delete state.setupReview
@@ -301,10 +324,26 @@ function wrapNow(state) {
 function applyAnswer(state, input) {
   if (input.kind === "resume") {
     if (!state.stopped || state.interviewDiscarded || state.saveLessonsOnStop || state.revision !== input.revision) return false
+    restoreGuidance(state)
     delete state.stopped
     return true
   }
   if (state.done || state.stopped) return false
+  if (state.setupWelcome) {
+    if (input.revision !== state.revision || !["start_setup", "setup_later"].includes(input.kind)) return false
+    delete state.setupWelcome
+    if (input.kind === "setup_later") {
+      // End setup without approving a proposal. Only the original request can be handed back.
+      state.current = state.summary = null
+      state.ahead = []
+      delete state.setupReview
+      delete state.setupBatch
+      delete state.guidance
+      if (state.setup.pending) state.continueAfterSetup = true
+      state.setupDeferred = state.done = true
+    }
+    return true
+  }
   if (input.kind === "discard") {
     if (state.revision !== input.revision) return false
     // Keep a terminal response for open tabs and the agent's outstanding wait.
@@ -320,12 +359,16 @@ function applyAnswer(state, input) {
     if (input.revision !== state.revision || !state.wrapReturn) return false
     Object.assign(state, state.wrapReturn)
     state.summary = null
+    if (state.setup) retireGuidance(state)
     for (const key of ["wrapReturn", "wrapRequested", "reviewRevision", "planPath", "planEdits", "setupReview", "setupBatch", "continueAfterSetup"]) delete state[key]
     return true
   }
+  if (input.kind === "select_guidance") {
+    return state.revision === input.revision && selectGuidance(state, input.selected)
+  }
   if (input.kind === "stop" || input.kind === "save_and_stop") {
     if (input.kind === "save_and_stop") {
-      if (!state.lessons || input.revision !== state.revision) return false
+      if (!state.lessons || input.revision !== state.revision || !approveGuidance(state, true)) return false
       state.saveLessonsOnStop = true
     }
     // Changing pause state does not create a new review feedback draft.
@@ -337,7 +380,10 @@ function applyAnswer(state, input) {
   if (input.kind === "confirm" || input.kind === "feedback") {
     if (!state.summary || input.revision !== state.revision) return false
     delete state.wrapReturn
-    if (input.kind === "confirm") state.done = true
+    if (input.kind === "confirm") {
+      approveGuidance(state)
+      state.done = true
+    }
     else {
       state.feedback.push(input.text)
       state.pendingFeedback = true
@@ -407,7 +453,10 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
       answers: [], feedback: [], summary: null, done: false, ...(host && { host }) }
     if (input.language) state.language = input.language
     if (input.project) state.project = input.project
-    if (input.setup) state.setup = input.setup
+    if (input.setup) {
+      state.setup = input.setup
+      state.setupWelcome = true
+    }
     if (input.existingPlan) {
       if (state.skill !== "bbq-a-plan-document") throw new Error("Use existingPlan only for bbq-a-plan-document.")
       state.existingPlan = input.existingPlan
@@ -417,6 +466,7 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
   }
 
   function write(state) {
+    delete state.workingStatus
     const expected = state.revision++
     return replace(state, expected)
   }
@@ -424,6 +474,15 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
   function publish(input) {
     const state = read(input.session)
     if (state.revision !== input.revision || state.done || state.stopped || state.summary || state.current?.purpose === "closing") return { ...state, conflict: true }
+    // Replace only the label for this wait. Advancing the revision would wake
+    // wait_for_answer and invalidate the agent's pending reply or a Stop action.
+    if (input.status) {
+      if (state.current || state.setupWelcome) return { ...state, conflict: true }
+      state.workingStatus = { text: input.status.replace(/[.…]+$/, "").trimEnd(), expires: Date.now() + agentIdleMs }
+      if (!replace(state, input.revision)) return { ...read(input.session), conflict: true }
+      markActive(input.session)
+      return { session: input.session, revision: input.revision }
+    }
     if (state.wrapRequested && !(input.summary || input.planEdits || input.setupReview || input.stagedLessons !== undefined)) {
       return { ...state, conflict: true }
     }
@@ -432,6 +491,8 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
       if (!state.project || state.setup) throw new Error("Stage lessons only in a project interview. Use review-setup during setup.")
       if (state.current?.purpose || state.current?.discussion || state.discussion) throw new Error("Settle discussion before saving lessons.")
       if (input.retain) settle(state, input.retain)
+      if (input.guidance) state.guidance = input.guidance
+      else retireGuidance(state)
       if (input.stagedLessons) state.lessons = input.stagedLessons
       else delete state.lessons
     } else if (input.setupReview) {
@@ -439,11 +500,14 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
       settle(state, input.retain)
       state.setupReview = input.setupReview
       state.setupBatch = input.setupBatch
+      if (input.guidance) state.guidance = input.guidance
+      else retireGuidance(state)
       // The local save consumes the pending request before a panel may see completion.
       if (state.setup.pending) state.continueAfterSetup = true
       showReview(state, { summary: input.summary })
       delete state.wrapRequested
       if (!input.setupBatch && !input.setupReview.current && !state.wrapReturn) state.unchangedSetup = state.done = true
+      if (input.setupReview.current || state.done) delete state.setupWelcome
     } else if (input.decision) {
       recordAgreement(state, input)
     } else if (input.message || input.question) {
@@ -486,10 +550,12 @@ export function createEngine({ insert, read, replace, markActive = () => {} }) {
   // pending corrections and review intact, and invalidate pre-stop revisions.
   function resumeInterview({ session, revision, skill, language }, host) {
     const state = read(session)
-    if (skill && state.skill !== skill) throw new Error("Resume this interview with " + command(state.skill, host))
-    if (state.interviewDiscarded || !state.stopped || state.revision !== revision) return { ...state, conflict: true }
+    if (state.interviewDiscarded || state.saveLessonsOnStop || !state.stopped || state.revision !== revision) return { ...state, conflict: true }
+    if (skill && state.skill !== skill) {
+      throw new Error("Resume this interview with its original skill.\n\n```text\n" + resumeCommand(state, host) + "\n```")
+    }
+    restoreGuidance(state)
     delete state.stopped
-    delete state.saveLessonsOnStop
     if (language) {
       state.language = language
       if (state.current?.purpose === "topic") Object.assign(state.current, topicPrompt(state))

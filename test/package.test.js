@@ -55,6 +55,14 @@ test("the archive installs private skills offline and updates after npx cache re
     "plugin/skills/interview/SKILL.md", ...publicSkills.map(name => "skills/" + name + "/SKILL.md")
   ].sort())
   for (const name of publicSkills) assert.ok(files.includes("skills/" + name + "/agents/openai.yaml"))
+  for (const mode of ["discovery","feature","design","implementation","release","action"]) {
+    const path = "plugin/skills/interview/modes/" + mode + ".md"
+    assert.ok(files.includes(path),path)
+    assert.ok(readFileSync("plugin/skills/interview/SKILL.md","utf8").includes("(modes/" + mode + ".md)"))
+    const guide = readFileSync(path,"utf8")
+    assert.match(guide,/- Finish when /)
+    assert.match(guide,/## Evidence\n\n.*https:\/\/github\.com\//)
+  }
   assert.equal(pack.version,pkg.version)
   const preload = join(home,"offline.mjs")
   writeFileSync(preload, `
@@ -146,6 +154,7 @@ test("the archive installs private skills offline and updates after npx cache re
   try {
     assert.deepEqual(client.getServerVersion(),{name:"bbq",version:pkg.version})
     assert.ok(client.getInstructions().includes("BBQ.md"))
+    assert.match(client.getInstructions(), /resume command alone in a fenced code block/)
     const {tools} = await client.listTools()
     assert.ok(tools.some(tool=>tool.name==="setup_offer"))
     assert.ok(!tools.some(tool=>["save-setup","save-lessons","project","stage-lessons"].includes(tool.name)))

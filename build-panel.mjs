@@ -17,7 +17,7 @@ export async function buildPanel() {
   const browser = await build({
     entryPoints: ["src/panel.js"], bundle: true, minify: true, plugins,
     banner: { js: "/* " + licenses.join("\n") + " */" },
-    write: false, loader: { ".woff2": "dataurl" }, target: "es2022", outfile: "panel.js"
+    write: false, loader: { ".woff2": "dataurl", ".webp": "dataurl" }, target: "es2022", outfile: "panel.js"
   })
   const html = await readFile("src/panel.html", "utf8")
   return html.replace("/*styles*/", () => browser.outputFiles.find(file => file.path.endsWith(".css")).text)

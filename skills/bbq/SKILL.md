@@ -1,6 +1,6 @@
 ---
 name: bbq
-description: Stress-test an idea or decision in BBQ. Use bbq setup in chat to teach agents the project's principles, goals and terminology, bbq review to see current guidance, or bbq update to update the package.
+description: Stress-test an idea or decision in BBQ. Use bbq setup in chat to teach agents the project's principles, goals, terminology and rules, bbq review to see current guidance, or bbq update to update the package.
 allowed-tools: mcp__bbq__*
 ---
 
@@ -14,6 +14,6 @@ A bare `setup` argument starts [product setup](../../plugin/skills/interview/pro
 
 Before drafting questions or calling `start_interview`, [read the glossary and research the topic](../../plugin/skills/interview/product.md#before-the-first-question). Run `project --context` even without `BBQ.md`. Refresh on resume. Use the team's terms and start with the first decision the evidence leaves open.
 
-Never prompt for setup or carry out the plan. If the project has managed sources, pass `project` to `start_interview` and follow the product workflow to stage agreed changes to principles, goals and definitions after each round. Leave every other file untouched.
+Never prompt for setup or carry out the plan. If the project has managed sources, pass `project` to `start_interview` and follow the product workflow to stage agreed changes to principles, goals, definitions and project rules after each round. Leave every other file untouched.
 
-After confirmation, summarize the decisions, trade-offs and unresolved questions. Deliver any staged guidance with `save-lessons SESSION_ID` and report changed paths. If `interviewDiscarded` is true, end without saving or offering to resume. On `stopped`, save only when `saveLessonsOnStop` is true. Give the user `bbq resume SESSION_ID` with the saved ID and the host’s skill syntax. Use the plain skill name if the syntax is unknown.
+After confirmation, summarize the decisions, trade-offs and unresolved questions. Deliver any staged guidance with `save-lessons SESSION_ID` and report changed paths. If `interviewDiscarded` is true, end without saving or offering to resume. On `stopped`, save only when `saveLessonsOnStop` is true. Give the [resume command](../../plugin/skills/interview/SKILL.md#stop-and-resume) for `bbq` alone in a fenced code block.

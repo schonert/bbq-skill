@@ -25,6 +25,8 @@ Use `$a2a growth` to see how guidance evolves across sessions. Use `$a2a list` t
 | `setup-dismiss` | Defer setup once and then dismiss it across both docs and plan requests |
 | `docs` | Define a term and refine both the pickup principle and the collection goal |
 | `plan` | Update both rules for closures and keep a later sign move out of guidance |
+| `planning` | Check the first question and the revised plan for each of the six planning modes |
+| `project-rules` | Select one of two destinations and check whether a fresh interviewer uses only the lasting convention |
 | `growth` | Run setup, docs and plan in order in one initially empty project |
 | `learn-default` | Correct a standing policy and apply it at a different branch |
 | `learn-exception` | Keep a Saturday exception local while learning a better goal |
@@ -50,6 +52,8 @@ Choose the closest [environment](../../../test/spec/environments) when the task 
 | `context-no-principles` | Market research, handwritten goals and a checkout plan. No map or principles. |
 | `managed` | A library with shared principles and BBQ-only goals. Use for review or changing a saved lesson. |
 | `workshop` | A studio with an immediate seat-release policy, an imperfect measure and unapproved proposals in the desk notes. |
+| `team` | A browser invitation pilot, a small working module and a workshop commitment. |
+| `access` | Two managed rule files, a read-only rule and an existing download permission. |
 
 Add a case by placing its starting files directly under `test/spec/environments/<name>/`. Nested directories and hidden files are copied. Links are rejected and `.gitkeep` is omitted. Use fictional data. Keep test instructions outside the project.
 

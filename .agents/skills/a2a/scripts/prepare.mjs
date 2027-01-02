@@ -31,7 +31,8 @@ function stageBuild(build, selected) {
   for (const path of ["skills", "plugin/skills", "plugin/plugin.json"]) copy(path)
   if (!selected) {
     for (const path of ["build.mjs", "build-panel.mjs", "upstream.mjs", "release.mjs", "package.json",
-      "package-lock.json", "src", "plugin/assets/Matt-Pocock-skills-LICENSE.txt"]) copy(path)
+      "package-lock.json", "src", "site/cover-day.webp", "site/cover-night.webp",
+      "plugin/assets/Matt-Pocock-skills-LICENSE.txt"]) copy(path)
     const modules = join(build, "node_modules")
     symlinkSync(join(repo, "node_modules"), modules, "dir")
     execFileSync(process.execPath, ["build.mjs"], { cwd: build, stdio: ["ignore", "ignore", "inherit"] })

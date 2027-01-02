@@ -165,7 +165,7 @@ test("only plan interviews with a named original can update an existing plan", t
   for (const skill of ["bbq", "bbq-with-docs"]) {
     assert.throws(() => store.create({...options,skill,existingPlan}), /only for bbq-a-plan-document/)
   }
-  for (const path of ["../out.md", "/tmp/file.md", "payment.js"]) {
+  for (const path of ["../out.md", "/tmp/file.md", "payment.js", ".cursor/rules/test.mdc"]) {
     assert.throws(() => start.parse({...options,existingPlan:{path,markdown:original}}))
   }
   const { session, current } = store.create(options)

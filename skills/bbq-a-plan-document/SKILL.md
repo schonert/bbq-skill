@@ -1,6 +1,6 @@
 ---
 name: bbq-a-plan-document
-description: Interview the user in BBQ to create a Markdown plan or revise an existing plan in place. Use for implementation plans, non-software action plans, changes to a plan file, or resuming a BBQ plan interview.
+description: Interview the user in BBQ to create or revise a Markdown plan. Use for discovery, feature, technical design, implementation, rollout or non-software plans and resuming a BBQ plan interview.
 allowed-tools: mcp__bbq__*
 ---
 
@@ -10,7 +10,9 @@ Follow the [panel instructions](../../plugin/skills/interview/SKILL.md) with `sk
 
 Before drafting questions or calling `start_interview`, follow the [product workflow](../../plugin/skills/interview/product.md) for the setup offer and [read the glossary and research the topic](../../plugin/skills/interview/product.md#before-the-first-question). Run `project --context` even without `BBQ.md`. Refresh on resume.
 
-Stage agreed changes to managed principles, goals and glossary entries after each round. The primary deliverable is **one Markdown plan** that someone can follow without the interview. Leave project files untouched until confirmation except for explicitly requested lesson delivery on Stop. Do not implement it, create tickets or write separate decision records.
+Stage agreed changes to managed principles, goals, glossary entries and project rules after each round. The primary deliverable is **one Markdown plan** that someone can follow without the interview. Leave project files untouched until confirmation except for explicitly requested lesson delivery on Stop. Do not implement it, create tickets or write separate decision records.
+
+Before choosing questions, [choose the planning mode](../../plugin/skills/interview/SKILL.md#choose-the-planning-mode) and read the matching guide. Use the preceding conversation and the intended reader’s next step to set the depth. For a feature about technical planning, stay with the experience. For technical design and implementation, work through naming, namespaces and consequential code on the cards. Revisit the guide as the purpose changes.
 
 ## Start from the right file
 
@@ -22,7 +24,7 @@ On resume, use the saved `existingPlan` and latest answers. Compare the current 
 
 ## Find the decisions that change the work
 
-Start with the user's goal and available evidence. Inspect relevant project instructions, existing plans and source materials. For development, trace the current behavior from its entry point through the affected modules, data, integrations and tests. Look up facts as branches open. Ask about intent, priorities and trade-offs the evidence cannot settle.
+Start with the user's goal and available evidence. Inspect relevant project rules, existing plans and source materials. For technical work, trace a nearby example through the affected modules, data, integrations and tests. Look up facts as branches open. State important assumptions when evidence is unavailable. Use settled conventions directly and ask about choices the evidence leaves open.
 
 Work through the following areas as they become relevant. Skip areas that don't apply. Ask one decision per card, with a specific recommendation and its most important consequence. Use a short code example, list or comparison table in `context` when it makes a decision easier to answer. Use synthetic data and keep credentials out of the panel and file.
 
@@ -35,14 +37,14 @@ In the interview and the saved plan, tag code fences with the language. Prefer a
 
 Track exclusions as you ask. After each answer and on resume, read the saved replies, including accepted “No” recommendations, checklist notes and discussion qualifiers. Carry explicit restrictions into subsequent questions and remove follow-ups that would violate them. If a boundary is ambiguous, ask a concrete question such as “May checkout switch providers after a timeout?” Clarify exceptions or duration when they matter. “Leave mobile out of this pilot” applies only to the pilot. An unchecked option, skip or discarded suggestion establishes no prohibition.
 
-Before review, walk the proposed steps in order. Where two reasonable implementers might choose different behavior, check the project evidence and the latest answers, corrections and feedback. Ask about any consequential choice still missing or contradictory. Respect skips.
+Before review, read the plan as someone who missed the interview. Can they take the intended next step, explain what changed and see what is still open? Walk the steps in order against the applicable guides. Check the evidence, answers, corrections and feedback before asking about a consequential gap. Respect skips and identify the affected step and how to unblock it. A feature review can leave engineering choices open.
 
 ## Write the Decisions section
 
 Every new plan must include `## Decisions` before the steps. Use **one independent decision per single-line Markdown bullet** starting with `- `. Preserve unchanged decisions byte for byte, including order, punctuation, whitespace and formatting. Edit a changed decision in place and append new ones to their group. Only remove a decision when the user's change retires it. Use short labels or `###` subheadings to distinguish these groups.
 
 - **Confirmed.** Capture each consequential choice from the user's instructions and current answers, including its scope, exceptions and reason when known. Keep project facts and proposed implementation details distinct from user decisions.
-- **Ruled out.** Give each explicit exclusion its own bullet. State what must not happen, under what conditions and why when known. Preserve temporary limits and exceptions. Include a check that would catch a violation in the relevant implementation step. Omit this group if the user ruled nothing out.
+- **Ruled out.** Give each explicit exclusion its own bullet. Name the prohibited action directly so the heading cannot reverse a negative sentence. Include the conditions and reason when known. Preserve temporary limits and exceptions. Include a check that would catch a violation in the relevant implementation step. Omit this group if the user ruled nothing out.
 - **Open.** State each unresolved or skipped question, what it blocks and how to resolve it. A recommendation, discarded answer or silence cannot settle it. If nothing is confirmed or nothing is open, say so in the corresponding group.
 
 For example, a payment plan might include these lines when the answers support them.
@@ -51,7 +53,7 @@ For example, a payment plan might include these lines when the answers support t
 ## Decisions
 
 - **Confirmed.** Keep the payment pending until the gateway confirms its status.
-- **Ruled out.** Do not switch providers after a timeout. The first charge may have succeeded.
+- **Ruled out.** Switching providers after a timeout. The first charge may have succeeded.
 - **Open.** Ask when to alert support before setting the escalation timer.
 ```
 
@@ -67,13 +69,13 @@ Call `review_interview` with those fields and the three follow-up `topics`. BBQ 
 
 1. Explain the current situation, scope, non-goals and constraints that shape the approach.
 2. Give ordered, independently verifiable steps. For each, identify prerequisites, the concrete change, an example where helpful and an observable check. Prefer a small working path through the system first. Make dependencies between steps explicit.
-3. For development, name real paths, symbols and tests. Mark new ones as proposed. Include focused, language-tagged fenced snippets for consequential logic, payloads, interfaces or tests. Match the project's conventions, label pseudocode and distinguish verified APIs from proposals. Give relevant commands from the project and expected results, including failure cases. Never claim planned checks ran.
+3. Match the examples and checks to the requested depth. For a feature review, give observable behavior and exceptions. For technical design, show consequential contracts and guarantees. For implementation, name real paths, symbols and tests. Mark new ones as proposed. Include focused, language-tagged fenced snippets for consequential logic, payloads, interfaces or tests. Match the project's conventions, label pseudocode and distinguish verified APIs from proposals. Give relevant commands from the project and expected results, including failure cases. Never claim planned checks ran.
 4. For other work, use the relevant materials, people, examples, milestones and completion criteria. Include rollout, fallback and remaining risks or blockers when they matter.
 
 Check every consequential answer against Decisions and every step, snippet and test against that section. For example, test that the second gateway receives zero calls after a timeout if fallback was ruled out. Remove superseded restrictions and any implicit answers to open questions. Make sure each acceptance criterion has a way to verify it. On edits or another round, revise Decisions and all affected parts before submitting the next review. If you resume with `planDraft`, reconcile that earlier draft with the latest answers and feedback. It is still unconfirmed.
 
 ## Deliver the confirmed plan
 
-Only `done: true` authorizes writing the plan. **Wrap up** opens the preview. If `interviewDiscarded` is true, end without saving or offering to resume. On `stopped`, deliver only the staged lessons if `saveLessonsOnStop` is true and give `bbq-a-plan-document resume SESSION_ID` in the host’s syntax with the actual ID.
+Only `done: true` authorizes writing the plan. **Wrap up** opens the preview. If `interviewDiscarded` is true, end without saving or offering to resume. On `stopped`, deliver only the staged lessons if `saveLessonsOnStop` is true and give the [resume command](../../plugin/skills/interview/SKILL.md#stop-and-resume) for `bbq-a-plan-document` alone in a fenced code block.
 
 After confirmation, verify the workspace and reviewed path. Run `"$BBQ_CLI" save-plan SESSION_ID` from the original working directory using the [CLI conventions](../../plugin/skills/interview/SKILL.md#local-fallback). Only if the CLI is unavailable, use the host's file tools. Create a new file at an unused path, or apply the confirmed edits to the exact original after verifying it still matches. Never bypass a refused save. If blocked, report why and preserve the reviewed changes for recovery. Verify the saved file against the preview, then deliver any staged product lessons. Check the diff for unrelated edits. Link the plan and flag open blockers or unsaved lessons. Stop there.

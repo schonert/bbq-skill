@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.24.0
+
+- [Planning interviews](docs/plans/technical-planning.md) adapt to six kinds of plans. Technical interviews work through names, namespaces and code examples while you can still change the decision.
+- Choose which project rule files BBQ may maintain during setup or review. Approve changes separately for each file, including Cursor and Claude rules and `AGENTS.md`.
+- During longer waits, the agent can replace **Thinking** with a short update such as **Reading checkout tests**. Updates appear in place and stay out of your answer history.
+- Resume commands now appear in their own code blocks in chat and in the panel. You can also copy the command from the paused interview notice.
+- **Welcome to BBQ** explains how to save team decisions for future chats. Extra space separates the steps from **Start setup** and **Set up later**.
+- **Confirm setup** asks the host to close the panel right away. If the tab stays open, it shows a confirmation while your original request continues in chat.
+- [Choose which guidance changes to save](docs/plans/select-guidance-changes.md) under each decision or finding in the final review. Hover or focus to reveal a checkbox. Unchecked cards keep their background in grayscale at 35% opacity. Resume after **Save guidance and stop** to review the remaining changes alongside the saved ones.
+- Added A2A scenarios for all six planning modes and for checking whether a new conversation uses a saved project rule.
+
 ## 0.23.0
 
 - **Stop** shows what BBQ has autosaved. Choose **Wrap up** to review your answers early, **Continue later** to keep your place and copy a resume command, or **Stop and discard** to delete the interview after confirmation. Files already written stay in place.

@@ -9,7 +9,7 @@ description: Present Matt Pocock’s grilling interviews in the BBQ panel. Use d
 
 Read and follow the [product guidance workflow](./product.md) alongside these instructions. **Before drafting any questions or calling `start_interview`, read the glossary and research the topic.** Follow [Before the first question](./product.md#before-the-first-question) after the release check, even for plain `bbq` and projects without `BBQ.md`. Refresh that research on resume.
 
-Apply the workflow's setup offer rules before a new project plan or docs interview. Use `skill: "bbq"` for both `bbq-setup` and `bbq-review`, including the chat forms `bbq setup` and `bbq review`. Ordinary `bbq` never prompts for setup. All three interview modes update managed principles, goals and glossary definitions.
+Apply the workflow's setup offer rules before a new project plan or docs interview. Use `skill: "bbq"` for both `bbq-setup` and `bbq-review`, including the chat forms `bbq setup` and `bbq review`. Ordinary `bbq` never prompts for setup. All three interview modes update managed principles, goals, glossary definitions and project rules.
 
 For a **new interview** in any mode, call `get_release_check` with `{}` before preparing questions or calling `start_interview`. An accepted setup offer and the original request share one check. Use the [CLI fallback](#local-fallback) for a shell-only harness. Ignore `releaseCheck` on the later `start_interview` result. Skip checks when disabled, unavailable or offline.
 
@@ -42,10 +42,39 @@ After an update, tell the user to restart the BBQ server and open a new conversa
 Before preparing questions or resuming, read and follow the linked originals from Matt Pocock’s skills. Resolve links from this file’s real directory. For direct panel invocations, default to `bbq`. Choose `bbq-a-plan-document` for a plan file and `bbq-with-docs` for a glossary or decision records.
 
 - All modes require [grilling](../../dist/mattpocock/grilling.md). Follow the product workflow for managed files. Plain `bbq` leaves all other files untouched.
-- For `bbq-a-plan-document`, ground the interview in the available project materials and follow the [plan review instructions](#write-the-review). Only confirmation authorizes a plan save.
+- For `bbq-a-plan-document`, use the [planning mode](#choose-the-planning-mode) that fits the request, ground the interview in the available project materials and follow the [plan review instructions](#write-the-review). Only confirmation authorizes a plan save.
 - For `bbq-with-docs`, also read [domain-modeling](../../dist/mattpocock/domain-modeling.md). Resolve its format guides from that same directory. For a managed glossary, stage each settled definition through the product workflow instead of editing the file inline. Respect read-only sources. When no glossary is mapped, follow the docs skill for the requested glossary. Get approval in the panel before writing, replacing or deleting each decision record. Pause edits during discussions and on Stop.
 
 Use these private files even if the host offers skills with the same names. If a required file is missing, stop before starting or resuming. Name the missing file and advise rerunning BBQ setup for that harness, or `npm ci` and `npm run bundle` for a development checkout.
+
+## Choose the planning mode
+
+Apply this section to `bbq-a-plan-document` only.
+
+Read the preceding conversation, the request and the project evidence together. Identify what the reader will do with the plan. A feature plan about technical planning should settle the experience. An explicit technical request calls for engineering decisions right away, even if the team ships tomorrow. Never require a separate feature plan first.
+
+If the purpose remains unclear, ask on a card “What should your team be able to do after reading this plan?” If only depth is unclear, give an example on a card and invite correction. “I’d work through names and interfaces so both teams can agree on the handoff. Would seeing the code for the tricky parts help too?” Skip both when the context answers them.
+
+Before drafting questions, read the guide that fits the main purpose. On resume, corrections or a new topic, check that it still fits. Borrow from another guide for a specific decision, such as a public contract in a feature plan. Use judgment about which examples apply. Keep one plan and avoid a fixed question sequence.
+
+- [Discovery and strategy](modes/discovery.md) helps someone choose a direction or test an assumption.
+- [Feature behavior and user experience](modes/feature.md) helps someone judge what people can see and do.
+- [Technical design and architecture](modes/design.md) helps engineers agree on responsibilities, interfaces and guarantees.
+- [Implementation](modes/implementation.md) helps someone make and verify a change in this project.
+- [Release and rollout](modes/release.md) helps someone decide when to proceed, pause or recover.
+- [Non-software action plans](modes/action.md) help people coordinate commitments and respond to obstacles.
+
+Use delivery pressure to prioritize risks like compatibility. Never infer urgency or depth from fast answers. Keep the agreed scope, preparation and checks intact. Ask before adding, cutting or deferring work.
+
+For design and implementation, work through naming, namespaces and the caller's contract. When code would help decide, show a focused example in the card's `context` **while the choice is open**. Distinguish the existing call from the proposal. Explain what each implies, recommend one and ask about its consequence. For example, if creation can succeed before delivery, which promise should the caller rely on?
+
+```ts
+// example-invitations.ts (illustrative alternatives)
+await invitations.create(address)
+await invitations.send(address)
+```
+
+Follow the answer into the relevant behavior, failure cases and checks. Carry the chosen names through later cards, examples and the plan. After a correction replace inconsistent assumptions and recheck dependent decisions. When borrowing from earlier plans, distinguish accepted choices from proposals and open questions. An example in one plan cannot settle an open choice in another. Let the person explore a detail, then return to the purpose they set.
 
 ## Custom interview instructions
 
@@ -104,7 +133,7 @@ On phones, the panel shows only the current card. On desktop, the panel also sho
 - For an existing plan, read the file and start a change interview. Ask what should change if unspecified. Focus on the affected decisions and consequences. Preserve unrelated decisions and explicit exclusions. With a local shell, start via `"$BBQ_CLI" start_interview --plan "relative/path.md"` in the project using the normal startup JSON on stdin and the [CLI conventions](#local-fallback). This captures an exact snapshot. Without shell access, supply `existingPlan` containing the relative `path` and exact `markdown` to the MCP `start_interview` tool. Use the resulting session for all subsequent panel calls.
 - Set `language` to the available panel code that matches the user’s requested language or the language of the conversation. Use the codes in the tool’s `language` enum. If you can’t see the schema, call `list_languages` with `{}`. For example, use `da` for Danish. If there’s no match, omit `language` and keep writing the interview in the user’s language.
 - Once the [startup checks](#session-startup) and topic research are complete, open on the first unresolved decision. Include only follow-ups you have checked. Research later branches as they become relevant.
-- On an explicit resume request, recover the session ID from the request or the current conversation. Read it with `wait_for_answer` using just `session`. If `interviewDiscarded` is true, explain that the interview was discarded and finish. If the saved `skill` differs from the invocation, leave the session alone and give the correct resume command. If stopped, call `resume_interview` with `skill`, `session` and the saved `revision`. Continue from the current question, pending answer or review.
+- On an explicit resume request, recover the session ID from the request or the current conversation. Read it with `wait_for_answer` using just `session`. If `interviewDiscarded` is true, explain that the interview was discarded and finish. If the saved `skill` differs from the invocation, leave the session alone and give the correct resume command. If `saveLessonsOnStop` is still true, finish the approved save and read the session again. If stopped, call `resume_interview` with `skill`, `session` and the saved `revision`. Continue from the current question, pending answer or review.
 - Omit `language` on resume to keep the saved choice unless the user asks for a different available panel language.
 - For a new or resumed interview, call `show_interview` once with the returned `session`. For a new guidance review, [prepare the current guidance](./product.md#review-current-guidance) first and always show it. For setup with no questions, run the [setup review](./product.md#set-up-the-project) first and skip opening a panel if nothing changed. Go straight to the [local fallback](#local-fallback) if the host lacks MCP Apps support or the user requests a browser link. Also use it if the panel doesn't connect. Never answer through a browser automation tool.
 
@@ -115,11 +144,25 @@ On phones, the panel shows only the current card. On desktop, the panel also sho
 - Call `wait_for_answer` after opening the panel. If the host can resume your turn when a background command finishes and the local CLI is available, use `"$BBQ_CLI" watch SESSION_ID REVISION` for later waits. Otherwise, keep calling `wait_for_answer` as described in [Keep the queue relevant](#keep-the-queue-relevant).
 - When using `watch`, start one background command with the latest revision after each plan, discussion or review and end your turn. It returns the new state on an answer, stop or confirmation, or `unopened` if nobody opens the panel within ten minutes. If the user accepts several recommendations in a row and the remaining questions still apply, watch from the new revision without republishing them. Stop the watch when the interview ends.
 
+### Show progress during longer work
+
+When the panel is waiting for you and research or drafting will take time, call `update_status` with `session`, the latest `revision` and a short `status`. Use two to five words in the user's language, up to 36 characters. Name the work in progress, such as “Reading checkout tests” or “Comparing refund rules”. Leave out Markdown, trailing dots and private reasoning.
+
+Skip quick replies. Update only when the work changes or you have real progress to report, usually at least ten seconds apart. Never invent progress or delay a reply to show a label. The status replaces the waiting text and leaves the revision unchanged. Continue with the usual reply using that revision. On a conflict, follow the returned state. Skip updates if the tool is unavailable.
+
 ## Stop and resume
 
 Check every response, including conflicts. If `interviewDiscarded: true`, end immediately. Leave files already written in place. Do not save anything, keep waiting or offer a resume command.
 
-On `stopped: true`, pause planning, editing and waiting. Only if `saveLessonsOnStop` is true, deliver the staged lessons as specified in the product workflow. **Continue later** saves the user's place and leaves the review unconfirmed. Give `bbq resume SESSION_ID`, `bbq-a-plan-document resume SESSION_ID` or `bbq-with-docs resume SESSION_ID` matching the saved skill, with the actual ID. The fallback server expires on its own. Never resume automatically. The initial read on an explicit resume request follows the instructions above.
+On `stopped: true`, pause planning, editing and waiting. Only if `saveLessonsOnStop` is true, deliver the staged lessons as specified in the product workflow. **Continue later** saves the user's place and leaves the review unconfirmed. Give the user the resume command. The fallback server expires on its own. Never resume automatically. The initial read on an explicit resume request follows the instructions above.
+
+Whenever you give a resume command, put it alone on one line in a fenced code block so the user can copy it. Keep explanations outside the block. This also applies after a disconnect, when correcting the skill or when the panel cannot open.
+
+Use the host’s syntax for the saved skill (`bbq` for setup and guidance reviews, `bbq-a-plan-document` for plans and `bbq-with-docs` for docs). Replace `SESSION_ID` with the actual session ID. For example, an ordinary interview uses this form.
+
+```text
+bbq resume SESSION_ID
+```
 
 ## Talk through an open decision
 
@@ -152,7 +195,7 @@ If the user is exploring an idea, challenges the premise or asks to talk it thro
 2. To change the path, call `plan_questions` with `session`, the latest `revision` and `questions`. If `current` exists, send only the conditional path (empty clears it). If null, send the new current question first, then its conditional path. The whole prepared path is replaced. Do not republish an identical plan.
 3. Call `wait_for_answer` with `session` and `after` set to the last revision. Wait inside the tool. Repeat on `unchanged`. On `unopened` use the browser fallback. Continue waiting between answers without requiring a chat reply. Respect an explicit pause or stop. On `disconnected` the panel has been absent for five minutes. Leave the interview saved and give the matching resume command. On a conflict, work from the returned state immediately. Never replay a stale plan.
 4. Read **all** new answers, even when the user accepts several recommendations in a row. Recheck the remaining path, add newly relevant follow-ups and remove or rewrite obsolete ones. A refusal, Other, Skip or a correction suspends the path. Review `discarded` before sending a fresh plan. A skip leaves a decision unsettled. Revisit it when useful or call it out in the final review. Ask clarifications through the panel. When earlier decisions change, inspect `reconsider` and include in `retain` only the IDs of later answers that still apply. Reopen dependent questions. Acknowledge and reconcile any `feedback` added to a review.
-5. Keep the next step available first. In every managed interview, stage durable changes to principles, goals and definitions as answers settle. Recheck all three after each round, including after **Keep going**, before calling `review_interview`. Use the product workflow's `stage-lessons` to retain verified answers and stage revised passages together after a correction. For `bbq-with-docs` only, reconcile any other documentation after corrections and preserve unrelated work.
+5. Keep the next step available first. In every managed interview, stage durable changes to principles, goals, definitions and project rules as answers settle. Recheck each category after each round, including after **Keep going**, before calling `review_interview`. Use the product workflow's `stage-lessons` to retain verified answers and stage revised passages together after a correction. For `bbq-with-docs` only, reconcile any other documentation after corrections and preserve unrelated work.
 6. When no relevant questions or discussions remain and `current` is null, call `review_interview` with `session`, `revision`, `topics`, any `retain` IDs and the [review content](#write-the-review). For BBQ with Docs, request individual record approvals first. The panel adds its own closing card before showing the review. Never ask whether to finish as a numbered question.
 
 ## Wrap up or keep going
@@ -164,18 +207,19 @@ If `wrapRequested: true`, the user chose **Wrap up** early. Stop asking question
 - Wait while `current.purpose` is `"closing"` or `"topic"`, including after resume. **Keep going** opens a discussion with those suggestions and a reply field. **Back** returns to the closing card. The panel handles both steps automatically.
 - When `nextTopic` appears, check the relevant definitions and evidence for the new topic, then start another round in this session. Call `plan_questions` with the first relevant question or `discuss_question` to answer a question or clarify the direction. Never treat a topic as a decision, agreement or documentation approval. When the round ends, prepare a fresh summary and three follow-ups that extend the branch just explored.
 - **Wrap up** opens the prepared review. Wait for edits, feedback or **Confirm decisions** (**Confirm plan** for a new file, **Confirm update** for an existing file). After corrections, a revised review opens directly. Only `done: true` confirms the review. Complete the selected skill’s delivery instructions, briefly report the outcome and stop.
+- If the summary stays open while the user changes guidance selections, wait again from the latest revision. Leave the decisions, plan, documentation approvals and review intact. The user can confirm with every guidance change unchecked.
 
 ## Write the review
 
-For product setup and guidance review, use the product workflow’s local `review-setup` in place of the usual closing card, topics and summary. In all other interviews, deliver the primary work and save staged lessons with `save-lessons SESSION_ID` after confirmation.
+For product setup and guidance review, use the product workflow’s local `review-setup` in place of the usual closing card, topics and summary. In all other interviews, deliver the primary work first, then save checked lessons with `save-lessons SESSION_ID` after confirmation.
 
 For `bbq-a-plan-document`, review the complete proposed plan.
 
 - For a new file, send the full Markdown in `summary` and an unused relative `.md` destination in `planPath`. Follow the project’s convention or use `docs/plans/<topic>.md` in a project and `<topic>-plan.md` elsewhere.
 - For an existing file, keep `planPath` equal to `existingPlan.path` and send `planEdits` instead of `summary`. Each edit replaces a unique literal `before` passage in the original with `after`. Keep edits focused and non-overlapping. To insert, repeat a unique anchor in `after` with the new text. Use an empty `after` to remove a passage. Keep unchanged decisions byte for byte in their original order. Resubmit the full set of edits against the original on every revision. BBQ builds the updated file for review.
 - Include `## Decisions` before the steps. Use `## Beslutninger` in Danish or append ` (Decisions)` to a heading in another language. Use only single-line Markdown bullets starting with `- ` and optional subheadings. Give each confirmed choice, explicit exclusion and open question its own bullet. Keep unchanged bullets in place across revisions.
-- Distinguish **Confirmed**, **Ruled out** and **Open**. Preserve reasons, exceptions and time limits. Identify what each open question blocks and how to resolve it. In the introduction, instruct the implementing agent to honor choices and exclusions, verify conflicts and ask about missing decisions before proceeding with affected work.
-- Capture scope, ordered steps, examples and verification. Include checks for prohibited outcomes. For software, include real paths and symbols, proposed snippets, project-specific test commands and rollout details as applicable. Reconcile Decisions, steps, examples and checks with the latest answers and corrections on every revision.
+- Distinguish **Confirmed**, **Ruled out** and **Open**. Under **Ruled out**, name the forbidden action directly to avoid a double negative. Preserve reasons, exceptions and time limits. Identify what each open question blocks and how to resolve it. In the introduction, instruct the implementing agent to honor choices and exclusions, verify conflicts and ask about missing decisions before proceeding with affected work.
+- Capture scope, ordered steps, examples and verification. Include checks for prohibited outcomes. Match depth to the intended reader. Leave engineering decisions open in a feature plan unless they affect the agreed experience. For technical work, include real paths and symbols, proposed snippets, project-specific test commands and rollout details as applicable. Check that a reader who missed the interview can take the intended next step without guessing. Reconcile Decisions, steps, examples and checks with the latest answers and corrections on every revision.
 - After confirmation only, use the [local CLI](#local-fallback) to run `"$BBQ_CLI" save-plan SESSION_ID` from the original working directory. Only if the CLI is unavailable, use the host's file tools to create the new file or apply the confirmed edits after verifying the file still matches the original snapshot. Never overwrite other changes or bypass a refused save. If the source changed, reconcile it and review again against a fresh snapshot. Verify and link the saved file. Never implement the plan.
 
 For `bbq` and `bbq-with-docs`, keep the review concise in `summary`.

@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { DatabaseSync } from "node:sqlite"
-import { openStore, start, plan, action, review, discuss, agreement, resume } from "../src/interview.js"
+import { openStore, start, plan, action, review, discuss, agreement, resume, workingStatus } from "../src/interview.js"
 import { serve } from "../src/browser.js"
 
 function setup(t) {
@@ -83,7 +83,8 @@ test("the selected skill survives replanning and Stop, and a different skill can
     assert.equal(next.skill,skill)
     const {revision} = store.interact(session,{kind:"stop"})
     const wrong = skill === "bbq" ? "bbq-with-docs" : "bbq"
-    assert.throws(() => reopened.resume({session,revision,skill:wrong}),/resume/i)
+    assert.throws(() => reopened.resume({session,revision,skill:wrong},{sign:"/"}),
+      error => error.message.endsWith("\n\n```text\n/" + skill + " resume " + session + "\n```"))
     assert.ok(store.read(session).stopped)
     assert.equal(reopened.resume({session,revision,skill}).skill,skill)
   }
@@ -523,6 +524,66 @@ test("reject empty, unbounded and forged submissions", () => {
   assert.throws(()=>action.parse({kind:"confirm"}))
 })
 
+test("short working updates reach another panel without advancing the interview or waking a wait", async t => {
+  const {store,dir} = setup(t)
+  const agent = openStore(dir)
+  t.after(() => agent.close())
+  const {session,current} = store.create(sample)
+  const read = () => store.interact(session,{kind:"read"})
+  const update = (revision,status) => agent.publish(workingStatus.parse({session,revision,status}))
+  assert.ok(update(1,"Reading the policy").conflict)
+  const answer = store.interact(session,{kind:"other",id:current.id,text:"What if I need to cancel?"})
+  const {revision} = answer
+  for (const status of ["  ","...","Reading\nanswers","a".repeat(37)]) {
+    assert.throws(() => workingStatus.parse({session,revision,status}))
+  }
+  assert.throws(() => action.parse({kind:"update_status",status:"Reading answers",revision}))
+  const waiting = agent.wait({session,after:revision},undefined,10)
+  assert.deepEqual(update(revision," Checking the policy… "),{session,revision})
+  assert.deepEqual(read(),{...answer,status:"Checking the policy"})
+  update(revision,"Comparing 2 options")
+  assert.equal(read().status,"Comparing 2 options")
+  assert.deepEqual(await waiting,{revision,unchanged:true})
+
+  const reply = agent.publish({session,revision,answerId:answer.answers[0].id,message:"Which day?"})
+  assert.equal(reply.revision,revision+1)
+  assert.deepEqual(reply.current.discussion,[{question:current.question,reply:answer.answers[0].text}])
+  assert.ok(update(revision,"Too late").conflict)
+  assert.ok(update(reply.revision,"Still too late").conflict)
+  assert.equal(read().status,undefined)
+})
+
+test("a working status expires and never follows a pause, a return from review or a discard", t => {
+  const {store} = setup(t)
+  let now = Date.now()
+  t.mock.method(Date,"now",()=>now)
+  const {session,current} = store.create(sample)
+  const act = (kind,revision) => store.interact(session,{kind,revision})
+  const update = revision => store.publish({session,revision,status:"Checking dates"})
+  const {revision} = store.interact(session,{kind:"skip",id:current.id})
+  update(revision)
+  now += 121000
+  assert.ok(act("read").idle)
+  assert.equal(act("read").status,undefined)
+  update(revision)
+  assert.equal(act("read").idle,false)
+  const pending = act("wrap_now",revision)
+  assert.equal(pending.status,undefined)
+  update(pending.revision)
+  assert.equal(act("read").status,"Checking dates")
+  const back = act("back_to_interview",pending.revision)
+  assert.equal(back.status,undefined)
+  update(back.revision)
+  const paused = act("stop")
+  assert.ok(update(paused.revision).conflict)
+  const resumed = act("resume",paused.revision)
+  assert.equal(resumed.status,undefined)
+  update(resumed.revision)
+  const discarded = act("discard",resumed.revision)
+  assert.ok(update(discarded.revision).interviewDiscarded)
+  assert.ok(!JSON.stringify(store.read(session)).includes("Checking dates"))
+})
+
 test("the first wait recognizes when the native panel hasn't opened and can reconnect", async t => {
   const {store}=setup(t)
   const {session,revision}=store.create(sample)
@@ -713,6 +774,7 @@ test("discard clears the saved interview and prevents late writes or resume from
   for (const key of ["project","existingPlan","lessons"]) assert.equal(saved[key],undefined)
   const {revision} = discarded
   assert.ok(store.resume({session,revision}).conflict)
+  assert.ok(store.resume({session,revision,skill:"bbq"}).interviewDiscarded)
   assert.ok(store.interact(session,{kind:"resume",revision}).conflict)
   assert.ok(store.interact(session,{kind:"yes",id:answer.current.id}).conflict)
   assert.ok(store.publish({session,revision,questions:[q(7)]}).conflict)
@@ -998,6 +1060,33 @@ test("setup offers are local per repository, then optional everywhere, independe
   assert.equal(existsSync(root),false)
 })
 
+test("the setup welcome gates all questions, survives refresh and never counts as an answer", async t => {
+  const {store,dir} = setup(t)
+  const project = {directory:dir,version:"initial"}
+  const {session,current,revision} = store.create(start.parse({...sample,project,setup:{}}))
+  const act = input => store.interact(session,action.parse(input))
+  const welcome = act({kind:"read"})
+  assert.ok(welcome.setupWelcome)
+  assert.equal(welcome.current,null)
+  assert.deepEqual(welcome.upcoming,[])
+  assert.equal(welcome.ready,0)
+  assert.ok(act({kind:"yes",id:current.id}).conflict)
+  assert.ok(act({kind:"setup_later",revision:revision+1}).conflict)
+  assert.deepEqual(act({kind:"read"}),welcome)
+  const first = act({kind:"start_setup",revision})
+  assert.deepEqual(first.current,current)
+  assert.equal(first.ready,5)
+  assert.deepEqual(first.answers,[])
+  assert.equal((await store.wait({session,after:revision})).revision,first.revision)
+  assert.ok(act({kind:"setup_later",revision:first.revision}).conflict)
+  const stopped = act({kind:"stop"})
+  store.resume(stopped)
+  const resumed = act({kind:"read"})
+  assert.equal(resumed.setupWelcome,undefined)
+  assert.deepEqual(resumed.current,current)
+  assert.equal(act({kind:"yes",id:current.id}).answers.length,1)
+})
+
 test("stopped setup preserves the pending request for the agent alone and requires a structured review", t => {
   const {store,dir} = setup(t)
   const project = {directory:dir,version:"initial"}
@@ -1006,6 +1095,7 @@ test("stopped setup preserves the pending request for the agent alone and requir
   assert.throws(()=>start.parse({...input,skill:pending.skill}))
   assert.throws(()=>store.create({...sample,questions:[{...q(1),agentFile:"AGENTS.md"}]}),/separately/)
   const state = store.create(start.parse(input))
+  store.interact(state.session,{kind:"start_setup",revision:state.revision})
   const stopped = store.interact(state.session,{kind:"stop"})
   assert.equal(stopped.setup,true)
   assert.equal(stopped.project,undefined)
@@ -1018,7 +1108,8 @@ test("stopped setup preserves the pending request for the agent alone and requir
 test("an early setup review leaves the pending request paused even when no files would change", t => {
   const {store,dir} = setup(t)
   const pending = { skill:"bbq-with-docs", request:"Document the pilot" }
-  const {session,current} = store.create({...sample,project:{directory:dir,version:"v1"},setup:{pending}})
+  const {session,current,revision} = store.create({...sample,project:{directory:dir,version:"v1"},setup:{pending}})
+  store.interact(session,{kind:"start_setup",revision})
   const active = store.interact(session,{kind:"yes",id:current.id})
   const request = store.interact(session,{kind:"wrap_now",revision:active.revision})
   const review = store.publish({session,revision:request.revision,summary:"No changes yet.",

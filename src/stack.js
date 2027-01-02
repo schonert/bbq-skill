@@ -306,6 +306,8 @@ export function renderStack(index, state, t, select, draw) {
     neighbor(below, index + 1, state, t, select)
   }
   position = index
+  // The welcome screen has no question toolbar or neighboring cards to animate.
+  if (paper.querySelector(".welcome")) return draw({ fade: false })
   if (single) return direction ? changePhoneQuestion(draw, direction) : draw()
   if (!play) return draw()
   if (!moving) return resizePanel(draw, height, returning)

@@ -24,3 +24,7 @@ export function identifyShell(env) {
 export function command(skill, host) {
   return (host?.sign ?? "") + skill
 }
+
+export function resumeCommand({ skill, session }, host) {
+  return command(skill, host) + " resume " + session
+}

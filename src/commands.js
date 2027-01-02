@@ -1,4 +1,4 @@
-import { start, resume, plan, discuss, agreement, review, setupOffer } from "./engine.js"
+import { start, resume, plan, discuss, agreement, review, setupOffer, workingStatus } from "./engine.js"
 
 export function interviewTools(getStore, startDescription, opened) {
   return {
@@ -11,8 +11,12 @@ export function interviewTools(getStore, startDescription, opened) {
       schema: start, run: (data, host) => opened(getStore().create(data, host))
     },
     resume_interview: {
-      description: "Resume a stopped interview only when the user asks to continue it. Supply the invoked skill and saved revision. Refresh the glossary and topic research in the original project and recheck follow-ups. Preserve the current card and answers.",
+      description: "Resume a stopped interview only when the user asks to continue it. Supply the invoked skill and saved revision. Refresh the glossary, project rules and topic research in the original project and recheck follow-ups. Preserve the current card and answers.",
       schema: resume, run: (data, host) => opened(getStore().resume(data, host))
+    },
+    update_status: {
+      description: "While the panel is waiting for your reply, briefly name work that takes time. Update only when the task changes or you have real progress. Skip quick replies. Reuse the same revision for the next update or reply. On conflict, follow the returned interview state.",
+      schema: workingStatus, run: data => getStore().publish(data)
     },
     plan_questions: {
       description: "Check the glossary and evidence for new topics. Replace prepared follow-ups after checking that each still applies if the user accepts the preceding recommendations. If current is null, include the next question first. On conflict, re-evaluate the returned state.",

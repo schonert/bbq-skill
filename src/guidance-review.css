@@ -2,9 +2,11 @@
   --principle-icon: light-dark(#006a9f, #89cdfd);
   --goal-icon: light-dark(#7748a6, #d0aff8);
   --glossary-icon: light-dark(#12685c, #89d9ca);
+  --rule-icon: light-dark(#854610, #f8c892);
   --principle-card: light-dark(#f3f6f8, var(--wash));
   --goal-card: light-dark(#f8f5f1, var(--wash));
   --glossary-card: light-dark(#eff7f4, var(--wash));
+  --rule-card: light-dark(#fcf3ea, var(--wash));
   --guidance-addition: light-dark(var(--added), #a0e1c2);
 }
 .guidance-toggle {
@@ -24,10 +26,13 @@
 .guidance-toggle:focus-visible { outline: none }
 .guidance-toggle:focus-visible .guidance-track { outline: 2px solid var(--focus); outline-offset: 3px }
 .guidance-count {
+  flex: none;
+  max-inline-size: 44%;
   margin-inline-start: auto;
   font-size: var(--small);
   color: var(--subtle);
-  white-space: nowrap;
+  text-align: end;
+  text-wrap: balance;
   font-variant-numeric: tabular-nums;
 }
 .guidance-track {
@@ -52,7 +57,8 @@
 [aria-checked=true]:dir(rtl) .guidance-track::after { transform: translateX(-12px) }
 .reviewing .guidance-toggle + .review { margin-block-start: 4px; padding-block-start: 0; border-top: none }
 @container (max-width: 21rem) {
-  .guidance-count { display: none }
+  .guidance-toggle { gap: 7px; padding-block: 4px; font-size: var(--small) }
+  .guidance-count { font-size: var(--caption) }
 }
 @media (max-width: 480px) {
   .reviewing .guidance-toggle { margin-block-start: auto }
@@ -77,6 +83,63 @@
 .guidance-card.principles { background: var(--principle-card); --accent: var(--principle-icon) }
 .guidance-card.goals { background: var(--goal-card); --accent: var(--goal-icon) }
 .guidance-card.glossary { background: var(--glossary-card); --accent: var(--glossary-icon) }
+.guidance-card.rules { background: var(--rule-card); --accent: var(--rule-icon) }
+.rule-text { white-space: pre-wrap; overflow-wrap: anywhere }
+.rule-path { display: block; margin-block-start: 4px; color: var(--accent); overflow-wrap: anywhere; font-size: var(--small) }
+.guidance-card:has(input:enabled) { cursor: pointer; -webkit-tap-highlight-color: transparent }
+.guidance-card:has(input:not(:checked)) { filter: grayscale(1); opacity: .35 }
+.guidance-card:has(input:not(:checked)) :is(ins,del) { color: var(--detail) }
+.guidance-saved {
+  grid-column: 3;
+  align-self: center;
+  color: var(--added);
+  font-size: var(--caption);
+  font-weight: 550;
+}
+.guidance-check {
+  display: grid;
+  place-items: center;
+  position: relative;
+  inline-size: 18px;
+  block-size: 18px;
+  grid-row: 1;
+  grid-column: 1;
+  margin: calc((1.5em - 18px) / 2) -1px;
+}
+.guidance-check input {
+  appearance: none;
+  margin: 0;
+  inline-size: 18px;
+  block-size: 18px;
+  border: 1.5px solid var(--detail);
+  border-radius: 5px;
+  background: var(--paper);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.guidance-check input::before { content: ""; position: absolute; inset: -11px }
+.guidance-check input:checked { background: var(--primary-fill); border-color: var(--primary-fill) }
+.guidance-check input:disabled { background: var(--added); border-color: var(--added); cursor: default }
+.guidance-check svg { position: absolute; color: var(--paper); pointer-events: none; stroke-width: 2.5 }
+.guidance-check input:not(:checked) + svg { display: none }
+.guidance-card .guidance-icon { grid-area: 1 / 1 }
+.guidance-wording { grid-area: 1 / 2; min-width: 0 }
+/* The checkbox remains focusable while the type icon occupies its slot. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  .guidance-card:has(input) .guidance-icon { visibility: hidden; pointer-events: none }
+  .guidance-card:not(:hover):not(:has(:focus-visible)) .guidance-icon svg { visibility: visible }
+  .guidance-card:not(:hover):not(:has(:focus-visible)) .guidance-check { opacity: 0 }
+}
+@media (hover: none), (pointer: coarse), (forced-colors: active) {
+  .guidance-card:has(input) { grid-template-columns: 16px minmax(0, 1fr) 24px }
+  .guidance-check { grid-column: 3; align-self: center; justify-self: center; margin: 0 }
+  .guidance-check input::before { inset: -13px }
+  .guidance-saved { grid-area: 2 / 2 }
+}
+@media (forced-colors: active) {
+  .guidance-check input { appearance: auto }
+  .guidance-check svg { display: none }
+}
 .guidance-icon {
   position: relative;
   color: var(--accent);
@@ -110,9 +173,9 @@
   color: color-mix(in srgb, var(--subtle) 90%, var(--ink));
   text-decoration-thickness: 1.25px;
 }
-.guidance-wording del:only-child { color: var(--removed) }
+.guidance-wording del:not(:has(+ ins)) { color: var(--removed) }
 .guidance-wording ins { text-decoration: none }
-.guidance-wording ins:only-child { color: var(--guidance-addition); font-weight: 450 }
+.guidance-wording ins:first-child { color: var(--guidance-addition); font-weight: 450 }
 .guidance-wording del + ins { margin-top: 2px }
 @media (pointer: coarse) {
   .guidance-card { padding-block: 12px }

@@ -38,7 +38,7 @@ export function browserRun(run, browser) {
       await page.close()
       throw new Error("Cannot open the expected local BBQ panel. Check the server.")
     }
-    await page.locator("#stop").waitFor()
+    await page.locator("#stop:visible, .welcome").waitFor()
     return snapshot()
   }
 

@@ -35,7 +35,7 @@ export function localize(locale, host, language) {
     bbqPlan: command("bbq-a-plan-document", host),
     bbqWithDocs: command("bbq-with-docs", host)
   }
-  const format = (text, skill) => text.replace(/\{(\w+)\}/g, (_, key) => key === "skill" ? skill : values[key])
+  const format = text => text.replace(/\{(\w+)\}/g, (_, key) => values[key])
   return {
     ...copy,
     agent: host?.name ?? copy.agent,
@@ -48,7 +48,8 @@ export function localize(locale, host, language) {
     },
     advisory: path => copy.advisory.replace("{path}", () => path),
     agentInstruction: path => copy.agentInstruction.replace("{path}", () => path),
-    paused: (skill, session) => format(copy.paused, command(skill, host) + " resume " + session),
+    paused: format(copy.paused),
+    setupDeferred: format(copy.setupDeferred),
     empty: format(copy.empty),
     caution: format(copy.caution),
     resend: format(copy.resend),

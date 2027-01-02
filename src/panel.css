@@ -56,7 +56,7 @@ main {
 }
 .interview { container-type: inline-size; border-radius: 20px; background: var(--paper); padding-inline: var(--pad) }
 .paper { --inset: 16px; padding-block: 20px var(--pad) }
-header, .topic, .tools, button, .navigation, .directions, #ready, .loading, form, .actions { display: flex; align-items: center }
+header, .topic, .tools, button, .navigation, .directions, #ready, form, .actions { display: flex; align-items: center }
 header {
   --tool-inset: 11px;
   min-height: 58px;
@@ -214,7 +214,7 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
 #title, .reviewing :is(.recap, .decisions) {
   mask-image: linear-gradient(transparent, black var(--fade-top, 0px), black calc(100% - var(--fade-bottom, 0px)), transparent);
 }
-#title:focus-visible { outline-offset: -2px }
+#title:focus-visible, .paper:focus-visible { outline-offset: -2px }
 .reviewing :is(.recap, .decisions):focus-visible { outline-offset: -3px }
 .reviewing .recap { margin-block-start: 0; padding-block-start: 0; color: var(--detail); font-size: .9375rem; line-height: 1.55 }
 .recap h1 { margin-block-end: 20px; color: var(--ink) }
@@ -269,8 +269,9 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
 .topics button { width: 100%; justify-content: space-between }
 .choices kbd { flex: none; font: inherit; font-size: var(--small); font-variant-numeric: tabular-nums; line-height: 1.4; min-width: 1.45em; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: 5px; text-align: center; opacity: .76 }
 .choices [aria-current]:not(:focus-visible) { outline: 1px solid var(--icon); outline-offset: 2px }
-.loading { align-items: baseline; gap: 4px; color: var(--subtle); font-weight: 450 }
-.thinking { display: inline-flex; gap: 3px }
+/* Reserve space for the dots so they follow the last word even when the label wraps. */
+.loading { padding-inline-end: 22px; text-wrap: balance; color: var(--subtle); font-weight: 450 }
+.thinking { display: inline-flex; gap: 3px; margin-inline: 4px -22px }
 .thinking span { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: think 1.2s linear infinite }
 .thinking span:nth-child(2) { animation-delay: .14s }
 .thinking span:nth-child(3) { animation-delay: .28s }
@@ -290,7 +291,7 @@ textarea::placeholder { color: var(--icon); opacity: 1 }
   .thinking span { animation: none }
 }
 #notice { flex: none; max-block-size: 35%; overflow-y: auto; border-bottom: 1px solid var(--line); padding-block: 12px; font-size: var(--small) }
-#notice button { display: inline-flex; text-decoration: underline; text-underline-offset: .15em; font-weight: 500; margin-inline-start: 8px }
+#notice .retry { display: inline-flex; text-decoration: underline; text-underline-offset: .15em; font-weight: 500; margin-inline-start: 8px }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 @media (max-height: 560px) {
   .paper { padding-top: 16px }

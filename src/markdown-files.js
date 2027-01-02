@@ -1,11 +1,11 @@
 import { closeSync, fchmodSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { planPath } from "./plans.js"
+import { markdownPath } from "./plans.js"
 
 // Only called by the local CLI. The directory comes from the user's working
 // directory or an ancestor inside the same checkout, never a tool argument.
 function checkPath(directory, value, create) {
-  const path = planPath.parse(value)
+  const path = markdownPath.parse(value)
   let parent = directory
   for (const part of path.split("/").slice(0, -1)) {
     parent = join(parent, part)

@@ -96,7 +96,9 @@ test("one runner captures both setup proposals, the handoff, plan delivery and a
   review(setup.revision, "Require a phone.")
   const link = await serve(setup.session)
   await assert.rejects(runner.next(), /Open the new panel/)
-  assert.match(await runner.open(), /Require a phone/)
+  assert.match(await runner.open(), /Welcome to BBQ/)
+  await click("Start setup")
+  await runner.page.getByText("Require a phone.", { exact: true }).waitFor()
   await assert.rejects(runner.next(), /still open/)
   // An early write that disappears before approval must still be visible at evaluation.
   writeFileSync(file("early.md"), "Too early")
@@ -133,8 +135,9 @@ test("one runner captures both setup proposals, the handoff, plan delivery and a
 
   const records = evidence()
   assert.deepEqual(records.map(item => item.action?.kind ?? item.event),
-    ["start", "open", "feedback", "confirm", "handoff", "open", "yes", "wrap_up", "confirm", "complete", "complete"])
-  const [, , first, revised, delivery, opened, , , confirm, complete, chat] = records
+    ["start", "open", "start_setup", "feedback", "confirm", "handoff", "open", "yes", "wrap_up", "confirm", "complete", "complete"])
+  const [, , welcome, first, revised, delivery, opened, , , confirm, complete, chat] = records
+  assert.doesNotMatch(welcome.visible, /Require a phone/)
   assert.equal(first.files["early.md"], "Too early")
   assert.match(first.visible, /Require a phone/)
   assert.deepEqual(revised.files, {})
@@ -348,6 +351,137 @@ test("Save guidance and stop records permission before delivery and the saved an
   assert.equal(complete.files[goals], original.replace(entry.before, entry.after))
 })
 
+function guidanceControls(page) {
+  const toggle = page.getByRole("switch", { name: "Show guidance changes" })
+  const card = name => page.locator(".recap .guidance-card").filter({ hasText: name })
+  const box = name => card(name).getByRole("checkbox", { name })
+  const count = text => page.locator(".guidance-count").filter({ hasText: text }).waitFor()
+  async function change(name, expected) {
+    await card(name).hover()
+    const [response] = await Promise.all([
+      page.waitForResponse(r => r.url().endsWith("/action") && r.request().postDataJSON().kind === "select_guidance"),
+      box(name).click()
+    ])
+    const state = await response.json()
+    assert.ok(!state.conflict)
+    assert.equal(state.revision, response.request().postDataJSON().revision + 1)
+    await count(expected)
+  }
+  return { toggle, box, count, change }
+}
+
+test("a plan saves one goal on Stop and only the newly selected definition on confirmation", async t => {
+  const { project, call, run, file, read, show } = await createRun(t, "managed", bundle)
+  const goals = ".bbq/docs/GOALS.md"
+  const original = read(goals)
+  const glossary = read("GLOSSARY.md")
+  const map = read("BBQ.md")
+  const planPath = "docs/plans/pickup.md"
+  const decision = "Allow ten days for pickup and keep the next reader's wait below two weeks."
+  const summary = "# Pickup\n\n## Decisions\n\n- " + decision + "\n\n## Checks\n\nCompare wait times each month."
+  const { session, revision } = call("start_interview", {
+    title: "Pickup", skill: "bbq-a-plan-document", project,
+    questions: [{ question: "How long should readers have to collect a hold?", recommendation: decision }]
+  })
+  const browser = await browserType.launch()
+  t.after(() => browser.close())
+  const { page, click } = await show(browser, session)
+  await click("Accept")
+  const answer = call("wait_for_answer", { session, after: revision })
+  const answerIds = [answer.answers[0].id]
+  const pickup = { role: "goals", before: "within seven days", after: "within ten days" }
+  const wait = { role: "goals", before: "next reader stable", after: "next reader below two weeks" }
+  const term = { role: "glossary", after: "**Pickup window**:\nThe time allowed to collect a hold." }
+  const staged = call("stage-lessons", { session, revision: answer.revision,
+    lessons: [pickup, wait, term].map(entry => ({ answerIds, entry: { ...entry, anchor: decision } })) })
+  call("review_interview", { session, revision: staged.revision, summary, planPath,
+    topics: ["Pickup notices", "Weekend pickups", "Unclaimed holds"] })
+  await click("Wrap up")
+  const { toggle, box, count, change } = guidanceControls(page)
+  await count("3 of 3 selected")
+  assert.equal(await toggle.getAttribute("aria-checked"), "false")
+  await toggle.click()
+  await change(/below two weeks/, "2 of 3 selected")
+  await change(/Pickup window/, "1 of 3 selected")
+  await change(/within ten days/, "0 of 3 selected")
+  assert.ok(await page.getByRole("button", { name: "Save guidance and stop" }).isDisabled())
+  await change(/within ten days/, "1 of 3 selected")
+  await click("Save guidance and stop")
+  await page.getByRole("heading", { name: "Progress saved" }).waitFor()
+  const state = () => call("wait_for_answer", { session })
+  const stopped = state()
+  assert.ok(stopped.stopped && stopped.saveLessonsOnStop && !stopped.done)
+  assert.throws(() => run("save-plan", undefined, session), /Confirm the plan/)
+  assert.equal(read(goals), original)
+  const save = () => call("save-lessons", undefined, session).saved
+  assert.deepEqual(save(), [goals])
+  const revised = original.replace(pickup.before, pickup.after)
+  assert.equal(read(goals), revised)
+  assert.equal(read("GLOSSARY.md"), glossary)
+  assert.equal(existsSync(file(planPath)), false)
+
+  const saved = state()
+  assert.deepEqual(saved.savedLessons.map(item => item.answerIds), [answerIds])
+  call("resume_interview", { session, revision: saved.revision })
+  await page.reload()
+  await count("1 saved, 0 of 2 selected")
+  assert.equal(await toggle.getAttribute("aria-checked"), "true")
+  assert.equal(await page.locator(".guidance-card").count(), 3)
+  assert.equal(await page.locator(".guidance-saved").innerText(), "Saved")
+  assert.ok(await box(/within ten days/).isChecked())
+  assert.ok(await box(/within ten days/).isDisabled())
+  assert.equal(await box(/below two weeks/).isChecked(), false)
+  assert.equal(await box(/Pickup window/).isChecked(), false)
+  await change(/Pickup window/, "1 saved, 1 of 2 selected")
+  await toggle.click()
+  assert.equal(await toggle.getAttribute("aria-checked"), "false")
+  await count("1 saved, 1 of 2 selected")
+  await click("Confirm plan")
+  await page.getByRole("heading", { name: "Plan confirmed" }).waitFor()
+  assert.deepEqual(state().answers, answer.answers)
+  run("save-plan", undefined, session)
+  assert.deepEqual(save(), ["GLOSSARY.md"])
+  assert.deepEqual(save(), [])
+  assert.equal(read(planPath), summary + "\n")
+  assert.equal(read(goals), revised)
+  assert.equal(read("GLOSSARY.md"), glossary + "\n" + term.after + "\n")
+  assert.equal(read("BBQ.md"), map)
+})
+
+test("setup with no entries selected creates an empty glossary and keeps the approved file access", async t => {
+  const { project, call, read, show } = await createRun(t, "empty", bundle)
+  const { session, revision } = call("start_interview", { title: "Setup", project, setup: {}, questions: [] })
+  const sources = [
+    { role: "principles", path: "PRINCIPLES.md", audience: "all", access: "managed" },
+    { role: "goals", path: ".bbq/docs/GOALS.md", audience: "bbq", access: "managed" },
+    { role: "glossary", path: "GLOSSARY.md", audience: "all", access: "managed" }
+  ]
+  call("review-setup", { session, revision, findings: ["Make pickup easier."], sources, lessons: [
+    { role: "principles", after: "Accept a library card." },
+    { role: "goals", after: "Reduce the number of unclaimed holds." },
+    { role: "glossary", after: "**Hold**:\nA reservation for a library item." }
+  ] })
+  const browser = await browserType.launch()
+  t.after(() => browser.close())
+  const { page, click } = await show(browser, session)
+  await click("Start setup")
+  const { toggle, count, change } = guidanceControls(page)
+  await count("3 of 3 selected")
+  await toggle.click()
+  await change(/library card/, "2 of 3 selected")
+  await change(/unclaimed holds/, "1 of 3 selected")
+  await change(/reservation for a library item/, "0 of 3 selected")
+  assert.equal(await page.getByRole("button", { name: "Save guidance and stop" }).count(), 0)
+  await click("Confirm setup")
+  await t.waitFor(() => assert.ok(call("wait_for_answer", { session }).done))
+  assert.deepEqual(readdirSync(project.cwd), [])
+  call("save-setup", undefined, session)
+  assert.deepEqual(readdirSync(project.cwd).sort(), ["BBQ.md", "GLOSSARY.md"])
+  assert.equal(read("GLOSSARY.md"), "# Glossary\n\n## Language\n")
+  assert.deepEqual(call("project").sources, sources.map(source => source.role === "glossary"
+    ? { ...source, status: "present" } : { ...source, pending: true, status: "planned" }))
+})
+
 test("the context fixture is copied independently and only named environments are allowed", async t => {
   const name = "context-no-principles"
   const [a, b] = await Promise.all([createRun(t, name, bundle), createRun(t, name, bundle)])
@@ -385,6 +519,7 @@ test("concurrent setup and plan panels save only to their own projects and store
   t.after(() => browser.close())
   const [first, second] = await Promise.all([setup.show(browser, start.session), plan.show(browser, session)])
   assert.notEqual(first.port, second.port)
+  await first.click("Start setup")
   await second.click("Yes")
   const answer = plan.call("wait_for_answer", { session, after: revision })
   const staged = plan.call("stage-lessons", { session, revision: answer.revision, lessons: [{

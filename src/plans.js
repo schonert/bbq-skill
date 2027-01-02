@@ -3,9 +3,10 @@ import { z } from "zod"
 import { locales } from "./locales.js"
 import { editMarkdown } from "./markdown-edits.js"
 
-export const planPath = z.string().trim().min(1).max(512).regex(/\.md$/i)
+export const markdownPath = z.string().trim().min(1).max(512).regex(/\.mdc?$/i)
   .refine(path => !/[\\:\x00-\x1f]/.test(path) && path.split("/").every(part => part && part !== "." && part !== ".."),
     "Use a relative Markdown file path with forward slashes inside the working directory")
+export const planPath = markdownPath.regex(/\.md$/i)
 
 // Match the headings the panel actually renders. A sample plan inside a code
 // fence or a quote must not satisfy the requirement for the document itself.

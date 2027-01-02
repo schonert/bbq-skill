@@ -1,5 +1,5 @@
 interface:
   display_name: "BBQ Setup"
-  short_description: "Set up principles, goals and a glossary for your agents"
+  short_description: "Set up team principles, goals, glossary and project rules"
   icon_small: "./assets/bbq.svg"
   icon_large: "./assets/bbq.svg"

@@ -1,0 +1,124 @@
+/* The welcome screen has no neighboring questions to reserve space for. */
+main.stack:has(.welcome) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 0;
+}
+.interview:has(.welcome) {
+  --welcome-radius: 28px;
+  width: min(100%, 500px);
+  max-height: 100%;
+  border-radius: var(--welcome-radius);
+}
+.interview:has(.welcome) header { display: none }
+.stack .paper:has(.welcome) { padding: 0 }
+
+.setup-cover {
+  --night: url("../site/cover-night.webp");
+  height: clamp(130px, min(40cqi, 100dvh - 320px), 180px);
+  margin-block-end: calc(-1 * var(--welcome-radius));
+  /* Keep the flower just above the sheet, even in a narrow sidebar. */
+  background: url("../site/cover-day.webp") 20% bottom / max(100%, 400px) auto no-repeat;
+}
+:root[data-theme=dark] .setup-cover { background-image: var(--night) }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .setup-cover { background-image: var(--night) }
+}
+
+.welcome {
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --group-gap: 24px;
+  position: relative;
+  padding: var(--group-gap) 28px 0;
+  border-radius: var(--welcome-radius) var(--welcome-radius) 0 0;
+  background: var(--paper);
+  font-size: .9375rem;
+  letter-spacing: -.01em;
+}
+.setup-intro h1 {
+  font-size: clamp(1.4375rem, 6.4cqi, 1.8125rem);
+  font-weight: 560;
+  line-height: 1.18;
+  letter-spacing: -.037em;
+}
+.setup-intro p { margin-block-start: 6px; color: var(--subtle); text-wrap: pretty }
+.setup-steps {
+  display: grid;
+  gap: calc(var(--group-gap) / 2);
+  list-style: none;
+  padding: 0;
+  margin: var(--group-gap) 0 0;
+}
+.setup-steps li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: baseline;
+}
+.step-number {
+  color: var(--subtle);
+  font-size: .8125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 480;
+}
+.setup-steps p {
+  min-inline-size: 0;
+  font-size: 1rem;
+  line-height: 1.48;
+  font-weight: 455;
+  letter-spacing: -.013em;
+  text-wrap: pretty;
+}
+.welcome .actions {
+  position: sticky;
+  inset-block-end: 0;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  margin-block-start: calc(var(--group-gap) / 2);
+  padding-block: var(--group-gap);
+  background: linear-gradient(transparent, var(--paper) var(--group-gap));
+}
+.welcome .quiet { margin-inline-start: -8px; color: var(--detail) }
+.welcome button {
+  min-inline-size: 0;
+  text-wrap: balance;
+  font-size: inherit;
+  letter-spacing: inherit;
+  transition: background-color 115ms ease, opacity 120ms ease, scale 160ms var(--ease-out);
+}
+.welcome button:enabled:active { scale: .97 }
+.welcome button:focus-visible { transition: none }
+.welcome button:focus-visible:active { scale: none }
+@media (prefers-reduced-motion: reduce) {
+  .welcome button:enabled:active { scale: none }
+}
+@container (min-width: 19rem) {
+  .welcome .actions .primary svg { display: block }
+}
+@container (max-width: 24rem) {
+  .welcome { --group-gap: 20px; padding-inline: clamp(16px, 6cqi, 20px) }
+  .setup-steps li { column-gap: 10px }
+  .setup-steps p { font-size: inherit }
+  .welcome .actions { gap: 8px }
+  .welcome .primary { gap: 8px; padding-inline: 14px }
+}
+@container (max-width: 19rem) {
+  .welcome { font-size: .875rem }
+  .setup-intro h1 { font-size: 1.3125rem }
+}
+@container (max-width: 16rem) {
+  .welcome .actions { flex-direction: column; gap: 4px }
+  .welcome .actions button { margin: 0 }
+}
+@media (max-height: 28rem) {
+  .setup-cover { height: max(94px, 28dvh) }
+  .welcome { --group-gap: 16px; font-size: .875rem }
+  .setup-intro h1 { font-size: 1.375rem }
+  .setup-intro p { margin-block-start: 4px }
+  .setup-steps p { font-size: .9375rem }
+  .welcome .actions { margin-block-start: 4px; padding-block-end: 12px }
+}
+@media (max-height: 15rem) {
+  .welcome .actions { position: static }
+}

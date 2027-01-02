@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto"
-import { lstatSync, realpathSync } from "node:fs"
+import { lstatSync, readdirSync, realpathSync } from "node:fs"
 import { dirname, join, relative, sep } from "node:path"
 import { z } from "zod"
 import { readMarkdown, writeMarkdown } from "./markdown-files.js"
-import { advisory, append, checkSources, emptyGlossary, ignore, instructionToAdd, lesson, readMap, source, stripLessonMarkers, writeLessons, writeMap } from "./guidance.js"
-import { planPath } from "./plans.js"
+import { advisory, append, checkSources, destination, emptyGlossary, ignore, instructionToAdd, lesson, readMap,
+  ruleBody, ruleFolders, ruleNames, rulePath, source, stripLessonMarkers, writeLessons, writeMap, writeRules } from "./guidance.js"
+import { markdownPath } from "./plans.js"
+import { lessonFor, stageChanges } from "./guidance-selection.js"
 
 const map = "BBQ.md"
 const glossary = { role: "glossary", path: "GLOSSARY.md", audience: "all", access: "managed" }
@@ -36,17 +38,17 @@ function locate() {
 // discovery and staging must not redirect a write to a different source.
 function workspace() {
   const { root, directory } = locate()
-  const { open, finish } = draft(directory)
+  const { open, finish, versions } = draft(directory)
   const file = open(map)
   const sources = readMap(file.text ?? "")
-  const versions = [file.before]
+  const managed = [file.before]
   for (const item of sources) {
     const current = open(item.path)
     item.status = current.text !== undefined ? "present" : item.pending ? "planned" : "missing"
-    if (item.access === "managed") versions.push(current.before)
+    if (item.access === "managed") managed.push(current.before)
   }
-  const project = { directory, cwd: realpathSync(process.cwd()), version: digest(JSON.stringify(versions)) }
-  return { root, project, hasLocalMap: file.text !== undefined, sources, open, finish }
+  const project = { directory, cwd: realpathSync(process.cwd()), version: digest(JSON.stringify(managed)) }
+  return { root, project, hasLocalMap: file.text !== undefined, sources, open, finish, versions }
 }
 
 // Look up from the user's directory, stopping at the nearest BBQ.md or the
@@ -58,18 +60,55 @@ function* glossaryCandidates({ cwd, directory }) {
   }
 }
 
+// Discover only project instructions on the working directory's ancestor
+// chain and files inside their rule folders. Discovery grants no access.
+function discoverRules({ project: { cwd, directory }, sources }) {
+  const known = new Set(sources.map(item => item.path))
+  const found = new Set()
+  function collect(file) {
+    const path = relative(directory, file).replaceAll(sep, "/")
+    if (!known.has(path) && rulePath.safeParse(path).success) found.add(path)
+  }
+  function children(folder, suffix) {
+    const items = readdirSync(folder, { withFileTypes: true })
+    for (const item of items) {
+      if (item.name.startsWith(".")) continue
+      const file = join(folder, item.name)
+      if (item.isDirectory()) children(file, suffix)
+      else if (item.isFile() && item.name.endsWith(suffix)) collect(file)
+    }
+  }
+  for (let folder = cwd; ; folder = dirname(folder)) {
+    for (const name of [...ruleNames, ...Object.keys(ruleFolders)]) {
+      try {
+        const file = join(folder, name)
+        if (dirname(file) !== folder && !present(dirname(file))?.isDirectory()) continue
+        const entry = present(file)
+        if (ruleFolders[name]) {
+          if (entry?.isDirectory()) children(file, ruleFolders[name])
+        } else if (entry?.isFile()) collect(file)
+      } catch {
+        // An unreadable optional folder must not block an interview.
+      }
+    }
+    if (folder === directory) break
+  }
+  return [...found].sort()
+}
+
 // Keep the reading material local and separate from the project token and
 // source permissions. Use the same snapshot as the version check.
-function interviewContext({ project, sources, open }) {
+function interviewContext(info) {
+  const { project, sources, open } = info
   // Leave room for topic research. Never present a partial definition as complete.
   const context = []
   let remaining = 24000
-  function include(path) {
+  function include(path, metadata = {}) {
     const { text } = open(path)
     if (text === undefined) return false
-    if (text.length > remaining) context.push({ path, readSeparately: true })
+    if (text.length > remaining) context.push({ path, ...metadata, readSeparately: true })
     else {
-      context.push({ path, markdown: text })
+      context.push({ path, ...metadata, markdown: text })
       remaining -= text.length
     }
     return true
@@ -91,6 +130,16 @@ function interviewContext({ project, sources, open }) {
     }
   }
   for (const item of sources) if (item.role !== "glossary") include(item.path)
+  for (const path of discoverRules(info)) {
+    try {
+      // Avoid reading every large, unmapped file into memory after the
+      // context budget is spent. A UTF-8 character takes at most four bytes.
+      if (present(join(project.directory, path))?.size > remaining * 4) context.push({ path, role: "rules", readSeparately: true })
+      else include(path, { role: "rules" })
+    } catch {
+      context.push({ path, role: "rules", unavailable: true })
+    }
+  }
   return context
 }
 
@@ -114,7 +163,7 @@ const finding = z.string().trim().min(1).max(500).regex(/^(?!#{1,6}\s|[-*] |<!--
 const findings = z.array(finding).max(16)
 const proposal = z.object({
   ...stamp, findings, sources: z.array(source).max(32),
-  excluded: z.array(planPath).max(32).default([]), lessons: z.array(lesson).max(32).default([]),
+  excluded: z.array(markdownPath).max(32).default([]), lessons: z.array(lesson).max(32).default([]),
   linkAnswer: session.optional(), retain: z.array(session).optional()
 }).strict()
 // A review of the current guidance cannot propose files, links or lessons.
@@ -143,16 +192,16 @@ function draft(directory) {
     }
     return changes.some(file => file.before !== file.after) ? changes : null
   }
-  return { open, finish }
+  const versions = () => [...files.values()].map(({ path, before }) => ({ path, before }))
+  return { open, finish, versions }
 }
 
 function applyLessons(open, sources, entries, previous) {
   // Only preview and replay passages that actually changed a file. A proposal
   // can include an addition that the destination already contains.
   const applied = new Set()
-  for (const [role, changes] of Map.groupBy(entries, entry => entry.role)) {
-    const target = sources.find(item => item.role === role && item.access === "managed")
-    if (!target) throw new Error("No managed destination for " + role)
+  for (const [target, changes] of Map.groupBy(entries, entry => destination(sources, entry))) {
+    if (!target) throw new Error("No managed destination for " + (changes[0].path ?? changes[0].role))
     const file = open(target.path)
     if (file.text === undefined && !target.pending) throw new Error("Restore the missing source " + target.path + " before writing.")
     // A previous attempt may already have written this file. Otherwise the
@@ -160,7 +209,8 @@ function applyLessons(open, sources, entries, previous) {
     const saved = previous?.files.find(item => item.path === target.path)
     if (saved?.after !== file.before) {
       try {
-        file.text = writeLessons(file.text ?? "", role, changes, applied)
+        file.text = target.role === "rules" ? writeRules(file.text ?? "", changes, applied)
+          : writeLessons(file.text ?? "", target.role, changes, applied)
       } catch (error) {
         throw new Error(target.path + " " + error.message, { cause: error })
       }
@@ -204,8 +254,10 @@ function draftAnswers(state, retain) {
 function prepareSetup(state, input, context) {
   if (input.current) {
     if (!context.hasLocalMap) throw new Error("No local BBQ.md to review. Use bbq-setup to set up this project.")
+    const discoveredRules = discoverRules(context)
     return {
       current: true, findings: input.findings,
+      ...(discoveredRules.length && { discoveredRules }),
       managed: context.sources.filter(item => item.access === "managed"),
       references: context.sources.filter(item => item.access === "reference"),
       excluded: []
@@ -217,7 +269,7 @@ function prepareSetup(state, input, context) {
   const review = { managed: [], references: [], excluded: [...excluded] }
   const ignored = new Set(excluded.map(path => path.toLowerCase()))
   if (ignored.has(map.toLowerCase()) || ignored.has(advisory)) throw new Error("The source map and advisory are reserved for setup.")
-  const sources = setupSources(input.sources, context, ignored)
+  const sources = structuredClone(input.sources)
   for (const item of sources) {
     if (ignored.has(item.path.toLowerCase())) throw new Error("Excluded source " + item.path)
     const file = open(item.path)
@@ -229,28 +281,39 @@ function prepareSetup(state, input, context) {
       else item.pending = true
     }
   }
+  for (const old of previous) {
+    if (!sources.some(item => item.path === old.path) && !excluded.includes(old.path)) review.excluded.push(old.path)
+  }
+  // An optional instruction can now share a file with rule proposals.
+  // Derive it from the original so unchecking a rule cannot change the text.
+  if (linkAnswer) {
+    const approved = draftAnswers(state, input.retain).filter(a => a.agentFile).at(-1)
+    if (approved?.id !== linkAnswer || approved.kind !== "yes") throw new Error("Accept the separate agent instruction before adding it.")
+    if (review.excluded.some(path => path.toLowerCase() === approved.agentFile.toLowerCase())) throw new Error("The approved instruction targets an excluded file.")
+    const rules = sources.find(item => item.path === approved.agentFile)
+    if (rules?.access === "reference") throw new Error("Leave the read-only rule file " + approved.agentFile + " unchanged.")
+    const file = open(approved.agentFile)
+    const shareGlossary = sources.some(item => item.role === "glossary" && item.path === glossary.path && item.audience === "all")
+    const sentence = instructionToAdd(file.text, approved.text, shareGlossary)
+    if (sentence) review.instruction = { path: file.path, sentence }
+  }
   const applied = applyLessons(open, sources, lessons)
   if (applied.size) review.changes = lessons.filter(entry => applied.has(entry))
   review.advisory = addAdvisory(open, sources)
+  if (review.instruction) {
+    const { path, sentence } = review.instruction
+    const file = open(path)
+    file.text = append(file.text ?? "", sentence)
+    const rules = sources.find(item => item.path === path)
+    if (rules) delete rules.pending
+  }
   for (const item of sources) {
     const file = open(item.path)
     if (previous.some(old => sameSource(old, item) && old.pending === item.pending) && digest(file.text) === file.before) continue
     if (item.access === "reference") review.references.push(item)
-    else review.managed.push(item.role === "glossary" && file.before === null ? { ...item, creating: true } : item)
-  }
-  for (const old of previous) {
-    if (!sources.some(item => item.path === old.path) && !excluded.includes(old.path)) review.excluded.push(old.path)
-  }
-  if (linkAnswer) {
-    const approved = draftAnswers(state, input.retain).filter(a => a.agentFile).at(-1)
-    if (approved?.id !== linkAnswer || approved.kind !== "yes") throw new Error("Accept the separate agent instruction before adding it.")
-    if (ignored.has(approved.agentFile.toLowerCase())) throw new Error("The approved instruction targets an excluded file.")
-    const file = open(approved.agentFile)
-    const shareGlossary = sources.some(item => item.role === "glossary" && item.path === glossary.path && item.audience === "all")
-    const sentence = instructionToAdd(file.text, approved.text, shareGlossary)
-    if (sentence) {
-      file.text = append(file.text ?? "", sentence)
-      review.instruction = { path: file.path, sentence }
+    else {
+      const creating = file.before === null && !item.pending && ["glossary", "rules"].includes(item.role)
+      review.managed.push(creating ? { ...item, creating: true } : item)
     }
   }
   const main = open(map)
@@ -289,8 +352,15 @@ export function prepareGuidance(store, input, setup) {
   if ((input.recheckedVersion ?? state.project.version) !== version) throw new Error("Project guidance changed. Read the latest sources before preparing changes.")
   const stamp = { session, revision, projectVersion:version }
   if (setup) {
-    const setupReview = prepareSetup(state, input, context)
-    return store.publish({ ...stamp, setupReview, setupBatch: context.finish(), retain: input.retain,
+    const sources = input.current ? [] : setupSources(input.sources, context, new Set(input.excluded.map(path => path.toLowerCase())))
+    const setupReview = prepareSetup(state, { ...input, sources }, context)
+    const guidance = stageChanges(state.guidance, (setupReview.changes ?? []).map(entry => ({ entry })), sources)
+    if (guidance.cards.length) {
+      // These approvals are independent of each individual change. Retain the
+      // resolved source choices, including an automatically offered glossary.
+      guidance.setup = { sources, excluded: input.excluded, linkAnswer: input.linkAnswer }
+    }
+    return store.publish({ ...stamp, setupReview, guidance, setupBatch: context.finish(), retain: input.retain,
       summary: input.findings.join("\n") || "BBQ.md" })
   }
   const answers = draftAnswers(state, input.retain)
@@ -300,14 +370,15 @@ export function prepareGuidance(store, input, setup) {
     }
   }
   const stagedLessons = input.lessons.length ? prepareLessons(context, input.lessons) : null
-  return store.publish({ ...stamp, stagedLessons, retain: input.retain })
+  const guidance = stageChanges(state.guidance, stagedLessons?.items ?? [], context.sources, answers)
+  return store.publish({ ...stamp, stagedLessons, guidance, retain: input.retain })
 }
 
 // A session may have staged the complete file with an older build. Apply the
 // same cleanup to that approved draft without touching unchanged references.
 function plainDraft(file) {
   if (!file.text) return file
-  const match = file.path.match(/(?:^|\/)(PRINCIPLES|GOALS)\.md$/)
+  const match = file.path.match(/^(?:(?:\.bbq\/)?docs\/)?(PRINCIPLES|GOALS)\.md$/)
   let text = file.text
   if (file.path === map && text.includes("<!-- bbq:sources -->")) text = writeMap(text, readMap(text))
   else if (match) text = stripLessonMarkers(text, match[1].toLowerCase())
@@ -323,23 +394,56 @@ function checkFile(directory, file) {
   return current
 }
 
-export function saveGuidance(state, setup, recheckedVersion) {
+function assertApproval(state, setup) {
   const { directory } = locate()
   assertWorkspace(state, directory)
-  if (!setup && state.stopped && state.savedLessons && !state.lessons) return { saved: [] }
   const authorized = setup ? state.setup && state.done
     : !state.setup && state.project && (state.done || (state.stopped && state.saveLessonsOnStop))
   if (!authorized) throw new Error("Guidance save has not been approved.")
-  if (!setup && recheckedVersion && state.lessons) {
+  return directory
+}
+
+// Persist the exact approved file versions before delivery. A retry can then
+// distinguish a completed write from a different edit to the same file.
+export function prepareDelivery(state, setup, recheckedVersion) {
+  const guidance = state.guidance
+  const recheck = !setup && recheckedVersion && state.lessons && !state.lessons.originals
+  if (!guidance?.rebuild && !recheck) return false
+  if (state.stopped && !state.saveLessonsOnStop && state.savedLessons) return false
+  assertApproval(state, setup)
+  if (guidance?.rebuild && !guidance.approved) throw new Error("Review guidance before saving.")
+  if (!setup && !state.lessons.items.length) {
+    state.lessons.files = []
+  } else {
     const context = workspace()
-    if (context.project.version !== recheckedVersion) throw new Error("Check the latest guidance before retrying.")
-    // Older batches have hashes instead of exact passages. They can still
-    // deliver their approved files, but cannot reapply edits to changed text.
-    if (!state.lessons.originals) {
+    assertWorkspace(state, context.project.directory)
+    if (recheck) {
+      if (context.project.version !== recheckedVersion) throw new Error("Check the latest guidance before retrying.")
+    } else {
+      const versions = setup ? state.setupBatch : state.lessons.files
+      for (const { path, before } of versions) {
+        if (context.open(path).before !== before) throw new Error(path + " changed. Preserve the edit and recheck the unsaved guidance.")
+      }
+    }
+    if (setup) {
+      const lessons = guidance.cards.filter(card => guidance.approved.includes(card.id)).map(card => lessonFor(card).entry)
+      prepareSetup(state, { ...guidance.setup, lessons }, context)
+      state.setupBatch = context.finish() ?? []
+    } else {
       const updated = prepareLessons(context, state.lessons.items, state.lessons)
-      state.lessons.files = updated?.files ?? []
+      // A retry can find every selected passage already on disk. Keep the
+      // verified snapshot for preflight and any remaining changes on resume.
+      state.lessons.files = updated?.files ?? context.versions().map(file => ({ ...file, after: file.before }))
     }
   }
+  if (guidance) delete guidance.rebuild
+  return true
+}
+
+export function saveGuidance(state, setup) {
+  if (!setup && state.stopped && !state.saveLessonsOnStop && state.savedLessons) return { saved: [] }
+  const directory = assertApproval(state, setup)
+  if (state.guidance?.rebuild) throw new Error("Prepare the approved guidance before delivery.")
   const files = (setup ? state.setupBatch : state.lessons?.files)?.map(plainDraft)
   if (!files) {
     if (!setup || !state.setup.pending) return { saved: [] }
@@ -362,29 +466,49 @@ export function saveGuidance(state, setup, recheckedVersion) {
     if (saved.length) throw new Error("Saved " + saved.join(", ") + ". " + error.message)
     throw error
   }
-  const current = workspace()
-  state.project = current.project
+  const guidance = state.guidance
+  const skipped = guidance?.cards.filter(card => !card.saved && !card.selected).length
+  const result = { saved, ...(skipped && { skipped }) }
+  if (guidance?.approved) {
+    for (const card of guidance.cards) if (guidance.approved.includes(card.id)) card.saved = true
+    delete guidance.approved
+  }
+  const current = files.length ? workspace() : null
+  if (current) state.project = current.project
   if (setup) {
     delete state.setupBatch
+    delete state.guidance
     const pending = state.setup.pending
     delete state.setup.pending
-    return { saved, pending }
+    return { ...result, pending }
+  }
+  if (!state.lessons.items.length) {
+    delete state.lessons
+    return result
   }
   // On resume keep receipts for earlier, still-current decisions. A corrected
   // answer or a replaced passage must not survive as a second saved rule.
   const latest = state.lessons.items
   const prior = (state.savedLessons ?? []).filter(({ entry, answerIds }) => {
     if (!answerIds.every(id => state.answers.some(answer => answer.id === id))) return false
-    const target = current.sources.find(item => item.role === entry.role && item.access === "managed")
+    const target = current && destination(current.sources, entry)
     if (!target || !entry.after) return false
     const text = current.open(target.path).text?.replaceAll("\r\n", "\n")
     return text?.includes(entry.after) && !latest.some(({ entry: change }) =>
-      change.role === entry.role && (change.before?.includes(entry.after) || change.after === entry.after))
+      change.role === entry.role && change.path === entry.path && (change.before?.includes(entry.after) || change.after === entry.after))
   })
   const retained = latest.filter(({ entry }) => entry.after !== "")
-    .map(({ answerIds, entry: { before, anchor, ...entry } }) => ({ answerIds, entry }))
+    .map(({ answerIds, entry: { before, anchor, ...entry } }) => {
+      // The scope belongs to the file. Track the passage independently so
+      // later saves in the same file can still identify this decision.
+      if (entry.role === "rules" && before === undefined) entry.after = ruleBody(entry.after)
+      return { answerIds, entry }
+    })
   state.savedLessons = [...prior, ...retained]
-  delete state.lessons
+  if (state.stopped && skipped) {
+    state.lessons = { items: guidance.cards.filter(card => !card.saved).map(lessonFor), files: current.versions() }
+    guidance.rebuild = true
+  } else delete state.lessons
   delete state.saveLessonsOnStop
-  return { saved }
+  return result
 }

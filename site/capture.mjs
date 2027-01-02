@@ -23,7 +23,7 @@ const examples = [
     guidanceChanges: [
       { role: "principles", anchor: "Guest checkout", before: "Let everyone pay as a guest.", after: "Require accounts only for subscriptions." },
       { role: "goals", anchor: "Guest checkout", after: "Raise checkout completion to **75%**." }
-    ]
+    ].map(change => ({ ...change, id: crypto.randomUUID(), selected: true, saved: false }))
   } },
   { name: "plan", state: {
     ...setup, setup: undefined, skill: "bbq-a-plan-document", title: engineering.title, planPath: engineering.plan.path,
@@ -62,6 +62,7 @@ try {
       if (example.name === "plan") await page.locator(".plan-edits summary").click()
       frames.push(await page.locator("main").evaluate((panel, name) => {
         panel.classList.add(name)
+        for (const input of panel.querySelectorAll("input[type=checkbox]")) input.defaultChecked = input.checked
         if (name === "discussion") panel.querySelector(".response").remove()
         return panel.outerHTML
       }, example.name))

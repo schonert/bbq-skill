@@ -39,7 +39,7 @@ function sessionEvidence(state, files) {
     current: state.current, queued: state.ahead, discarded: state.discarded, reconsider: state.reconsider,
     answers: answers.map(({ id, question, kind, text, why }) => ({ id, question, kind, text, why: kind === "yes" ? why : undefined })),
     staged: state.lessons, savedLessons, planPath, summary, planEdits: state.planEdits,
-    setupReview: state.setupReview, feedback: state.feedback,
+    setupWelcome: state.setupWelcome, setupDeferred: state.setupDeferred, setupReview: state.setupReview, feedback: state.feedback,
     planMatchesReview: planPath && files[planPath] === (existingPlan ? summary : summary + "\n")
   }
 }

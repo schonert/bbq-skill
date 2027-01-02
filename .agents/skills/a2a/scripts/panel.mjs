@@ -7,6 +7,7 @@ import { connect } from "./session.mjs"
 // Accept choices, never a caller-supplied session, card ID, revision or tool name.
 const submission = z.object({
   kind: z.string(), text: z.string().trim().min(1).optional(), index: z.int().nonnegative().optional(),
+  selected: z.array(z.int().positive()).max(32).optional(),
   answer: z.int().positive().optional(), wait: z.boolean().default(true)
 }).strict()
 
@@ -20,8 +21,11 @@ function actions(card) {
 
 function controls(panel) {
   if (panel.done || panel.stopped) return []
+  if (panel.setupWelcome) return ["start_setup", "setup_later"]
   const kinds = panel.summary ? ["confirm", "feedback"] : actions(panel.current)
-  if (panel.canSaveLessons) kinds.push("save_and_stop")
+  const pending = panel.guidanceChanges?.filter(change => change.id && !change.saved)
+  if (pending?.length) kinds.push("select_guidance")
+  if (panel.canSaveLessons && (!pending?.length || pending.some(change => change.selected))) kinds.push("save_and_stop")
   return [...kinds, "stop"]
 }
 
@@ -36,15 +40,18 @@ function view(panel) {
   const { title, current, setupReview, summary, planPath, planEdits, conflict, done, stopped } = panel
   if (panel.interviewDiscarded) return { stopped, interviewDiscarded: true }
   if (stopped) return { stopped, resume: (panel.host?.sign ?? "") + panel.skill + " resume " + panel.session }
-  if (done) return { done, continueAfterSetup: panel.continueAfterSetup }
+  if (done) return { done, continueAfterSetup: panel.continueAfterSetup, setupDeferred: panel.setupDeferred }
+  if (panel.setupWelcome) return { title, setupWelcome: true, actions: controls(panel) }
   const { id, ...card } = current ?? {}
+  const guidanceChanges = panel.guidanceChanges?.map(({ id, answerIds, ...change }, index) =>
+    ({ number: index + 1, ...change }))
   return {
-    title, history: panel.answers.length, current: current && card, setupReview, summary, planPath, planEdits,
+    title, history: panel.answers.length, current: current && card, setupReview, summary, planPath, planEdits, guidanceChanges,
     waiting: (!current && !summary) || undefined, conflict: conflict || undefined, actions: controls(panel)
   }
 }
 
-function actionFor(panel, { kind, answer, index, text }) {
+function actionFor(panel, { kind, answer, index, text, selected }) {
   const editing = answer !== undefined
   const card = editing ? panel.answers[answer - 1] : panel.current
   const available = editing ? actions(card) : controls(panel)
@@ -53,11 +60,19 @@ function actionFor(panel, { kind, answer, index, text }) {
     throw new Error("Action unavailable. Read the panel or history again.")
   }
   if ((kind === "other" || kind === "feedback") !== (text !== undefined)) throw new Error("Check the reply text.")
+  if ((kind === "select_guidance") !== (selected !== undefined)) throw new Error("Choose the guidance changes to save.")
+  if (selected) {
+    const changes = selected.map(number => panel.guidanceChanges[number - 1])
+    if (new Set(selected).size !== selected.length || changes.some(change => !change?.id || change.saved)) {
+      throw new Error("Choose each pending guidance change once by its number.")
+    }
+    return { kind, revision: panel.revision, selected: changes.map(change => change.id) }
+  }
   if ((kind === "choice") !== (index !== undefined) || (kind === "choice" && !card.choices[index])) {
     throw new Error("Choose a listed option by its zero-based index.")
   }
   if (kind === "stop") return { kind }
-  if (["confirm", "feedback", "save_and_stop"].includes(kind)) {
+  if (["start_setup", "setup_later", "confirm", "feedback", "save_and_stop"].includes(kind)) {
     return { kind, revision: panel.revision, ...(text && { text }) }
   }
   if (editing && kind === card.kind && kind !== "other" && (kind !== "choice" || card.choices[index] === card.text)) {
@@ -100,7 +115,7 @@ export async function panelRun(run) {
   // A prepared card comes back in the submission itself. Otherwise wait in
   // BBQ and read the panel again without forwarding the interviewer's state.
   async function wait() {
-    while (!panel.current && !panel.summary && !panel.stopped && !panel.done && !panel.conflict) {
+    while (!panel.setupWelcome && !panel.current && !panel.summary && !panel.stopped && !panel.done && !panel.conflict) {
       const result = await call("wait_for_answer", { session, after: panel.revision })
       await read()
       if (result.unchanged || result.disconnected || result.unopened) break
